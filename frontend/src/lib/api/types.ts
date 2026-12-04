@@ -165,8 +165,8 @@ export type UploadOptions = {
 };
 
 export type RomDisc = {
-  /** chd for a CHD image; tracks for a sheet with its track files. */
-  format: 'chd' | 'tracks';
+  /** chd for a CHD image (CD or DVD); tracks for a sheet with its track files; iso for an ISO image kept as uploaded. */
+  format: 'chd' | 'tracks' | 'iso';
   tracks: RomDiscTrack[];
   /** Whether the disc can be compressed to CHD now. */
   can_compress: boolean;

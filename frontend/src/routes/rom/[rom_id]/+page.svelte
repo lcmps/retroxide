@@ -397,7 +397,7 @@
           <!-- Every ROM shows its files' formats and sizes; a title of several discs lists each disc. -->
           <RomMedia title={rom.title} titleScreenUrl={rom.title_screen_url} screenshotUrl={rom.screenshot_url} />
           {#if discs.length}<RomFiles files={discs} selected={current?.number} />{/if}
-          {#if currentDisc}<DiscTracks disc={currentDisc} />{/if}
+          {#if currentDisc && currentDisc.format !== 'iso'}<DiscTracks disc={currentDisc} />{/if}
         {/if}
       </div>
       <div class="rom-actions" role="group" aria-label={t('rom.actions.label', 'ROM actions')}>
