@@ -118,11 +118,12 @@ func (repositories *Repositories) SetCompressRequested(ctx context.Context, romF
 	return nil
 }
 
-// ListCompressionRequests returns up to limit discs kept as tracks that were asked to be
-// compressed, oldest ID first.
+// ListCompressionRequests returns up to limit discs kept as tracks, or files kept as uploaded
+// (ISO images), that were asked to be compressed, oldest ID first.
 func (repositories *Repositories) ListCompressionRequests(ctx context.Context, limit int) ([]romdomain.ROMFile, error) {
 	var models []ROMFileModel
-	query := repositories.DB.WithContext(ctx).Where("format = ? AND compress_requested = ?", string(romdomain.FormatTracks), true)
+	formats := []string{string(romdomain.FormatTracks), string(romdomain.FormatFile)}
+	query := repositories.DB.WithContext(ctx).Where("format IN ? AND compress_requested = ?", formats, true)
 	if err := query.Order("id").Limit(limit).Find(&models).Error; err != nil {
 		return nil, databaseError("listing compression requests", err)
 	}
@@ -179,6 +180,61 @@ func (repositories *Repositories) ReplaceROMFileContent(ctx context.Context, rom
 		return databaseError("replacing rom file content", err)
 	}
 	return err
+}
+
+// ReplaceROMFileDisc points a ROM file at new stored content in format (an ISO compressed to a
+// DVD CHD) with its hashes, and records its disc identity and tracks, in one transaction. The
+// ROM file keeps its ID, so ROMs and uploads referring to it are unaffected. A disc identity
+// another file already has is reported as a conflict.
+func (repositories *Repositories) ReplaceROMFileDisc(ctx context.Context, romFileID string, hash romdomain.ROMHash, size uint64, storagePath string, format romdomain.FileFormat, identity string, tracks []romdomain.DiscTrack) error {
+	err := repositories.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		result := tx.Model(&ROMFileModel{}).Where("id = ?", romFileID).Updates(map[string]any{
+			"sha256": hash.SHA256, "sha1": hash.SHA1, "md5": hash.MD5, "crc32": hash.CRC32,
+			"size": size, "storage_path": storagePath, "format": string(format),
+			"disc_identity": identity, "compress_requested": false,
+		})
+		if result.Error != nil {
+			return result.Error
+		}
+		if result.RowsAffected == 0 {
+			return fault.NotFound()
+		}
+		if err := tx.Where("rom_file_id = ?", romFileID).Delete(&DiscTrackModel{}).Error; err != nil {
+			return err
+		}
+		if len(tracks) == 0 {
+			return nil
+		}
+		models := make([]DiscTrackModel, len(tracks))
+		for index, track := range tracks {
+			models[index] = discTrackModel(romFileID, track)
+		}
+		return tx.Create(&models).Error
+	})
+	if isUniqueViolation(err) {
+		return fault.Conflict()
+	}
+	var appError *fault.Error
+	if err != nil && !errors.As(err, &appError) {
+		return databaseError("replacing rom file disc", err)
+	}
+	return err
+}
+
+// FindROMFilePlatform returns the platform of a ROM using the file, as its own file or as one
+// of a title's discs (the oldest ROM, should several), or "" when no ROM does.
+func (repositories *Repositories) FindROMFilePlatform(ctx context.Context, romFileID string) (string, error) {
+	var platforms []string
+	discs := repositories.DB.Model(&ROMDiscModel{}).Select("rom_id").Where("rom_file_id = ?", romFileID)
+	if err := repositories.DB.WithContext(ctx).Model(&ROMModel{}).
+		Where("rom_file_id = ? OR id IN (?)", romFileID, discs).
+		Order("id").Limit(1).Pluck("platform", &platforms).Error; err != nil {
+		return "", databaseError("finding a rom file's platform", err)
+	}
+	if len(platforms) == 0 {
+		return "", nil
+	}
+	return platforms[0], nil
 }
 
 func discTrackModel(romFileID string, track romdomain.DiscTrack) DiscTrackModel {
