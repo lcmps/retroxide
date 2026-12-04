@@ -302,6 +302,14 @@ func pickDownload(options []DownloadOptionDTO, format DownloadFormat) (DownloadO
 // downloadOptions lists the formats a disc downloads in, the one it was uploaded in first.
 func (service *Service) downloadOptions(romFile romdomain.ROMFile, tracks []romdomain.DiscTrack, filename string) []DownloadOptionDTO {
 	extension := path.Ext(filename)
+	if romFile.Format == romdomain.FormatDVD && service.discs != nil {
+		iso := DownloadOptionDTO{Format: DownloadISO, Extension: ".iso"}
+		chd := DownloadOptionDTO{Format: DownloadCHD, Extension: ".chd"}
+		if strings.EqualFold(extension, ".chd") { // uploaded as a CHD
+			return []DownloadOptionDTO{chd, iso}
+		}
+		return []DownloadOptionDTO{iso, chd} // uploaded as an ISO, compressed since
+	}
 	if (romFile.Format != romdomain.FormatCHD && romFile.Format != romdomain.FormatTracks) || service.discs == nil {
 		return []DownloadOptionDTO{{Format: DownloadFile, Extension: extension}}
 	}
@@ -325,7 +333,12 @@ func (service *Service) downloadOptions(romFile romdomain.ROMFile, tracks []romd
 		options = []DownloadOptionDTO{chd, zip}
 	}
 	if romdomain.ISOAvailable(tracks) {
-		options = append(options, DownloadOptionDTO{Format: DownloadISO, Extension: ".iso"})
+		iso := DownloadOptionDTO{Format: DownloadISO, Extension: ".iso"}
+		if romFile.SheetPath == nil && strings.EqualFold(extension, ".iso") {
+			// Uploaded as an ISO and compressed since: the ISO comes first.
+			return append([]DownloadOptionDTO{iso}, options...)
+		}
+		options = append(options, iso)
 	}
 	return options
 }
@@ -561,23 +574,38 @@ func (service *Service) detailFrom(ctx context.Context, requester identity.Reque
 	return detail, nil
 }
 
-// discDetail describes a CD or GD-ROM image's tracks and compression; nil for other files.
+// discDetail describes a disc image's tracks and compression: a CD or GD-ROM image, a DVD CHD,
+// or an ISO image that can become a CHD; nil for other files.
 func (service *Service) discDetail(ctx context.Context, subject discSubject) *DiscDTO {
-	romFile := subject.file
-	if (romFile.Format != romdomain.FormatCHD && romFile.Format != romdomain.FormatTracks) || len(subject.tracks) == 0 {
+	romFile, tracks := subject.file, subject.tracks
+	format := string(romFile.Format)
+	canCompress := service.discs != nil && service.discs.CanCompressFile(ctx, romFile)
+	switch romFile.Format {
+	case romdomain.FormatCHD, romdomain.FormatTracks:
+	case romdomain.FormatDVD:
+		format = string(romdomain.FormatCHD) // a CHD all the same, holding an ISO
+	case romdomain.FormatFile:
+		// An ISO image is a disc that can become a CHD; its one track is the ISO itself.
+		if !canCompress {
+			return nil
+		}
+		format, tracks = DiscFormatISO, []romdomain.DiscTrack{romdomain.ISOTrack(int64(romFile.Size), romFile.Hash)}
+	default:
+		return nil
+	}
+	if len(tracks) == 0 {
 		return nil
 	}
 	disc := &DiscDTO{
-		Format: string(romFile.Format), Tracks: make([]DiscTrackDTO, len(subject.tracks)),
-		CanCompress:          service.discs != nil && service.discs.CanCompressFile(ctx, romFile),
-		CompressionRequested: romFile.CompressRequested,
+		Format: format, Tracks: make([]DiscTrackDTO, len(tracks)),
+		CanCompress: canCompress, CompressionRequested: romFile.CompressRequested,
 	}
 	if romFile.CompressRequested && service.discs != nil {
 		if percent, running := service.discs.CompressionProgress(romFile.ID); running {
 			disc.CompressionPercent = &percent
 		}
 	}
-	for index, track := range subject.tracks {
+	for index, track := range tracks {
 		disc.Tracks[index] = DiscTrackDTO{
 			Number: track.Number, Mode: track.Mode, Size: track.Size,
 			SHA1: track.Hash.SHA1, MD5: track.Hash.MD5, CRC32: track.Hash.CRC32,

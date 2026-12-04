@@ -72,13 +72,18 @@ type DownloadOptionDTO struct {
 	Sheet string `json:"sheet,omitempty"`
 }
 
+// DiscFormatISO is DiscDTO.Format for an ISO image kept as uploaded.
+const DiscFormatISO = "iso"
+
 // DiscDTO is a disc image's storage and tracks.
 type DiscDTO struct {
-	// Format is chd for a CHD image, tracks for a sheet and track files.
+	// Format is chd for a CHD image (CD or DVD), tracks for a sheet and track files, iso for an
+	// ISO image kept as uploaded.
 	Format string         `json:"format"`
 	Tracks []DiscTrackDTO `json:"tracks"`
 	// CanCompress says the disc can be compressed to CHD now (it is kept as tracks and has a CUE
-	// sheet); CompressionRequested that it is waiting for, or being, compressed.
+	// sheet, or it is an ISO image); CompressionRequested that it is waiting for, or being,
+	// compressed.
 	CanCompress          bool `json:"can_compress"`
 	CompressionRequested bool `json:"compression_requested"`
 	// CompressionPercent is how far along the disc being compressed is, and 100 while the result

@@ -35,6 +35,11 @@ type Repository interface {
 	ListCompressionRequests(ctx context.Context, limit int) ([]romdomain.ROMFile, error)
 	SetCompressRequested(ctx context.Context, romFileID string, requested bool) error
 	ReplaceROMFileContent(ctx context.Context, romFileID string, hash romdomain.ROMHash, size uint64, storagePath string, format romdomain.FileFormat) error
+	// ReplaceROMFileDisc points a ROM file at new stored content in format and records its disc
+	// identity and tracks, all at once.
+	ReplaceROMFileDisc(ctx context.Context, romFileID string, hash romdomain.ROMHash, size uint64, storagePath string, format romdomain.FileFormat, identity string, tracks []romdomain.DiscTrack) error
+	// FindROMFilePlatform returns the platform of a ROM using the file, or "" when none does.
+	FindROMFilePlatform(ctx context.Context, romFileID string) (string, error)
 }
 
 // Storage holds stored files, addressed by content.
@@ -69,6 +74,11 @@ type Images interface {
 	Extract(ctx context.Context, content io.ReaderAt, size int64, base string, add AddFile) error
 	// WriteTrack writes the file of track number of the CHD in content.
 	WriteTrack(ctx context.Context, content io.ReaderAt, size int64, number int, out io.Writer) error
+	// InspectDVD returns the ISO image the DVD CHD in content holds as a disc's one track (see
+	// romdomain.ISOTrack), hashed as the ISO; ok is false when the content is not a DVD CHD.
+	InspectDVD(ctx context.Context, content io.ReaderAt, size int64) (track romdomain.DiscTrack, ok bool, err error)
+	// WriteDVD writes the ISO image the DVD CHD in content holds.
+	WriteDVD(ctx context.Context, content io.ReaderAt, size int64, out io.Writer) error
 }
 
 // AddFile adds a file of size bytes, written by write, to an archive.
@@ -79,6 +89,14 @@ type Compressor interface {
 	// Compress makes a CHD at output from the CUE sheet at sheetPath and its track files beside
 	// it, telling progress how many bytes of the disc are done.
 	Compress(ctx context.Context, sheetPath, output string, progress func(done, total uint64)) error
+}
+
+// DVDCompressor is a Compressor that also makes DVD CHDs from ISO images, as chdman createdvd
+// does: the CHD PlayStation 2 and PSP emulators read.
+type DVDCompressor interface {
+	// CompressDVD makes a CHD at output from the ISO image at isoPath, telling progress how many
+	// bytes of the image are done.
+	CompressDVD(ctx context.Context, isoPath, output string, progress func(done, total uint64)) error
 }
 
 // Service indexes, assembles, compresses, and archives discs.
@@ -134,11 +152,25 @@ func compressedPercent(done, total uint64) int {
 	return int(min(99, done*100/total))
 }
 
+// dvdCompressor returns the compressor if it also makes DVD CHDs.
+func (service *Service) dvdCompressor() (DVDCompressor, bool) {
+	compressor, ok := service.compressor.(DVDCompressor)
+	return compressor, ok
+}
+
 // CanCompressFile reports whether this disc can be compressed: it is kept as tracks and is not a
-// GD-ROM, which stays as uploaded since the compressor does not make GD-ROM CHDs. A sheet that
-// cannot be read means no, so that a ROM's page does not fail over it.
+// GD-ROM, which stays as uploaded since the compressor does not make GD-ROM CHDs, or it is an
+// ISO image, which becomes a CD or DVD CHD (see ISOMedia). A file that cannot be read means no,
+// so that a ROM's page does not fail over it.
 func (service *Service) CanCompressFile(ctx context.Context, romFile romdomain.ROMFile) bool {
-	if service.compressor == nil || romFile.Format != romdomain.FormatTracks {
+	if service.compressor == nil {
+		return false
+	}
+	if romFile.Format == romdomain.FormatFile {
+		_, ok := service.ISOMedia(ctx, romFile)
+		return ok
+	}
+	if romFile.Format != romdomain.FormatTracks {
 		return false
 	}
 	key := sheetPath(romFile)
@@ -156,9 +188,78 @@ func (service *Service) CanCompressFile(ctx context.Context, romFile romdomain.R
 	return compressible
 }
 
+// IsISOImage reports whether a file kept as uploaded is an ISO image: whole 2048-byte sectors,
+// with an ISO 9660 or UDF volume descriptor where sector 16 begins, as every data CD and DVD
+// (a PlayStation 2 or PSP game's among them) has. A cartridge ROM has no such descriptor.
+func (service *Service) IsISOImage(ctx context.Context, romFile romdomain.ROMFile) bool {
+	_, ok := service.readISO(ctx, romFile)
+	return ok
+}
+
+// maxVolumeDescriptors bounds how many sectors of volume descriptors are read, far more than
+// any disc has.
+const maxVolumeDescriptors = 32
+
+// readISO reports whether a file kept as uploaded is an ISO image (see IsISOImage), and if so
+// whether it has a UDF file system.
+func (service *Service) readISO(ctx context.Context, romFile romdomain.ROMFile) (udf, ok bool) {
+	const descriptorOffset = romdomain.VolumeDescriptorSector * romdomain.ISOSectorBytes
+	if romFile.Format != romdomain.FormatFile || romFile.Size <= descriptorOffset || romFile.Size%romdomain.ISOSectorBytes != 0 {
+		return false, false
+	}
+	content, err := service.storage.Open(ctx, romFile.StoragePath)
+	if err != nil {
+		slog.WarnContext(ctx, "could not open a stored file", "rom_file_id", romFile.ID, "error", err)
+		return false, false
+	}
+	defer content.Close()
+	random, err := readerAt(content)
+	if err != nil {
+		return false, false
+	}
+	descriptors := make([]byte, min(int64(maxVolumeDescriptors*romdomain.ISOSectorBytes), int64(romFile.Size)-descriptorOffset))
+	read, err := random.ReadAt(descriptors, descriptorOffset)
+	if read < 6 {
+		return false, false
+	}
+	if err != nil && !errors.Is(err, io.EOF) {
+		return false, false
+	}
+	descriptors = descriptors[:read]
+	standard := string(descriptors[1:6])
+	if standard != "CD001" && standard != "BEA01" {
+		return false, false
+	}
+	return romdomain.VolumeDescriptorsHaveUDF(descriptors), true
+}
+
+// ISOMedia returns the CHD an ISO image is compressed to, following romdomain.ISOMedia for the
+// platform of its ROM and whether the image has UDF; ok is false for a file that is not an ISO image, or one that is to be a
+// DVD when the compressor makes only CDs.
+func (service *Service) ISOMedia(ctx context.Context, romFile romdomain.ROMFile) (romdomain.DiscMedia, bool) {
+	if service.compressor == nil {
+		return "", false
+	}
+	udf, ok := service.readISO(ctx, romFile)
+	if !ok {
+		return "", false
+	}
+	platform, err := service.repository.FindROMFilePlatform(ctx, romFile.ID)
+	if err != nil {
+		slog.WarnContext(ctx, "could not find a file's platform", "rom_file_id", romFile.ID, "error", err)
+		return "", false
+	}
+	media := romdomain.ISOMedia(platform, int64(romFile.Size), udf)
+	if _, ok := service.dvdCompressor(); media == romdomain.MediaDVD && !ok {
+		return "", false
+	}
+	return media, true
+}
+
 // Index inspects a newly stored (or not yet inspected) file: a CD or GD-ROM CHD gets its tracks
-// and disc identity recorded, so its tracks' hashes can identify it; anything else is marked a
-// plain file. A disc the library already holds, in any form, is reported as a duplicate.
+// and disc identity recorded, so its tracks' hashes can identify it, and a DVD CHD the ISO it
+// holds; anything else is marked a plain file. A disc the library already holds, in any form
+// (an ISO held as a DVD CHD among them), is reported as a duplicate.
 func (service *Service) Index(ctx context.Context, romFile romdomain.ROMFile, base string) error {
 	if romFile.Format != romdomain.FormatFile && romFile.Format != romdomain.FormatPending {
 		return nil
@@ -178,8 +279,26 @@ func (service *Service) Index(ctx context.Context, romFile romdomain.ROMFile, ba
 		slog.WarnContext(ctx, "could not read disc image", "rom_file_id", romFile.ID, "error", err)
 		ok = false
 	}
+	format := romdomain.FormatCHD
 	if !ok {
-		return service.repository.SaveDisc(ctx, romFile.ID, romdomain.FormatFile, nil, nil)
+		track, dvd, err := service.images.InspectDVD(ctx, random, content.Size)
+		if err != nil {
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			slog.WarnContext(ctx, "could not read DVD image", "rom_file_id", romFile.ID, "error", err)
+			dvd = false
+		}
+		if !dvd {
+			if content.Size > 0 && content.Size%romdomain.ISOSectorBytes == 0 {
+				// An ISO whose CHD the library holds is that disc again.
+				if err := service.refuseHeldISO(ctx, romFile.ID, content.Size, romFile.Hash); err != nil {
+					return err
+				}
+			}
+			return service.repository.SaveDisc(ctx, romFile.ID, romdomain.FormatFile, nil, nil)
+		}
+		format, tracks = romdomain.FormatDVD, []romdomain.DiscTrack{track}
 	}
 	identity := romdomain.DiscIdentity(tracks)
 	if existing, err := service.repository.FindROMFileByDiscIdentity(ctx, identity); err != nil {
@@ -187,7 +306,7 @@ func (service *Service) Index(ctx context.Context, romFile romdomain.ROMFile, ba
 	} else if existing != nil && existing.ID != romFile.ID {
 		return fault.ROMAlreadyExists(existing.ID, identity)
 	}
-	if err := service.repository.SaveDisc(ctx, romFile.ID, romdomain.FormatCHD, &identity, tracks); err != nil {
+	if err := service.repository.SaveDisc(ctx, romFile.ID, format, &identity, tracks); err != nil {
 		if fault.IsCode(err, fault.CodeConflict) {
 			existing, _ := service.repository.FindROMFileByDiscIdentity(ctx, identity)
 			if existing != nil {
@@ -369,12 +488,12 @@ func msf(frames int) string {
 	return fmt.Sprintf("%02d:%02d:%02d", frames/4500, frames/75%60, frames%75)
 }
 
-// ErrNotCompressible reports a file that is not a disc kept as tracks.
-var ErrNotCompressible = errors.New("discs: not a disc kept as separate tracks")
+// ErrNotCompressible reports a file that is neither a disc kept as tracks nor an ISO image.
+var ErrNotCompressible = errors.New("discs: not a disc kept as separate tracks or an ISO image")
 
-// Compress turns a disc kept as tracks into a CHD. The CHD replaces the tracks only
-// once reading it back gives every track's exact hashes; the tracks' files are then left for
-// the storage sweep to remove.
+// Compress turns a disc kept as tracks into a CD CHD, or an ISO image into a DVD CHD. The CHD
+// replaces the tracks (or the ISO) only once reading it back gives every track's (or the ISO's)
+// exact hashes; the files it replaces are then left for the storage sweep to remove.
 func (service *Service) Compress(ctx context.Context, romFileID string) error {
 	if service.compressor == nil {
 		return errors.New("discs: this server cannot compress discs")
@@ -382,6 +501,9 @@ func (service *Service) Compress(ctx context.Context, romFileID string) error {
 	romFile, err := service.repository.FindROMFileByID(ctx, romFileID)
 	if err != nil {
 		return err
+	}
+	if romFile != nil && romFile.Format == romdomain.FormatFile {
+		return service.compressISO(ctx, *romFile)
 	}
 	if romFile == nil || romFile.Format != romdomain.FormatTracks {
 		return ErrNotCompressible
@@ -473,6 +595,118 @@ func (service *Service) Compress(ctx context.Context, romFileID string) error {
 	return service.repository.ReplaceROMFileContent(ctx, romFile.ID, hash, uint64(info.Size()), key, romdomain.FormatCHD)
 }
 
+// refuseHeldISO reports a duplicate when a file other than romFileID holds the ISO image of
+// size bytes with hash compressed, as a CD or a DVD CHD.
+func (service *Service) refuseHeldISO(ctx context.Context, romFileID string, size int64, hash romdomain.ROMHash) error {
+	for _, identity := range romdomain.ISOIdentities(size, hash) {
+		if existing, err := service.repository.FindROMFileByDiscIdentity(ctx, identity); err != nil {
+			return err
+		} else if existing != nil && existing.ID != romFileID {
+			return fault.ROMAlreadyExists(existing.ID, identity)
+		}
+	}
+	return nil
+}
+
+// compressISO turns an ISO image into a CD or DVD CHD, as ISOMedia decides. The CHD records the
+// ISO as its one track: the ISO's hashes keep identifying the disc, and the ISO downloads again
+// exactly as uploaded.
+func (service *Service) compressISO(ctx context.Context, romFile romdomain.ROMFile) error {
+	media, ok := service.ISOMedia(ctx, romFile)
+	if !ok {
+		return ErrNotCompressible
+	}
+	size := int64(romFile.Size)
+	if err := service.refuseHeldISO(ctx, romFile.ID, size, romFile.Hash); err != nil {
+		return err
+	}
+	source, err := service.storage.LocalPath(romFile.StoragePath)
+	if err != nil {
+		return err
+	}
+	service.setCompressionProgress(romFile.ID, 0)
+	defer service.setCompressionProgress("", 0)
+	work, err := service.storage.WorkDir()
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(work)
+	output := filepath.Join(work, "disc.chd")
+	report := func(done, total uint64) {
+		service.setCompressionProgress(romFile.ID, compressedPercent(done, total))
+	}
+	format, want := romdomain.FormatDVD, romdomain.ISOTrack(size, romFile.Hash)
+	if media == romdomain.MediaCD {
+		format, want = romdomain.FormatCHD, romdomain.ISOCDTrack(size, romFile.Hash)
+		err = service.compressISOAsCD(ctx, source, work, output, report)
+	} else {
+		compressor, _ := service.dvdCompressor()
+		err = compressor.CompressDVD(ctx, source, output, report)
+	}
+	if err != nil {
+		return err
+	}
+	service.setCompressionProgress(romFile.ID, 100)
+
+	chd, err := os.Open(output)
+	if err != nil {
+		return err
+	}
+	defer chd.Close()
+	info, err := chd.Stat()
+	if err != nil {
+		return err
+	}
+	var tracks []romdomain.DiscTrack
+	if format == romdomain.FormatDVD {
+		track, readable, readErr := service.images.InspectDVD(ctx, chd, info.Size())
+		tracks, ok, err = []romdomain.DiscTrack{track}, readable, readErr
+	} else {
+		tracks, ok, err = service.images.Inspect(ctx, chd, info.Size(), "disc")
+	}
+	if err != nil || !ok {
+		return fmt.Errorf("discs: the compressed CHD cannot be read back: %v", err)
+	}
+	if len(tracks) != 1 || tracks[0].Mode != want.Mode || tracks[0].Size != want.Size || !tracks[0].Hash.MatchesContent(want.Hash) {
+		return fmt.Errorf("discs: the compressed CHD does not reproduce the ISO exactly; keeping it")
+	}
+	digest := service.hasher.NewDigest()
+	if _, err := io.Copy(digest, io.NewSectionReader(chd, 0, info.Size())); err != nil {
+		return err
+	}
+	hash, err := digest.Sum()
+	if err != nil {
+		return fault.Internal(err)
+	}
+	if existing, err := service.repository.FindROMFileBySHA256(ctx, hash.SHA256); err != nil {
+		return err
+	} else if existing != nil {
+		return fmt.Errorf("discs: the library already holds this CHD as %s", existing.ID)
+	}
+	key, err := service.storage.Adopt(ctx, output, hash.SHA256)
+	if err != nil {
+		return err
+	}
+	return service.repository.ReplaceROMFileDisc(ctx, romFile.ID, hash, uint64(info.Size()), key, format, romdomain.DiscIdentity(tracks), tracks)
+}
+
+// compressISOAsCD makes a CD CHD at output from the ISO image at source, as one MODE1/2048
+// track: the sheet chdman would be given for it, written in work beside the ISO.
+func (service *Service) compressISOAsCD(ctx context.Context, source, work, output string, progress func(done, total uint64)) error {
+	image := filepath.Join(work, "disc.iso")
+	// A hard link costs nothing; the compressor only reads the image.
+	if err := os.Link(source, image); err != nil {
+		if err := copyFile(source, image); err != nil {
+			return err
+		}
+	}
+	sheet := filepath.Join(work, "disc.cue")
+	if err := os.WriteFile(sheet, []byte("FILE \"disc.iso\" BINARY\n  TRACK 01 MODE1/2048\n    INDEX 01 00:00:00\n"), 0o600); err != nil {
+		return err
+	}
+	return service.compressor.Compress(ctx, sheet, output, progress)
+}
+
 // CompressPending compresses the discs asked to be compressed, one at a time, until none
 // remain or ctx ends, and returns how many it compressed. A disc that fails is logged and its
 // request dropped, so the disc stays as it was and can be asked again.
@@ -504,13 +738,14 @@ func (service *Service) CompressPending(ctx context.Context) (int, error) {
 // ErrNoCompressor reports that compression was asked for on a service without a compressor.
 var ErrNoCompressor = fault.Validation("this server cannot compress discs")
 
-// RequestCompression asks for a disc kept as tracks to be compressed to CHD in the background.
+// RequestCompression asks for a disc kept as tracks, or an ISO image, to be compressed to CHD in
+// the background.
 func (service *Service) RequestCompression(ctx context.Context, romFile romdomain.ROMFile) error {
 	if service.compressor == nil {
 		return ErrNoCompressor
 	}
 	if !service.CanCompressFile(ctx, romFile) {
-		return fault.Validation("only discs kept as CUE/BIN tracks can be compressed")
+		return fault.Validation("only discs kept as CUE/BIN tracks and ISO images can be compressed")
 	}
 	return service.repository.SetCompressRequested(ctx, romFile.ID, true)
 }
@@ -561,11 +796,7 @@ func (service *Service) IndexPending(ctx context.Context) (int, error) {
 			err := service.Index(ctx, file, "disc")
 			if fault.IsCode(err, fault.CodeROMAlreadyExists) {
 				// Two files already held the same disc; keep both, indexed but without identity.
-				tracks, ok := service.inspectQuietly(ctx, file)
-				format := romdomain.FormatFile
-				if ok {
-					format = romdomain.FormatCHD
-				}
+				format, tracks := service.inspectQuietly(ctx, file)
 				err = service.repository.SaveDisc(ctx, file.ID, format, nil, tracks)
 			}
 			if err != nil {
@@ -577,18 +808,24 @@ func (service *Service) IndexPending(ctx context.Context) (int, error) {
 	return indexed, ctx.Err()
 }
 
-func (service *Service) inspectQuietly(ctx context.Context, file romdomain.ROMFile) ([]romdomain.DiscTrack, bool) {
+// inspectQuietly returns the format and tracks a stored file has, as Index finds them.
+func (service *Service) inspectQuietly(ctx context.Context, file romdomain.ROMFile) (romdomain.FileFormat, []romdomain.DiscTrack) {
 	content, err := service.storage.Open(ctx, file.StoragePath)
 	if err != nil {
-		return nil, false
+		return romdomain.FormatFile, nil
 	}
 	defer content.Close()
 	random, err := readerAt(content)
 	if err != nil {
-		return nil, false
+		return romdomain.FormatFile, nil
 	}
-	tracks, ok, err := service.images.Inspect(ctx, random, content.Size, "disc")
-	return tracks, ok && err == nil
+	if tracks, ok, err := service.images.Inspect(ctx, random, content.Size, "disc"); ok && err == nil {
+		return romdomain.FormatCHD, tracks
+	}
+	if track, ok, err := service.images.InspectDVD(ctx, random, content.Size); ok && err == nil {
+		return romdomain.FormatDVD, []romdomain.DiscTrack{track}
+	}
+	return romdomain.FormatFile, nil
 }
 
 // zipWriter writes the entries of a download zip: Deflate at the default level, stored for
@@ -685,7 +922,11 @@ func (service *Service) ArchiveDiscs(ctx context.Context, title string, discs []
 				return fault.Internal(fmt.Errorf("disc %q has no sheet", disc.Name))
 			}
 		} else {
-			line = disc.Name + path.Ext(disc.Filename)
+			extension := path.Ext(disc.Filename)
+			if disc.ROMFile.Format == romdomain.FormatCHD || disc.ROMFile.Format == romdomain.FormatDVD {
+				extension = ".chd" // stored as a CHD, though perhaps uploaded as an ISO
+			}
+			line = disc.Name + extension
 			if err := service.copyStored(ctx, disc.ROMFile, line, archive.add); err != nil {
 				return err
 			}
@@ -795,8 +1036,21 @@ func (service *Service) writeTrack(ctx context.Context, chd io.ReaderAt, chdSize
 	return err
 }
 
-// ISO writes a single-track MODE1 disc as an ISO image: the 2048 data bytes of each sector.
+// ISO writes a single-track MODE1 disc as an ISO image: the 2048 data bytes of each sector. A
+// DVD CHD writes the ISO it holds.
 func (service *Service) ISO(ctx context.Context, romFile romdomain.ROMFile, out io.Writer) error {
+	if romFile.Format == romdomain.FormatDVD {
+		content, err := service.storage.Open(ctx, romFile.StoragePath)
+		if err != nil {
+			return err
+		}
+		defer content.Close()
+		random, err := readerAt(content)
+		if err != nil {
+			return err
+		}
+		return service.images.WriteDVD(ctx, random, content.Size, out)
+	}
 	tracks, err := service.repository.FindDiscTracks(ctx, romFile.ID)
 	if err != nil {
 		return err

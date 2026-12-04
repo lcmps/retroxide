@@ -14,6 +14,8 @@ import (
 	"strings"
 	"testing"
 
+	chdman "github.com/lcmps/chdman-go"
+
 	"github.com/lcmps/retroxide/application/discs"
 	"github.com/lcmps/retroxide/application/fault"
 	romdomain "github.com/lcmps/retroxide/domain/rom"
@@ -693,5 +695,271 @@ func TestFailedCompressionStopsReportingProgress(t *testing.T) {
 	}
 	if _, running := service.CompressionProgress(file.ID); running {
 		t.Error("a failed disc still reports progress")
+	}
+}
+
+// isoImage builds a small ISO image: whole 2048-byte sectors, an ISO 9660 volume descriptor at
+// sector 16, and varied data so compressing it has work to do.
+func isoImage(sectors int) []byte {
+	image := make([]byte, sectors*romdomain.ISOSectorBytes)
+	for index := range image {
+		image[index] = byte(index * 7 / 3)
+	}
+	for sector, kind := range []string{"\x01CD001\x01", "\xffCD001\x01", "\x00XXXXX"} {
+		copy(image[(16+sector)*romdomain.ISOSectorBytes:], kind)
+	}
+	return image
+}
+
+// udfImage builds a small ISO image with a UDF bridge, as PlayStation 2 DVDs are mastered.
+func udfImage(sectors int) []byte {
+	image := isoImage(sectors)
+	for sector, kind := range []string{"\x01CD001\x01", "\xffCD001\x01", "\x00BEA01\x01", "\x00NSR02\x01", "\x00TEA01\x01"} {
+		copy(image[(16+sector)*romdomain.ISOSectorBytes:], kind)
+	}
+	return image
+}
+
+// storeFile records content as a file kept as uploaded, as an upload does.
+func storeFile(t *testing.T, repositories *persistence.Repositories, files *storage.Filesystem, content []byte) romdomain.ROMFile {
+	t.Helper()
+	file := storeFileAt(t, repositories, files, content, "")
+	file.ID = "rf_" + file.Hash.SHA256
+	file, err := repositories.UpsertROMFile(context.Background(), file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return file
+}
+
+// storeISO records an ISO image as uploaded, and a ROM of platform using it.
+func storeISO(t *testing.T, repositories *persistence.Repositories, files *storage.Filesystem, image []byte, platform string) romdomain.ROMFile {
+	t.Helper()
+	file := storeFile(t, repositories, files, image)
+	if err := repositories.SaveROM(context.Background(), romdomain.ROM{
+		ID: "rom-" + platform, ROMFileID: file.ID, UploaderID: "system",
+		Identity: romdomain.ROMIdentity{Title: "Game", Platform: platform, IdentifiedBy: "test"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	return file
+}
+
+// compressISO compresses an ISO image of platform through the background queue and returns
+// the file it became, after checking the ISO's hashes stay on record as its one track of mode
+// and that the ISO downloads back exactly.
+func compressISO(t *testing.T, platform string, image []byte, wantFormat romdomain.FileFormat, wantMode string) (*discs.Service, *persistence.Repositories, *storage.Filesystem, []byte, romdomain.ROMFile) {
+	t.Helper()
+	ctx := context.Background()
+	service, repositories, files := compressionFixture(t, discimage.NewCompressor())
+	file := storeISO(t, repositories, files, image, platform)
+	if !service.CanCompressFile(ctx, file) {
+		t.Fatal("an ISO image is not offered for compression")
+	}
+	if err := service.RequestCompression(ctx, file); err != nil {
+		t.Fatal(err)
+	}
+	if compressed, err := service.CompressPending(ctx); err != nil || compressed != 1 {
+		t.Fatalf("CompressPending() = %d, %v", compressed, err)
+	}
+	stored, err := repositories.FindROMFileByID(ctx, file.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stored.Format != wantFormat || stored.CompressRequested || stored.DiscIdentity == nil {
+		t.Fatalf("after compressing: format %s (want %s), requested %v, identity %v", stored.Format, wantFormat, stored.CompressRequested, stored.DiscIdentity)
+	}
+	if service.CanCompressFile(ctx, *stored) {
+		t.Error("the CHD is offered for compression again")
+	}
+	tracks, err := repositories.FindDiscTracks(ctx, file.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(tracks) != 1 || tracks[0].Mode != wantMode || tracks[0].Hash.SHA1 != file.Hash.SHA1 || tracks[0].Size != int64(len(image)) {
+		t.Fatalf("tracks = %+v, want the ISO's as %s", tracks, wantMode)
+	}
+	var iso bytes.Buffer
+	if err := service.ISO(ctx, *stored, &iso); err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(iso.Bytes(), image) {
+		t.Error("the ISO downloaded from the CHD differs from the one uploaded")
+	}
+	return service, repositories, files, image, *stored
+}
+
+// chdKind reads which kind of disc a stored CHD holds.
+func chdKind(t *testing.T, files *storage.Filesystem, file romdomain.ROMFile) chdman.DiscType {
+	t.Helper()
+	content, err := files.Read(context.Background(), file.StoragePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reader, err := chdman.NewReader(bytes.NewReader(content), int64(len(content)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reader.Close()
+	return reader.Info().Disc
+}
+
+func TestPlayStationISOsCompressToCDCHDs(t *testing.T) {
+	_, _, files, _, stored := compressISO(t, "psx", isoImage(64), romdomain.FormatCHD, "MODE1/2048")
+	if kind := chdKind(t, files, stored); kind != chdman.DiscCD {
+		t.Errorf("a PlayStation ISO became a %v CHD, want CD", kind)
+	}
+}
+
+func TestPlayStation2ISOsTheSizeOfACDCompressToCDCHDs(t *testing.T) {
+	_, _, files, _, stored := compressISO(t, "ps2", isoImage(64), romdomain.FormatCHD, "MODE1/2048")
+	if kind := chdKind(t, files, stored); kind != chdman.DiscCD {
+		t.Errorf("a PlayStation 2 ISO the size of a CD became a %v CHD, want CD", kind)
+	}
+}
+
+func TestPlayStation2DVDsSmallerThanACDCompressToDVDCHDs(t *testing.T) {
+	_, _, files, _, stored := compressISO(t, "ps2", udfImage(64), romdomain.FormatDVD, romdomain.ModeISO)
+	if kind := chdKind(t, files, stored); kind != chdman.DiscDVD {
+		t.Errorf("a PlayStation 2 DVD with UDF became a %v CHD, want DVD", kind)
+	}
+}
+
+func TestPSPISOsCompressToDVDCHDs(t *testing.T) {
+	ctx := context.Background()
+	service, repositories, files, image, stored := compressISO(t, "psp", isoImage(64), romdomain.FormatDVD, romdomain.ModeISO)
+	if kind := chdKind(t, files, stored); kind != chdman.DiscDVD {
+		t.Errorf("a PSP ISO became a %v CHD, want DVD", kind)
+	}
+	// Uploading the CHD itself is a duplicate, recognized as the DVD it holds.
+	chdContent, err := files.Read(ctx, stored.StoragePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := service.Index(ctx, storeFileAt(t, repositories, files, chdContent, "rf_chd"), "Game"); !fault.IsCode(err, fault.CodeROMAlreadyExists) {
+		t.Errorf("indexing the CHD = %v, want a duplicate", err)
+	}
+	if err := service.Index(ctx, storeFileAt(t, repositories, files, image, "rf_again"), "Game"); !fault.IsCode(err, fault.CodeROMAlreadyExists) {
+		t.Errorf("indexing the same ISO again = %v, want a duplicate", err)
+	}
+}
+
+func TestISOsCompressedToCDsAreRecognizedAgain(t *testing.T) {
+	ctx := context.Background()
+	service, repositories, files, image, _ := compressISO(t, "psx", isoImage(64), romdomain.FormatCHD, "MODE1/2048")
+	if err := service.Index(ctx, storeFileAt(t, repositories, files, image, "rf_again"), "Game"); !fault.IsCode(err, fault.CodeROMAlreadyExists) {
+		t.Errorf("indexing the same ISO again = %v, want a duplicate", err)
+	}
+}
+
+// storeFileAt stores content as a file kept as uploaded with id, without recording it.
+func storeFileAt(t *testing.T, _ *persistence.Repositories, files *storage.Filesystem, content []byte, id string) romdomain.ROMFile {
+	t.Helper()
+	ctx := context.Background()
+	hash, err := romhash.New().Hash(content)
+	if err != nil {
+		t.Fatal(err)
+	}
+	key, err := files.Write(ctx, hash.SHA256, content)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return romdomain.ROMFile{ID: id, Hash: hash, Size: uint64(len(content)), StoragePath: key, Format: romdomain.FormatFile}
+}
+
+func TestUploadedDVDCHDsAreIndexed(t *testing.T) {
+	ctx := context.Background()
+	service, repositories, files := compressionFixture(t, discimage.NewCompressor())
+	image := isoImage(40)
+	directory := t.TempDir()
+	isoPath := filepath.Join(directory, "game.iso")
+	if err := os.WriteFile(isoPath, image, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	chdPath := filepath.Join(directory, "game.chd")
+	if err := discimage.NewCompressor().CompressDVD(ctx, isoPath, chdPath, nil); err != nil {
+		t.Fatal(err)
+	}
+	chdContent, err := os.ReadFile(chdPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	file := storeFile(t, repositories, files, chdContent)
+	if err := service.Index(ctx, file, "Game"); err != nil {
+		t.Fatal(err)
+	}
+	stored, err := repositories.FindROMFileByID(ctx, file.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stored.Format != romdomain.FormatDVD {
+		t.Fatalf("format = %s, want dvd", stored.Format)
+	}
+	isoHash, _ := romhash.New().Hash(image)
+	tracks, err := repositories.FindDiscTracks(ctx, file.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(tracks) != 1 || tracks[0].Hash.SHA1 != isoHash.SHA1 {
+		t.Errorf("tracks = %+v, want the ISO's hashes", tracks)
+	}
+}
+
+func TestOnlyISOImagesAmongPlainFilesCanCompress(t *testing.T) {
+	ctx := context.Background()
+	service, repositories, files := compressionFixture(t, discimage.NewCompressor())
+	// Whole sectors but no volume descriptor: a cartridge ROM, say.
+	cartridge := make([]byte, 64*romdomain.ISOSectorBytes)
+	if service.CanCompressFile(ctx, storeFile(t, repositories, files, cartridge)) {
+		t.Error("a file without a volume descriptor is offered for compression")
+	}
+	// A volume descriptor but not whole sectors.
+	ragged := append(isoImage(40), 1, 2, 3)
+	if service.CanCompressFile(ctx, storeFile(t, repositories, files, ragged)) {
+		t.Error("a file of partial sectors is offered for compression")
+	}
+	// A compressor without DVD support offers a PSP ISO no compression, but a PlayStation one.
+	cdOnly, repositories2, files2 := compressionFixture(t, compressorFunc(func(context.Context, string, string, func(uint64, uint64)) error { return nil }))
+	if cdOnly.CanCompressFile(ctx, storeISO(t, repositories2, files2, isoImage(40), "psp")) {
+		t.Error("a PSP ISO is offered by a compressor that cannot make DVD CHDs")
+	}
+	if !cdOnly.CanCompressFile(ctx, storeISO(t, repositories2, files2, isoImage(41), "psx")) {
+		t.Error("a PlayStation ISO is not offered by a compressor that makes CD CHDs")
+	}
+}
+
+func TestISOsOnALaterDiscFollowTheirTitlesPlatform(t *testing.T) {
+	ctx := context.Background()
+	service, repositories, files := compressionFixture(t, discimage.NewCompressor())
+	first := storeISO(t, repositories, files, isoImage(40), "psp")
+	second := storeFile(t, repositories, files, isoImage(41))
+	if err := repositories.RecordDisc(ctx, romdomain.ROMDisc{ROMID: "rom-psp", ROMFileID: first.ID, Number: 1, Filename: "Game (Disc 1).iso"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := repositories.RecordDisc(ctx, romdomain.ROMDisc{ROMID: "rom-psp", ROMFileID: second.ID, Number: 2, Filename: "Game (Disc 2).iso"}); err != nil {
+		t.Fatal(err)
+	}
+	// The second disc is only in the title's discs, not the ROM's own file: it is a PSP disc all
+	// the same, and so a DVD.
+	if media, ok := service.ISOMedia(ctx, second); !ok || media != romdomain.MediaDVD {
+		t.Errorf("ISOMedia(second disc) = %s, %v, want dvd", media, ok)
+	}
+}
+
+func TestCompressedISOsArchiveAsCHDs(t *testing.T) {
+	ctx := context.Background()
+	service, _, _, _, stored := compressISO(t, "psx", isoImage(64), romdomain.FormatCHD, "MODE1/2048")
+	var out bytes.Buffer
+	archived := []romdomain.ArchiveDisc{{ROMFile: stored, Name: "Game (Disc 1)", Filename: "Game (Disc 1).iso"}}
+	if err := service.ArchiveDiscs(ctx, "Game", archived, &out); err != nil {
+		t.Fatal(err)
+	}
+	reader := openZip(t, out.Bytes())
+	var names []string
+	for _, file := range reader.File {
+		names = append(names, file.Name)
+	}
+	if strings.Join(names, "|") != "Game (Disc 1).chd|Game.m3u" {
+		t.Errorf("entries = %v, want the CHD named .chd", names)
 	}
 }
