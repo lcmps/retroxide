@@ -17,7 +17,10 @@ type Compressor struct {
 	createDVD func(ctx context.Context, isoPath, outPath string, options chdman.CreateOptions) (chdman.CreateResult, error)
 }
 
-var _ discs.Compressor = Compressor{}
+var (
+	_ discs.Compressor    = Compressor{}
+	_ discs.DVDCompressor = Compressor{}
+)
 
 // NewCompressor returns a compressor using chdman's default codecs: for CDs LZMA, deflate, and
 // FLAC for audio; for DVDs LZMA, deflate, Huffman, and FLAC.
