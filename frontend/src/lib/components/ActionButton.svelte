@@ -47,9 +47,11 @@
 		transition: opacity 120ms ease, border-color 120ms ease;
 	}
 
+	/* A theme may draw primary buttons like its windows; see --pixel-button in pixel.css. */
 	:global(.action-button--primary) {
-		background: var(--pixel-accent);
-		color: #120d07;
+		background: var(--pixel-button, var(--pixel-accent));
+		color: var(--pixel-on-button, var(--pixel-on-accent));
+		box-shadow: var(--pixel-button-frame, inset -2px -2px 0 rgba(0, 0, 0, 0.18));
 	}
 
 	:global(.action-button--secondary) {
@@ -59,8 +61,8 @@
 
 	:global(.action-button--danger) {
 		background: var(--pixel-danger);
-		border-color: #e18a78;
-		color: #fff3ef;
+		border-color: var(--pixel-danger-text);
+		color: var(--pixel-on-danger);
 	}
 
 	:global(.action-button:disabled) {

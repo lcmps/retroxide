@@ -115,7 +115,7 @@
 	.share-cover {
 		width: 8rem;
 		aspect-ratio: 3 / 4;
-		background: #222;
+		background: var(--pixel-surface);
 		border: 2px solid var(--pixel-panel-strong);
 		overflow: hidden;
 	}
@@ -154,6 +154,6 @@
 	}
 
 	.message {
-		color: #ffd8cf;
+		color: var(--pixel-danger-soft);
 	}
 </style>

@@ -166,6 +166,8 @@ type UserModel struct {
 	Locale *string `gorm:"column:locale;size:16"`
 	// Font is the user's chosen interface font; nil uses the application default.
 	Font *string `gorm:"column:font;size:16"`
+	// Theme is the user's chosen interface colour theme; nil uses the application default.
+	Theme *string `gorm:"column:theme;size:16"`
 }
 
 func (UserModel) TableName() string { return "user" }

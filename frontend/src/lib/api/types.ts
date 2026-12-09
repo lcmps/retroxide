@@ -261,6 +261,8 @@ export type Profile = {
   locale: string | null;
   /** The chosen interface font; null uses the application default. */
   font: UIFont | null;
+  /** The chosen interface colour theme; null uses the application default. */
+  theme: UITheme | null;
 };
 
 /**
@@ -276,6 +278,8 @@ export type UpdateProfileRequest = {
   locale?: string;
   /** An interface font, or an empty string for the application default. */
   font?: UIFont | '';
+  /** An interface theme, or an empty string for the application default. */
+  theme?: UITheme | '';
 };
 
 export type UpdateProfileResponse = {
@@ -289,8 +293,22 @@ export type SettingSource = 'default' | 'config_file' | 'environment';
 /** The interface font: the pixel font, Ubuntu, or the operating system's font. */
 export type UIFont = 'pixel' | 'ubuntu' | 'system';
 
+/** The interface colour theme; classic is the dark default. The ff7- themes draw gradient windows. */
+export type UITheme =
+  | 'classic'
+  | 'light'
+  | 'phosphor'
+  | 'amber'
+  | 'ff7-classic'
+  | 'ff7-mako'
+  | 'ff7-crimson'
+  | 'ff7-amethyst'
+  | 'ff7-midnight'
+  | 'ff7-gold';
+
 export type Appearance = {
   font: UIFont;
+  theme: UITheme;
 };
 
 /** What the web app needs before its first paint, in one request. */

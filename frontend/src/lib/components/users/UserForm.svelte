@@ -173,7 +173,7 @@
 		padding: 0.5rem 0.75rem;
 		border: 0;
 		border-radius: 0.5rem;
-		background: #303030;
+		background: var(--pixel-field);
 		color: var(--pixel-text);
 		font: inherit;
 		font-size: 0.6rem;
@@ -198,7 +198,7 @@
 	}
 
 	.message--error {
-		color: #e18a78;
+		color: var(--pixel-danger-text);
 	}
 
 	.actions {

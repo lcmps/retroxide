@@ -51,6 +51,6 @@ func registerBootstrapRoute(api *gin.RouterGroup, settingsAPI settings.API, prof
 // registerSetupBootstrapRoute serves the bootstrap while setup is required.
 func registerSetupBootstrapRoute(router *gin.Engine) {
 	router.GET(bootstrapPath, func(c *gin.Context) {
-		c.JSON(http.StatusOK, bootstrapResponse{SetupRequired: true, Appearance: settings.AppearanceResponse{Font: settings.UIFontPixel}})
+		c.JSON(http.StatusOK, bootstrapResponse{SetupRequired: true, Appearance: settings.DefaultAppearance()})
 	})
 }

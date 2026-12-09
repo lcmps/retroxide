@@ -181,6 +181,7 @@
     height: 3rem;
     object-fit: contain;
     image-rendering: pixelated;
+    filter: var(--pixel-glyph-filter);
   }
 
   .field-control :global(.text-input) {
@@ -188,7 +189,7 @@
     padding: 0.5rem 0.75rem;
     border: 0;
     border-radius: 0.5rem;
-    background: #303030;
+    background: var(--pixel-field);
     color: var(--pixel-text);
   }
 

@@ -11,7 +11,7 @@
 	import { uploadQueue } from "#lib/uploads/shared.js";
 	import { loginPathFor } from "#lib/share/paths.js";
 	import { useTranslate } from "#lib/i18n/helpers.js";
-	import { setUserFont } from "#lib/appearance.js";
+	import { setUserAppearance } from "#lib/appearance.js";
 	import { platforms } from "#lib/platforms/catalog.svelte.js";
 	import { librarySearchTarget } from "#lib/library/search.js";
 
@@ -79,8 +79,8 @@
 		} catch (error) {
 			logger.warn("Server logout failed; clearing the local session anyway.", error);
 		}
-		// The sign-in page shows the application default font, not this user's.
-		setUserFont(null);
+		// The sign-in page shows the application default font and theme, not this user's.
+		setUserAppearance(null);
 		await goto(resolve("/login"), { replace: true });
 	}
 
@@ -104,7 +104,7 @@
 	onMount(() => {
 		const handleSessionExpired = () => {
 			uploadQueue.cancel();
-			setUserFont(null);
+			setUserAppearance(null);
 			// Someone opening a share link with an expired session comes back to it after signing in.
 			void goto(`${resolve("/login")}${loginPathFor(page.url.pathname).slice("/login".length)}`, { replace: true });
 		};
@@ -126,7 +126,7 @@
 			.then(() => bootstrapSession.takeProfile() ?? getProfile())
 			.then((profile) => {
 				isAdmin = profile.role === "admin";
-				setUserFont(profile.font);
+				setUserAppearance(profile);
 				return i18n.applyAccountLocale(profile.locale);
 			})
 			.catch((error: unknown) =>

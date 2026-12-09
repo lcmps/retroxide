@@ -12,7 +12,7 @@
 	import '@fontsource/press-start-2p';
 	import '@fontsource/ubuntu/400.css';
 	import '@fontsource/ubuntu/700.css';
-	import { applyCachedFont, loadShownFont } from '#lib/appearance.js';
+	import { applyCachedAppearance, loadShownFont } from '#lib/appearance.js';
 	import { i18n } from '#lib/i18n/store.svelte.js';
 	import '#lib/styles/layout.css';
 	import '#lib/styles/pixel.css';
@@ -74,11 +74,11 @@
 		return Promise.race([Promise.allSettled([loadShownFont(), i18n.initialize()]), timeout]);
 	}
 
-	// Start in the last known font to avoid a flash, then follow the server's setting.
-	applyCachedFont();
+	// Start in the last known font and theme to avoid a flash, then follow the server's settings.
+	applyCachedAppearance();
 	onMount(() => {
 		preventIosFocusZoom();
-		// Setup state, default font, and profile arrive in one request.
+		// Setup state, default appearance, and profile arrive in one request.
 		void Promise.all([bootstrapSession.load(), waitForTextAssets()]).then(([state]) => {
 			setupState = state;
 			enforceRoute();

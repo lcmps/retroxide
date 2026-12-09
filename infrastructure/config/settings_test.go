@@ -113,6 +113,20 @@ func TestSettingsStoreUIFontIsValidatedAndLive(t *testing.T) {
 	}
 }
 
+func TestSettingsStoreUIThemeIsValidatedAndLive(t *testing.T) {
+	store, _ := settingsFixture(t, settingsSecret, nil)
+	if err := store.Update(map[string]string{settings.UIThemeKey: "neon"}); !fault.IsCode(err, fault.CodeValidation) {
+		t.Fatalf("unknown theme = %v, want validation error", err)
+	}
+	if err := store.Update(map[string]string{settings.UIThemeKey: "phosphor"}); err != nil {
+		t.Fatal(err)
+	}
+	theme := settingByKey(t, store, settings.UIThemeKey)
+	if theme.Configured != "phosphor" || !theme.Live || !theme.Public || len(theme.Options) != 10 {
+		t.Fatalf("theme setting = %+v", theme)
+	}
+}
+
 // RETROXIDE_CHDMAN_PATH was a setting until compression became built in; installs keep it around.
 func TestStaleChdmanPathIsIgnored(t *testing.T) {
 	const stale = "RETROXIDE_CHDMAN_PATH"

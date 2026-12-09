@@ -55,7 +55,7 @@
 		min-width: 0;
 		padding: 1rem;
 		border-left: 0.35rem solid var(--pixel-panel-strong);
-		background: #202020;
+		background: var(--pixel-surface);
 	}
 
 	.status-card p {
@@ -65,8 +65,8 @@
 	.message {
 		margin: 0;
 		padding: 0.75rem 0.85rem;
-		border: 2px solid #e18a78;
-		background: rgba(18, 22, 31, 0.92);
-		color: #ffd8cf;
+		border: 2px solid var(--pixel-danger-text);
+		background: var(--pixel-danger-bg);
+		color: var(--pixel-danger-soft);
 	}
 </style>

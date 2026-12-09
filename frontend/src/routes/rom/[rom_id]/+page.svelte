@@ -500,7 +500,7 @@
   }
 
   :global(.rom-delete-overlay) { position: fixed; inset: 0; z-index: 50; background: rgb(0 0 0 / 75%); }
-  :global(.rom-delete-dialog) { position: fixed; inset: 50% auto auto 50%; transform: translate(-50%, -50%); z-index: 51; width: min(32rem, calc(100% - 2rem)); max-height: calc(100dvh - 2rem); overflow-y: auto; padding: 1.5rem; border-radius: 0.4rem; background: var(--pixel-panel); color: var(--pixel-text); }
+  :global(.rom-delete-dialog) { position: fixed; inset: 50% auto auto 50%; transform: translate(-50%, -50%); z-index: 51; width: min(32rem, calc(100% - 2rem)); max-height: calc(100dvh - 2rem); overflow-y: auto; padding: 1.5rem; border-radius: 0.4rem; background: var(--pixel-window, var(--pixel-panel)); color: var(--pixel-text); box-shadow: var(--pixel-window-frame, none); }
   :global(.rom-delete-title) { margin: 0; font-size: 0.85rem; line-height: 1.6; }
   :global(.rom-delete-description) { margin: 1rem 0; font-size: 0.6rem; line-height: 1.8; overflow-wrap: anywhere; }
   .rom-delete-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.75rem; }
@@ -528,7 +528,7 @@
     position: relative;
     width: 100%;
     aspect-ratio: 2 / 3;
-    background: #202020;
+    background: var(--pixel-surface);
     border-radius: 0.35rem;
     overflow: hidden;
   }
@@ -547,7 +547,8 @@
     border: 0;
     border-radius: 0;
     background: rgb(0 0 0 / 72%);
-    color: var(--pixel-text);
+    /* Over the dark scrim in every theme, so the text stays light. */
+    color: #f6f6f6;
     font: inherit;
     font-size: 0.55rem;
     line-height: 1.6;
@@ -592,7 +593,7 @@
   }
 
   .rom-cover-message--error {
-    color: #e18a78;
+    color: var(--pixel-danger-text);
   }
 
   .rom-details {
@@ -600,10 +601,11 @@
     gap: 1rem;
     min-width: 0;
     padding: 1.25rem;
-    border: 2px solid var(--pixel-border);
+    border: 2px solid var(--pixel-window-border, var(--pixel-border));
     border-radius: 0.35rem;
-    background: var(--pixel-panel);
-  }
+    background: var(--pixel-window, var(--pixel-panel));
+    box-shadow: var(--pixel-window-frame, none);
+   }
   .rom-details h1 { margin: 0; font-size: 0.9rem; line-height: 1.5; overflow-wrap: anywhere; }
 
   .rom-details__header {

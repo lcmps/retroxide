@@ -167,7 +167,7 @@
 	.download-section__header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1.5rem; }
 	.download-section__actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 	.download-row span.download-status { color: var(--pixel-text); }
-	.download-row span.download-status--failed { color: #e18a78; }
+	.download-row span.download-status--failed { color: var(--pixel-danger-text); }
 
 	.download-list {
 		margin: 0;

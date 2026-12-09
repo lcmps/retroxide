@@ -234,7 +234,7 @@
 
 	.bios-table td {
 		padding: 0.45rem 0.5rem;
-		border-bottom: 1px solid #1d1d1d;
+		border-bottom: 1px solid var(--pixel-divider-subtle);
 		vertical-align: middle;
 	}
 
@@ -264,7 +264,7 @@
 	.bios-label-form input {
 		font: inherit;
 		padding: 0.35rem;
-		background: #202020;
+		background: var(--pixel-surface);
 		color: inherit;
 		border: 2px solid var(--pixel-panel-strong);
 		min-width: 0;
@@ -284,6 +284,6 @@
 
 	.bios-message {
 		margin: 0.6rem 0 0;
-		color: #ffd8cf;
+		color: var(--pixel-danger-soft);
 	}
 </style>

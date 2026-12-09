@@ -131,7 +131,7 @@
 		border: 0;
 		border-radius: 0.4rem;
 		background: var(--pixel-accent);
-		color: #120d07;
+		color: var(--pixel-on-accent);
 		font: inherit;
 		font-size: 0.55rem;
 		text-transform: uppercase;
@@ -146,9 +146,10 @@
 	.create-card {
 		max-width: 36rem;
 		padding: 1.25rem;
-		border: 2px solid var(--pixel-border);
+		border: 2px solid var(--pixel-window-border, var(--pixel-border));
 		border-radius: 0.35rem;
-		background: var(--pixel-panel);
+		background: var(--pixel-window, var(--pixel-panel));
+		box-shadow: var(--pixel-window-frame, none);
 	}
 
 	.user-grid {
@@ -167,7 +168,7 @@
 	}
 
 	.page-state--error {
-		color: #e18a78;
+		color: var(--pixel-danger-text);
 	}
 
 	.message {

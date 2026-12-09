@@ -147,3 +147,26 @@ func TestUpdateProfileSavesTheFontWithoutThePassword(t *testing.T) {
 		t.Fatalf("clearing the font = %+v, %v; want the application default again", cleared.Profile, err)
 	}
 }
+
+func TestUpdateProfileSavesTheThemeWithoutThePassword(t *testing.T) {
+	service, users, _ := profileFixture()
+	ctx := context.Background()
+
+	updated, err := service.UpdateProfile(ctx, alice, UpdateProfileRequest{Theme: ptr(" Amber ")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if updated.Profile.Theme == nil || *updated.Profile.Theme != "amber" || users.usersByID["usr-alice"].Theme == nil {
+		t.Fatalf("UpdateProfile(theme) = %+v; want amber saved", updated.Profile)
+	}
+	if updated, err := service.UpdateProfile(ctx, alice, UpdateProfileRequest{Theme: ptr("FF7-Mako")}); err != nil || *updated.Profile.Theme != "ff7-mako" {
+		t.Fatalf("UpdateProfile(ff7-mako) = %+v, %v", updated.Profile, err)
+	}
+	if _, err := service.UpdateProfile(ctx, alice, UpdateProfileRequest{Theme: ptr("neon")}); !fault.IsCode(err, fault.CodeValidation) {
+		t.Fatalf("unknown theme = %v, want validation error", err)
+	}
+	cleared, err := service.UpdateProfile(ctx, alice, UpdateProfileRequest{Theme: ptr("")})
+	if err != nil || cleared.Profile.Theme != nil || users.usersByID["usr-alice"].Theme != nil {
+		t.Fatalf("clearing the theme = %+v, %v; want the application default again", cleared.Profile, err)
+	}
+}

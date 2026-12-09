@@ -14,3 +14,16 @@ func TestIsFontAcceptsExactlyTheListedFonts(t *testing.T) {
 		}
 	}
 }
+
+func TestIsThemeAcceptsExactlyTheListedThemes(t *testing.T) {
+	for _, theme := range Themes() {
+		if !IsTheme(theme) {
+			t.Errorf("IsTheme(%q) = false", theme)
+		}
+	}
+	for _, theme := range []string{"", "Classic", "neon", "ff7", "ff7-", "FF7-mako"} {
+		if IsTheme(theme) {
+			t.Errorf("IsTheme(%q) = true", theme)
+		}
+	}
+}

@@ -23,11 +23,13 @@ type ProfileResponse struct {
 	Locale *string `json:"locale"`
 	// Font is the chosen interface font; null uses the application default.
 	Font *string `json:"font"`
+	// Theme is the chosen interface colour theme; null uses the application default.
+	Theme *string `json:"theme"`
 }
 
-// UpdateProfileRequest changes the email, password, language, and/or font. Email and password
+// UpdateProfileRequest changes the email, password, language, font, and/or theme. Email and password
 // changes require CurrentPassword; preference changes do not. An empty Locale follows the browser
-// and an empty Font uses the application default.
+// and an empty Font or Theme uses the application default.
 type UpdateProfileRequest struct {
 	Email           *string `json:"email"`
 	Username        *string `json:"username"`
@@ -35,6 +37,7 @@ type UpdateProfileRequest struct {
 	NewPassword     *string `json:"new_password"`
 	Locale          *string `json:"locale"`
 	Font            *string `json:"font"`
+	Theme           *string `json:"theme"`
 }
 
 type UpdateProfileResponse struct {
@@ -67,7 +70,7 @@ func (service *SessionService) UpdateProfile(ctx context.Context, requester iden
 	if err != nil {
 		return UpdateProfileResponse{}, err
 	}
-	if request.Email == nil && request.Username == nil && request.NewPassword == nil && request.Locale == nil && request.Font == nil {
+	if request.Email == nil && request.Username == nil && request.NewPassword == nil && request.Locale == nil && request.Font == nil && request.Theme == nil {
 		return UpdateProfileResponse{}, fault.Validation("nothing to update")
 	}
 	if request.Locale != nil {
@@ -89,6 +92,17 @@ func (service *SessionService) UpdateProfile(ctx context.Context, requester iden
 			return UpdateProfileResponse{}, fault.Validation("font must be pixel, ubuntu, or system")
 		default:
 			user.Font = &font
+		}
+	}
+	if request.Theme != nil {
+		theme := strings.ToLower(strings.TrimSpace(*request.Theme))
+		switch {
+		case theme == "":
+			user.Theme = nil
+		case !appearance.IsTheme(theme):
+			return UpdateProfileResponse{}, fault.Validation("theme must be one of " + strings.Join(appearance.Themes(), ", "))
+		default:
+			user.Theme = &theme
 		}
 	}
 	// Changing how the account signs in needs the current password; choosing preferences does not.
@@ -205,5 +219,5 @@ func profileOf(user authdomain.User) (ProfileResponse, error) {
 	if err != nil {
 		return ProfileResponse{}, err
 	}
-	return ProfileResponse{UserID: user.ID, Email: user.Email, Username: user.Username, Role: role, Locale: user.Locale, Font: user.Font}, nil
+	return ProfileResponse{UserID: user.ID, Email: user.Email, Username: user.Username, Role: role, Locale: user.Locale, Font: user.Font, Theme: user.Theme}, nil
 }

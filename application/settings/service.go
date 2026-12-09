@@ -30,6 +30,24 @@ const (
 	UIFontSystem = appearance.FontSystem
 )
 
+// UIThemeKey selects the interface colour theme: one of the UITheme* values.
+const UIThemeKey = "RETROXIDE_UI_THEME"
+
+// The interface colour themes; see the appearance domain package.
+const (
+	UIThemeClassic  = appearance.ThemeClassic
+	UIThemeLight    = appearance.ThemeLight
+	UIThemePhosphor = appearance.ThemePhosphor
+	UIThemeAmber    = appearance.ThemeAmber
+
+	UIThemeFF7Classic  = appearance.ThemeFF7Classic
+	UIThemeFF7Mako     = appearance.ThemeFF7Mako
+	UIThemeFF7Crimson  = appearance.ThemeFF7Crimson
+	UIThemeFF7Amethyst = appearance.ThemeFF7Amethyst
+	UIThemeFF7Midnight = appearance.ThemeFF7Midnight
+	UIThemeFF7Gold     = appearance.ThemeFF7Gold
+)
+
 // Option is one allowed value of a setting with a fixed set of choices.
 type Option struct {
 	Value string `json:"value"`
@@ -82,7 +100,13 @@ type SettingDTO struct {
 
 // AppearanceResponse is the presentation configuration every visitor needs, signed in or not.
 type AppearanceResponse struct {
-	Font string `json:"font"`
+	Font  string `json:"font"`
+	Theme string `json:"theme"`
+}
+
+// DefaultAppearance is the presentation used before anything is configured.
+func DefaultAppearance() AppearanceResponse {
+	return AppearanceResponse{Font: UIFontPixel, Theme: UIThemeClassic}
 }
 
 type ListResponse struct {
@@ -155,18 +179,26 @@ func (service *Service) Update(_ context.Context, requester identity.Requester, 
 	return service.list(requester)
 }
 
-// Appearance returns the configured interface font; it is public so the sign-in page uses it too.
+// Appearance returns the configured interface font and theme; it is public so the sign-in page
+// uses them too.
 func (service *Service) Appearance(context.Context) (AppearanceResponse, error) {
 	current, err := service.store.Settings()
 	if err != nil {
 		return AppearanceResponse{}, err
 	}
+	appearance := DefaultAppearance()
 	for _, setting := range current {
-		if setting.Key == UIFontKey && setting.Configured != "" {
-			return AppearanceResponse{Font: setting.Configured}, nil
+		if setting.Configured == "" {
+			continue
+		}
+		switch setting.Key {
+		case UIFontKey:
+			appearance.Font = setting.Configured
+		case UIThemeKey:
+			appearance.Theme = setting.Configured
 		}
 	}
-	return AppearanceResponse{Font: UIFontPixel}, nil
+	return appearance, nil
 }
 
 func (service *Service) list(requester identity.Requester) (ListResponse, error) {

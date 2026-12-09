@@ -103,7 +103,7 @@
 		font: inherit;
 		font-size: 0.55rem;
 		padding: 0.45rem;
-		background: #202020;
+		background: var(--pixel-surface);
 		color: inherit;
 		border: 2px solid var(--pixel-panel-strong);
 	}

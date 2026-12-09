@@ -44,8 +44,10 @@
 	.queue-item {
 		min-width: 0;
 		padding: 1rem;
-		border: 2px solid var(--pixel-border);
+		background: var(--pixel-window, transparent);
+		border: 2px solid var(--pixel-window-border, var(--pixel-border));
 		list-style: none;
+		box-shadow: var(--pixel-window-frame, none);
 	}
 
 	.file-name {
@@ -68,8 +70,8 @@
 		line-height: 1.6;
 		margin: 0;
 		padding: 0.75rem 0.85rem;
-		border: 2px solid #e18a78;
-		background: rgba(18, 22, 31, 0.92);
-		color: #ffd8cf;
+		border: 2px solid var(--pixel-danger-text);
+		background: var(--pixel-danger-bg);
+		color: var(--pixel-danger-soft);
 	}
 </style>

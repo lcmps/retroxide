@@ -44,7 +44,9 @@ type Config struct {
 	// CUE/BIN or GDI to CHD.
 	CompressDiscs bool
 	// UIFont is the interface font: pixel, ubuntu, or system.
-	UIFont        string
+	UIFont string
+	// UITheme is the interface colour theme; see appearance.Themes.
+	UITheme       string
 	AdminEmail    string
 	AdminPassword string
 }
@@ -90,6 +92,10 @@ func Load(lookup Lookup) (Config, error) {
 	uiFont := strings.ToLower(strings.TrimSpace(get(lookup, settings.UIFontKey, settings.UIFontPixel)))
 	if !appearance.IsFont(uiFont) {
 		return Config{}, invalid(settings.UIFontKey, "expected pixel, ubuntu, or system")
+	}
+	uiTheme := strings.ToLower(strings.TrimSpace(get(lookup, settings.UIThemeKey, settings.UIThemeClassic)))
+	if !appearance.IsTheme(uiTheme) {
+		return Config{}, invalid(settings.UIThemeKey, "expected one of "+strings.Join(appearance.Themes(), ", "))
 	}
 	scrapeWorkerCount, err := unsigned(lookup, "RETROXIDE_SCRAPE_WORKER_COUNT", 2, 8)
 	if err != nil {
@@ -149,7 +155,7 @@ func Load(lookup Lookup) (Config, error) {
 		AllowedUploadExtensions: extensions, JWTSecret: secret,
 		JWTAccessExpirySecs: accessExpiry, JWTRefreshExpirySecs: refreshExpiry,
 		CORSAllowedOrigins: origins, TrustedProxies: trustedProxies, WorkerCount: int(workerCount),
-		ScrapeWorkerCount: int(scrapeWorkerCount), UIFont: uiFont, MetricsToken: metricsToken,
+		ScrapeWorkerCount: int(scrapeWorkerCount), UIFont: uiFont, UITheme: uiTheme, MetricsToken: metricsToken,
 		CompressDiscs: compressDiscs,
 		AdminEmail:    adminEmail, AdminPassword: adminPassword,
 	}, nil

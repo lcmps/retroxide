@@ -172,7 +172,7 @@
 		max-width: 100%;
 		padding: 0.4rem;
 		font: inherit;
-		background: #202020;
+		background: var(--pixel-surface);
 		color: inherit;
 		border: 2px solid var(--pixel-panel-strong);
 	}

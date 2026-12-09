@@ -16,6 +16,9 @@ type User struct {
 	// Font is the interface font the user chose (see the appearance package); nil uses the
 	// application default.
 	Font *string
+	// Theme is the interface colour theme the user chose (see the appearance package); nil uses
+	// the application default.
+	Theme *string
 }
 
 type Client struct {
