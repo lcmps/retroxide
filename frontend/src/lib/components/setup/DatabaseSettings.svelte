@@ -118,7 +118,7 @@
 		place-items: center;
 		min-height: 2.4rem;
 		border-radius: 0.4rem;
-		background: #303030;
+		background: var(--pixel-field);
 		font-size: 0.55rem;
 		cursor: pointer;
 	}
@@ -170,7 +170,7 @@
 		margin: 0;
 		font-size: 0.5rem;
 		line-height: 1.6;
-		color: #ffd8cf;
+		color: var(--pixel-danger-soft);
 		word-break: break-word;
 	}
 

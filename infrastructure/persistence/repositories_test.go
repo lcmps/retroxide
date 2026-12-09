@@ -542,13 +542,13 @@ func TestRepositoriesListPlatformsGroupsCaseInsensitivelyPerUploader(t *testing.
 
 func TestRepositoriesPersistTheUsersLocale(t *testing.T) {
 	repositories, ctx := openTestRepositories(t)
-	locale, font := "pt-BR", "system"
-	user := authdomain.User{ID: "usr-1", Email: "locale@example.com", PasswordHash: "hash", Role: identity.RoleUser, Locale: &locale, Font: &font}
+	locale, font, theme := "pt-BR", "system", "amber"
+	user := authdomain.User{ID: "usr-1", Email: "locale@example.com", PasswordHash: "hash", Role: identity.RoleUser, Locale: &locale, Font: &font, Theme: &theme}
 	if err := repositories.SaveUser(ctx, user); err != nil {
 		t.Fatal(err)
 	}
 	found, err := repositories.FindByID(ctx, "usr-1")
-	if err != nil || found == nil || found.Locale == nil || *found.Locale != "pt-BR" || found.Font == nil || *found.Font != "system" {
+	if err != nil || found == nil || found.Locale == nil || *found.Locale != "pt-BR" || found.Font == nil || *found.Font != "system" || found.Theme == nil || *found.Theme != "amber" {
 		t.Fatalf("FindByID() = %+v, %v; want the locale and font persisted", found, err)
 	}
 	found.Locale = nil

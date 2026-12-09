@@ -18,9 +18,198 @@
 	--pixel-danger: #b8432f;
 	--pixel-shadow: none;
 	--pixel-focus: #ffffff;
+	/* Insets inside panels, from the darkest well to text fields. */
+	--pixel-surface: #202020;
+	--pixel-surface-raised: #262626;
+	--pixel-field: #303030;
+	--pixel-divider: #3f3f3f;
+	--pixel-divider-subtle: #1d1d1d;
+	/* Text on --pixel-accent and --pixel-accent-strong fills. */
+	--pixel-on-accent: #120d07;
+	--pixel-on-danger: #fff3ef;
+	--pixel-danger-text: #e18a78;
+	--pixel-danger-soft: #ffd8cf;
+	--pixel-danger-bg: rgba(18, 22, 31, 0.92);
+	/* Placeholders on --pixel-panel-strong controls. */
+	--pixel-placeholder-strong: #e4e4e4;
+	/* Recolours the white pixel glyphs (user, lock) for the theme's background. */
+	--pixel-glyph-filter: none;
 	--pixel-control-height: 2rem;
 	--pixel-shell-width: none;
 	--pixel-gap: 1.25rem;
+}
+
+/*
+ * Colour themes (RETROXIDE_UI_THEME, or each user's own choice; see appearance.ts). The classic
+ * theme above has no attribute. Every text colour meets WCAG AA (4.5:1) on the surfaces it is
+ * used on, and the focus colour 3:1.
+ */
+:root[data-theme='light'] {
+	color-scheme: light;
+	--pixel-bg: #d3d9e2;
+	--pixel-panel: #ffffff;
+	--pixel-panel-strong: #c9d6ea;
+	--pixel-panel-soft: #d3d9e2;
+	--pixel-border: #7088ad;
+	--pixel-border-strong: #3f5a86;
+	--pixel-text: #15181e;
+	--pixel-muted: #4a5160;
+	--pixel-accent: #3f5f91;
+	--pixel-accent-strong: #2f4a75;
+	--pixel-danger: #a8392a;
+	--pixel-focus: #15181e;
+	--pixel-surface: #f3f5f8;
+	--pixel-surface-raised: #eef1f5;
+	--pixel-field: #edf0f5;
+	--pixel-divider: #c9d0db;
+	--pixel-divider-subtle: #dde2ea;
+	--pixel-on-accent: #ffffff;
+	--pixel-on-danger: #ffffff;
+	--pixel-danger-text: #9c2f1d;
+	--pixel-danger-soft: #6e2012;
+	--pixel-danger-bg: rgba(253, 236, 232, 0.96);
+	--pixel-placeholder-strong: #3b4252;
+	--pixel-glyph-filter: invert(0.85);
+}
+
+/* Green phosphor, like a monochrome terminal. */
+:root[data-theme='phosphor'] {
+	--pixel-bg: #050a06;
+	--pixel-panel: #102015;
+	--pixel-panel-strong: #1d5a30;
+	--pixel-panel-soft: #050a06;
+	--pixel-border: #2f8a48;
+	--pixel-border-strong: #5fd37a;
+	--pixel-text: #b4f7c2;
+	--pixel-muted: #7fcf8f;
+	--pixel-accent: #4cc46a;
+	--pixel-accent-strong: #7ee896;
+	--pixel-focus: #d6ffe0;
+	--pixel-surface: #0b170e;
+	--pixel-surface-raised: #0f1d12;
+	--pixel-field: #14281a;
+	--pixel-divider: #1f4a2a;
+	--pixel-divider-subtle: #0a140c;
+	--pixel-on-accent: #03120a;
+	--pixel-danger-text: #ff9a85;
+	--pixel-danger-bg: rgba(30, 10, 8, 0.92);
+	--pixel-placeholder-strong: #d0f5d8;
+}
+
+/* Amber phosphor. */
+:root[data-theme='amber'] {
+	--pixel-bg: #0c0803;
+	--pixel-panel: #2a1d0c;
+	--pixel-panel-strong: #6b4510;
+	--pixel-panel-soft: #0c0803;
+	--pixel-border: #9a6a24;
+	--pixel-border-strong: #e0a540;
+	--pixel-text: #ffd38a;
+	--pixel-muted: #d9a650;
+	--pixel-accent: #e8a33a;
+	--pixel-accent-strong: #ffc266;
+	--pixel-focus: #fff0cc;
+	--pixel-surface: #1a1207;
+	--pixel-surface-raised: #201609;
+	--pixel-field: #2e210f;
+	--pixel-divider: #4a3518;
+	--pixel-divider-subtle: #140e05;
+	--pixel-on-accent: #1a0f02;
+	--pixel-danger-text: #ff9a85;
+	--pixel-danger-bg: rgba(30, 10, 8, 0.92);
+	--pixel-placeholder-strong: #ffe2a8;
+}
+
+/*
+ * FF7 themes: every panel is a window filled with a four-corner gradient and framed by a
+ * bevelled silver border, on a black page, with hard text shadows, in the style of classic JRPG
+ * menus. Each theme only picks the window's corner colours; the rest is shared. Text colours meet WCAG AA
+ * against the brightest and the darkest corner.
+ */
+:root[data-theme^='ff7-'] {
+	--pixel-bg: #000000;
+	--pixel-panel: var(--ff7-tr);
+	--pixel-panel-strong: var(--ff7-tl);
+	--pixel-panel-soft: #000000;
+	--pixel-border: #989aa8;
+	--pixel-border-strong: #eceef2;
+	--pixel-text: #f0f0f4;
+	--pixel-muted: #c4c6d4;
+	--pixel-accent: #eceef2;
+	--pixel-accent-strong: #ffffff;
+	--pixel-on-accent: #000020;
+	--pixel-danger: #b8432f;
+	--pixel-on-danger: #fff3ef;
+	--pixel-danger-text: #ffb8b0;
+	--pixel-danger-soft: #ffd8cf;
+	--pixel-danger-bg: rgba(32, 4, 8, 0.92);
+	--pixel-focus: #ffffff;
+	--pixel-surface: var(--ff7-bl);
+	--pixel-surface-raised: var(--ff7-bl);
+	--pixel-field: var(--ff7-br);
+	--pixel-divider: #44466c;
+	--pixel-divider-subtle: #181a48;
+	--pixel-placeholder-strong: #d4d6e2;
+	--pixel-text-shadow: 1px 1px 0 #000000;
+	--pixel-window: radial-gradient(ellipse 95% 95% at 0% 0%, var(--ff7-tl) 0%, transparent 74%),
+		radial-gradient(ellipse 95% 95% at 100% 0%, var(--ff7-tr) 0%, transparent 74%),
+		radial-gradient(ellipse 95% 95% at 0% 100%, var(--ff7-bl) 0%, transparent 74%),
+		radial-gradient(ellipse 95% 95% at 100% 100%, var(--ff7-br) 0%, transparent 74%),
+		linear-gradient(135deg, var(--ff7-tl), var(--ff7-br));
+	--pixel-window-border: #eceef2;
+	/* Inner rings shade the bevel inwards; outer rings and the drop shadow lift the window. */
+	--pixel-window-frame: inset 0 0 0 1px #989aa8, inset 0 0 0 2px #44466c, inset 0 0 0 3px #181a48,
+		0 0 0 1px #7e808a, 0 0 0 2px #101016, 0 3px 10px rgb(0 0 0 / 0.75);
+	--pixel-button: var(--pixel-window);
+	--pixel-on-button: #f0f0f4;
+	--pixel-button-frame: inset 0 0 0 2px #eceef2, inset 0 0 0 3px #989aa8, inset 0 0 0 4px #44466c;
+}
+
+:root[data-theme='ff7-classic'] {
+	--ff7-tl: #0000b0;
+	--ff7-tr: #000080;
+	--ff7-bl: #000050;
+	--ff7-br: #000020;
+}
+
+:root[data-theme='ff7-mako'] {
+	--ff7-tl: #005a45;
+	--ff7-tr: #004838;
+	--ff7-bl: #003428;
+	--ff7-br: #001812;
+}
+
+:root[data-theme='ff7-crimson'] {
+	--ff7-tl: #941628;
+	--ff7-tr: #6e1020;
+	--ff7-bl: #440814;
+	--ff7-br: #20040a;
+}
+
+:root[data-theme='ff7-amethyst'] {
+	--ff7-tl: #5c1c94;
+	--ff7-tr: #421270;
+	--ff7-bl: #280a48;
+	--ff7-br: #120424;
+}
+
+:root[data-theme='ff7-midnight'] {
+	--ff7-tl: #242636;
+	--ff7-tr: #181a26;
+	--ff7-bl: #10121c;
+	--ff7-br: #06070c;
+}
+
+:root[data-theme='ff7-gold'] {
+	--ff7-tl: #6c4e0c;
+	--ff7-tr: #58400a;
+	--ff7-bl: #402c06;
+	--ff7-br: #1e1402;
+}
+
+/* Headings take the theme's heading colour, when it has one; component styles still win. */
+:where(h1, h2, h3, legend) {
+	color: var(--pixel-heading, inherit);
 }
 
 /*
@@ -50,6 +239,7 @@ body {
 	margin: 0;
 	background: var(--pixel-bg);
 	color: var(--pixel-text);
+	text-shadow: var(--pixel-text-shadow, none);
 	text-rendering: optimizeLegibility;
 	font-synthesis: none;
 }
@@ -137,7 +327,7 @@ input::placeholder {
 
 /* Placeholders on the filled blue controls need more contrast than the muted grey gives. */
 .app-shell__control-group input::placeholder {
-	color: #e4e4e4;
+	color: var(--pixel-placeholder-strong);
 }
 
 .skip-link {
@@ -148,7 +338,7 @@ input::placeholder {
 	transform: translateY(-100%);
 	padding: 0.7rem 0.85rem;
 	background: var(--pixel-focus);
-	color: #11141a;
+	color: var(--pixel-bg);
 	font-weight: 700;
 	z-index: 20;
 }
@@ -298,7 +488,7 @@ input::placeholder {
 	padding: 0.25em 0.3em;
 	border-radius: 999px;
 	background: var(--pixel-accent-strong);
-	color: #120d07;
+	color: var(--pixel-on-accent);
 	/* The nav's text is small on phones, and a pixel font blurs below this. */
 	font-size: max(0.8em, 0.6rem);
 	line-height: 1;
@@ -316,6 +506,7 @@ input::placeholder {
 
 .app-shell__profile img {
 	display: block;
+	filter: var(--pixel-glyph-filter);
 	width: 1.75rem;
 	height: 1.75rem;
 	object-fit: contain;
@@ -336,10 +527,11 @@ input::placeholder {
 	min-width: 11rem;
 	max-width: calc(100vw - 1rem);
 	padding: 0.35rem;
-	border: 2px solid var(--pixel-border-strong);
+	border: 2px solid var(--pixel-window-border, var(--pixel-border-strong));
 	border-radius: 0.4rem;
-	background: var(--pixel-panel);
+	background: var(--pixel-window, var(--pixel-panel));
 	outline: none;
+	box-shadow: var(--pixel-window-frame, none);
 }
 
 .app-shell__menu [role='menuitem'] {

@@ -3,20 +3,20 @@ import { ApiClientError } from '#lib/api/errors.js';
 import type { Bootstrap, Profile } from '#lib/api/types.js';
 import { BootstrapSession } from './bootstrap.svelte.js';
 
-const profile: Profile = { user_id: 'usr_1', email: 'mario@example.com', username: null, role: 'user', locale: null, font: 'ubuntu' };
-const ready: Bootstrap = { setup_required: false, appearance: { font: 'pixel' }, profile };
+const profile: Profile = { user_id: 'usr_1', email: 'mario@example.com', username: null, role: 'user', locale: null, font: 'ubuntu', theme: null };
+const ready: Bootstrap = { setup_required: false, appearance: { font: 'pixel', theme: 'classic' }, profile };
 
 describe('BootstrapSession', () => {
-	it('loads setup state, applies the default font, and keeps the profile', async () => {
-		const applyFont = vi.fn();
-		const session = new BootstrapSession(async () => ready, applyFont);
+	it('loads setup state, applies the default appearance, and keeps the profile', async () => {
+		const applyAppearance = vi.fn();
+		const session = new BootstrapSession(async () => ready, applyAppearance);
 		expect(await session.load()).toBe('ready');
-		expect(applyFont).toHaveBeenCalledWith('pixel');
+		expect(applyAppearance).toHaveBeenCalledWith({ font: 'pixel', theme: 'classic' });
 		expect(session.profile).toEqual(profile);
 	});
 
 	it('reports setup as required and no profile when signed out', async () => {
-		const session = new BootstrapSession(async () => ({ setup_required: true, appearance: { font: 'pixel' }, profile: null }), vi.fn());
+		const session = new BootstrapSession(async () => ({ setup_required: true, appearance: { font: 'pixel', theme: 'classic' }, profile: null }), vi.fn());
 		expect(await session.load()).toBe('required');
 		expect(session.profile).toBeNull();
 	});

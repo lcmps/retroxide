@@ -58,7 +58,7 @@
 	/* Retro games are mostly 4:3; pixel art stays sharp when scaled up. */
 	.media__frame {
 		aspect-ratio: 4 / 3;
-		background: #202020;
+		background: var(--pixel-surface);
 		overflow: hidden;
 	}
 

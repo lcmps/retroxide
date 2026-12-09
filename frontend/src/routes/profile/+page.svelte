@@ -83,7 +83,7 @@
 	}
 
 	.page-state--error {
-		color: #e18a78;
+		color: var(--pixel-danger-text);
 	}
 
 	@media (max-width: 60rem) {

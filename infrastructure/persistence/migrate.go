@@ -160,6 +160,7 @@ ALTER TABLE upload_session ADD COLUMN bios_platform TEXT;`},
 	// only the SHA-256 of its token is kept.
 	{26, "add_rom_share_links", `CREATE TABLE rom_share_link (token_hash TEXT PRIMARY KEY, rom_id TEXT NOT NULL, created_by TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, used_by TEXT, used_at TEXT);
 CREATE INDEX idx_rom_share_link_rom_id ON rom_share_link(rom_id);`},
+	{27, "add_user_theme", `ALTER TABLE user ADD COLUMN theme TEXT;`},
 }
 
 var mysqlMigrations = []migration{
@@ -272,6 +273,7 @@ INSERT INTO rom_disc (rom_id, rom_file_id, number, filename)
 ALTER TABLE upload ADD COLUMN bios BOOLEAN NOT NULL DEFAULT FALSE, ADD COLUMN bios_platform VARCHAR(64) NULL, ADD COLUMN bios_id VARCHAR(64) NULL;
 ALTER TABLE upload_session ADD COLUMN bios BOOLEAN NOT NULL DEFAULT FALSE, ADD COLUMN bios_platform VARCHAR(64) NULL;`},
 	{26, "add_rom_share_links", `CREATE TABLE rom_share_link (token_hash CHAR(64) PRIMARY KEY, rom_id VARCHAR(64) NOT NULL, created_by VARCHAR(64) NOT NULL, created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, used_by VARCHAR(64) NULL, used_at TIMESTAMP NULL, KEY idx_rom_share_link_rom_id (rom_id), CONSTRAINT fk_rom_share_link_rom FOREIGN KEY (rom_id) REFERENCES rom(id));`},
+	{27, "add_user_theme", `ALTER TABLE user ADD COLUMN theme VARCHAR(16) NULL;`},
 }
 
 func RunMigrations(ctx context.Context, db *gorm.DB) error {

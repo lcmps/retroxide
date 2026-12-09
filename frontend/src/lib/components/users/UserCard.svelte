@@ -154,7 +154,7 @@
 
 <style>
 	:global(.user-delete-overlay) { position: fixed; inset: 0; z-index: 50; background: rgb(0 0 0 / 75%); }
-	:global(.user-delete-dialog) { position: fixed; inset: 50% auto auto 50%; transform: translate(-50%, -50%); z-index: 51; width: min(32rem, calc(100% - 2rem)); max-height: calc(100dvh - 2rem); overflow-y: auto; padding: 1.5rem; border-radius: 0.4rem; background: var(--pixel-panel); color: var(--pixel-text); }
+	:global(.user-delete-dialog) { position: fixed; inset: 50% auto auto 50%; transform: translate(-50%, -50%); z-index: 51; width: min(32rem, calc(100% - 2rem)); max-height: calc(100dvh - 2rem); overflow-y: auto; padding: 1.5rem; border-radius: 0.4rem; background: var(--pixel-window, var(--pixel-panel)); color: var(--pixel-text); box-shadow: var(--pixel-window-frame, none); }
 	:global(.user-delete-title) { margin: 0; font-size: 0.85rem; line-height: 1.6; overflow-wrap: anywhere; }
 	:global(.user-delete-description) { margin: 1rem 0; font-size: 0.6rem; line-height: 1.8; }
 	.user-delete-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.75rem; }
@@ -163,10 +163,11 @@
 		--layout-gap: 1rem;
 		min-width: 0;
 		padding: 1.25rem;
-		border: 2px solid var(--pixel-border);
+		border: 2px solid var(--pixel-window-border, var(--pixel-border));
 		border-radius: 0.35rem;
-		background: var(--pixel-panel);
+		background: var(--pixel-window, var(--pixel-panel));
 		list-style: none;
+		box-shadow: var(--pixel-window-frame, none);
 	}
 
 	.user-card__header {
@@ -212,7 +213,7 @@
 		flex: none;
 		padding: 0.35rem 0.6rem;
 		border-radius: 0.35rem;
-		background: #202020;
+		background: var(--pixel-surface);
 		color: var(--pixel-muted);
 		font-size: 0.45rem;
 		text-transform: uppercase;
@@ -221,7 +222,7 @@
 
 	.role-badge--admin {
 		background: var(--pixel-accent);
-		color: #120d07;
+		color: var(--pixel-on-accent);
 	}
 
 	.stats {
@@ -236,7 +237,7 @@
 		gap: 0.3rem;
 		padding: 0.6rem 0.7rem;
 		border-radius: 0.35rem;
-		background: #262626;
+		background: var(--pixel-surface-raised);
 	}
 
 	.stats dt {
@@ -261,7 +262,7 @@
 	.platforms li {
 		padding: 0.3rem 0.5rem;
 		border-radius: 0.35rem;
-		background: #262626;
+		background: var(--pixel-surface-raised);
 		font-size: 0.5rem;
 		line-height: 1.6;
 		overflow-wrap: anywhere;
@@ -315,7 +316,7 @@
 	}
 
 	.message--error {
-		color: #e18a78;
+		color: var(--pixel-danger-text);
 	}
 
 	@media (max-width: 40rem) {

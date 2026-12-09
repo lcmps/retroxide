@@ -174,7 +174,7 @@
 	}
 
 	.status--error {
-		color: #ffd8cf;
+		color: var(--pixel-danger-soft);
 	}
 
 	.setup-form {
@@ -199,7 +199,7 @@
 
 	:global(.setup-button--secondary) {
 		justify-self: start;
-		background: #303030;
+		background: var(--pixel-field);
 	}
 
 	@media (max-width: 640px) {

@@ -113,7 +113,14 @@ func TestLiveSettingsApplyImmediatelyAndAppearanceIsPublic(t *testing.T) {
 	if err != nil || appearance.Font != UIFontUbuntu {
 		t.Fatalf("Appearance() = %+v, %v", appearance, err)
 	}
-	if empty, _ := NewService(newFakeStore()).Appearance(context.Background()); empty.Font != UIFontPixel {
-		t.Fatalf("Appearance() without the setting = %+v, want the pixel default", empty)
+	if appearance.Theme != UIThemeClassic {
+		t.Fatalf("Appearance().Theme = %q without the setting, want the classic default", appearance.Theme)
+	}
+	if empty, _ := NewService(newFakeStore()).Appearance(context.Background()); empty != DefaultAppearance() {
+		t.Fatalf("Appearance() without the settings = %+v, want the defaults", empty)
+	}
+	store.settings = append(store.settings, Setting{Key: UIThemeKey, Value: UIThemeLight, Configured: UIThemeLight})
+	if themed, _ := service.Appearance(context.Background()); themed.Theme != UIThemeLight || themed.Font != UIFontUbuntu {
+		t.Fatalf("Appearance() = %+v, want the light theme and the ubuntu font", themed)
 	}
 }

@@ -231,7 +231,7 @@
 		position: relative;
 		width: 7.75rem;
 		aspect-ratio: 25 / 36;
-		background: #353535;
+		background: var(--pixel-field);
 		border-radius: 0.5rem;
 		overflow: hidden;
 	}
@@ -250,7 +250,7 @@
 			0 2px 0 var(--pixel-accent-strong),
 			-2px 0 0 var(--pixel-accent-strong),
 			2px 0 0 var(--pixel-accent-strong);
-		color: #ffffff;
+		color: var(--pixel-text);
 		font-size: 0.5rem;
 		line-height: 1;
 		text-align: center;
@@ -270,7 +270,7 @@
 			0 2px 0 var(--pixel-accent-strong),
 			-2px 0 0 var(--pixel-accent-strong),
 			2px 0 0 var(--pixel-accent-strong);
-		color: #ffffff;
+		color: var(--pixel-text);
 		font-size: 0.5rem;
 		line-height: 1;
 		white-space: nowrap;
@@ -293,9 +293,9 @@
 		z-index: 30;
 		max-width: 16rem;
 		padding: 0.6rem 0.75rem;
-		background: var(--pixel-panel-strong);
-		border: 2px solid var(--pixel-border-strong);
-		box-shadow: var(--pixel-shadow, 4px 4px 0 rgba(0, 0, 0, 0.4));
+		background: var(--pixel-window, var(--pixel-panel-strong));
+		border: 2px solid var(--pixel-window-border, var(--pixel-border-strong));
+		box-shadow: var(--pixel-window-frame, var(--pixel-shadow, 4px 4px 0 rgba(0, 0, 0, 0.4)));
 	}
 
 	:global(.rom-tooltip__title) {
@@ -315,7 +315,7 @@
 	.message {
 		margin: 0;
 		font-size: 0.55rem;
-		color: #e18a78;
+		color: var(--pixel-danger-text);
 	}
 
 	@media (max-width: 640px) {

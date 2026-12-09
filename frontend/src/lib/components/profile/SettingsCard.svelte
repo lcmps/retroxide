@@ -1,7 +1,7 @@
 <script lang="ts">
 	import ActionButton from '#lib/components/ActionButton.svelte';
 	import { updateSettings } from '#lib/api/client.js';
-	import { setDefaultFont } from '#lib/appearance.js';
+	import { setDefaultFont, setDefaultTheme } from '#lib/appearance.js';
 	import type { AppSetting, SettingsResponse } from '#lib/api/types.js';
 	import { getValidationAwareErrorMessage } from '#lib/helpers/error.js';
 	import { useTranslate } from '#lib/i18n/helpers.js';
@@ -16,6 +16,7 @@
 
 	const t = useTranslate(i18n);
 	const UI_FONT_KEY = 'RETROXIDE_UI_FONT';
+	const UI_THEME_KEY = 'RETROXIDE_UI_THEME';
 	const GROUP_ORDER = ['appearance', 'uploads', 'sessions', 'workers', 'server', 'storage'];
 	const GROUP_LABELS: Record<string, [key: string, fallback: string]> = {
 		appearance: ['settings.groups.appearance', 'Appearance'],
@@ -80,9 +81,11 @@
 			const updated = await updateSettings(submitted);
 			onupdated(updated);
 			const savedLive = Object.keys(submitted).every((key) => updated.item.find((item) => item.key === key)?.live);
-			// Live settings already apply; the font is applied to this page right away.
+			// Live settings already apply; the font and theme are applied to this page right away.
 			const font = updated.item.find((item) => item.key === UI_FONT_KEY);
 			if (font && UI_FONT_KEY in submitted) setDefaultFont(font.value);
+			const theme = updated.item.find((item) => item.key === UI_THEME_KEY);
+			if (theme && UI_THEME_KEY in submitted) setDefaultTheme(theme.value);
 			drafts = {};
 			message = savedLive
 				? t('settings.messages.savedLive', 'Settings saved and applied.')
@@ -186,9 +189,10 @@
 		--layout-gap: 1.25rem;
 		min-width: 0;
 		padding: 1.25rem;
-		border: 2px solid var(--pixel-border);
+		border: 2px solid var(--pixel-window-border, var(--pixel-border));
 		border-radius: 0.35rem;
-		background: var(--pixel-panel);
+		background: var(--pixel-window, var(--pixel-panel));
+		box-shadow: var(--pixel-window-frame, none);
 	}
 
 	.card__header {
@@ -212,7 +216,7 @@
 		margin: 0;
 		padding: 0.65rem 0.8rem;
 		border-left: 0.3rem solid var(--pixel-accent-strong);
-		background: #202020;
+		background: var(--pixel-surface);
 		font-size: 0.55rem;
 		line-height: 1.6;
 	}
@@ -227,7 +231,7 @@
 		margin: 0;
 		padding: 1rem 0 0;
 		border: 0;
-		border-top: 2px solid #3f3f3f;
+		border-top: 2px solid var(--pixel-divider);
 	}
 
 	legend {
@@ -270,7 +274,7 @@
 		padding: 0.6rem 0.75rem;
 		border: 0;
 		border-radius: 0.5rem;
-		background: #303030;
+		background: var(--pixel-field);
 		color: var(--pixel-text);
 		font-family: ui-monospace, monospace;
 		font-size: 0.75rem;
@@ -278,7 +282,7 @@
 	}
 
 	.setting__value {
-		background: #262626;
+		background: var(--pixel-surface-raised);
 		color: var(--pixel-muted);
 	}
 
@@ -314,6 +318,6 @@
 	}
 
 	.message--error {
-		color: #e18a78;
+		color: var(--pixel-danger-text);
 	}
 </style>

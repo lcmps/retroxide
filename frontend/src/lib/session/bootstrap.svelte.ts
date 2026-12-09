@@ -1,24 +1,27 @@
 import { getBootstrap } from '#lib/api/client.js';
 import { ApiClientError } from '#lib/api/errors.js';
-import type { Bootstrap, Profile } from '#lib/api/types.js';
-import { setDefaultFont } from '#lib/appearance.js';
+import type { Appearance, Bootstrap, Profile } from '#lib/api/types.js';
+import { setDefaultAppearance } from '#lib/appearance.js';
 
 export type SetupState = 'required' | 'ready';
 
 /**
  * The answer to the one request the app makes before its first paint: whether setup is
- * required, the default font, and the signed-in profile, which the shell reads instead of
+ * required, the default font and theme, and the signed-in profile, which the shell reads instead of
  * asking for it again.
  */
 export class BootstrapSession {
 	profile = $state<Profile | null>(null);
 
 	readonly #fetch: () => Promise<Bootstrap>;
-	readonly #applyFont: (font: string | null | undefined) => void;
+	readonly #applyAppearance: (appearance: Appearance) => void;
 
-	constructor(fetch: () => Promise<Bootstrap> = getBootstrap, applyFont: (font: string | null | undefined) => void = setDefaultFont) {
+	constructor(
+		fetch: () => Promise<Bootstrap> = getBootstrap,
+		applyAppearance: (appearance: Appearance) => void = setDefaultAppearance
+	) {
 		this.#fetch = fetch;
-		this.#applyFont = applyFont;
+		this.#applyAppearance = applyAppearance;
 	}
 
 	/**
@@ -34,7 +37,7 @@ export class BootstrapSession {
 			this.profile = null;
 			return 'ready';
 		}
-		this.#applyFont(bootstrap.appearance.font);
+		this.#applyAppearance(bootstrap.appearance);
 		this.profile = bootstrap.profile;
 		return bootstrap.setup_required ? 'required' : 'ready';
 	}

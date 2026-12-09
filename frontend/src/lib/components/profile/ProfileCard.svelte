@@ -3,9 +3,9 @@
 	import SetupField from '#lib/components/setup/SetupField.svelte';
 	import { updateProfile } from '#lib/api/client.js';
 	import { ApiClientError } from '#lib/api/errors.js';
-	import type { Profile, UIFont, UpdateProfileRequest } from '#lib/api/types.js';
+	import type { Profile, UIFont, UITheme, UpdateProfileRequest } from '#lib/api/types.js';
 	import { getValidationAwareErrorMessage } from '#lib/helpers/error.js';
-	import { FONTS, setUserFont } from '#lib/appearance.js';
+	import { FONTS, THEMES, setUserFont, setUserTheme } from '#lib/appearance.js';
 	import { useTranslate } from '#lib/i18n/helpers.js';
 	import { i18n } from '#lib/i18n/store.svelte.js';
 
@@ -64,6 +64,44 @@
 			fontError = getValidationAwareErrorMessage(caught, 'profile.font.error', 'Failed to save the font', t);
 		} finally {
 			savingFont = false;
+		}
+	}
+
+	// svelte-ignore state_referenced_locally
+	let theme = $state<string>(profile.theme ?? '');
+	let savingTheme = $state(false);
+	let themeMessage = $state('');
+	let themeError = $state('');
+
+	const THEME_LABELS: Record<string, [key: string, fallback: string]> = {
+		classic: ['profile.theme.options.classic', 'Classic'],
+		light: ['profile.theme.options.light', 'Light'],
+		phosphor: ['profile.theme.options.phosphor', 'Phosphor'],
+		amber: ['profile.theme.options.amber', 'Amber'],
+		'ff7-classic': ['profile.theme.options.ff7-classic', 'FF7 Classic'],
+		'ff7-mako': ['profile.theme.options.ff7-mako', 'FF7 Mako'],
+		'ff7-crimson': ['profile.theme.options.ff7-crimson', 'FF7 Crimson'],
+		'ff7-amethyst': ['profile.theme.options.ff7-amethyst', 'FF7 Amethyst'],
+		'ff7-midnight': ['profile.theme.options.ff7-midnight', 'FF7 Midnight'],
+		'ff7-gold': ['profile.theme.options.ff7-gold', 'FF7 Gold']
+	};
+
+	async function changeTheme(event: Event & { currentTarget: HTMLSelectElement }): Promise<void> {
+		const previous = theme;
+		theme = event.currentTarget.value;
+		savingTheme = true;
+		themeMessage = '';
+		themeError = '';
+		try {
+			const updated = await updateProfile({ theme: theme as UITheme | '' });
+			onupdated(updated);
+			setUserTheme(updated.theme);
+			themeMessage = t('profile.theme.saved', 'Theme saved to your account.');
+		} catch (caught) {
+			theme = previous;
+			themeError = getValidationAwareErrorMessage(caught, 'profile.theme.error', 'Failed to save the theme', t);
+		} finally {
+			savingTheme = false;
 		}
 	}
 
@@ -186,6 +224,31 @@
 		{/if}
 	</div>
 
+	<div class="language stack">
+		<label class="language__label" for="profile-theme">{t('profile.theme.label', 'Theme')}</label>
+		<select
+			id="profile-theme"
+			class="language__select"
+			value={theme}
+			onchange={changeTheme}
+			disabled={savingTheme}
+			aria-describedby="profile-theme-hint"
+		>
+			<option value="">{t('profile.theme.default', 'Application default')}</option>
+			{#each THEMES as option (option)}
+				<option value={option}>{t(...THEME_LABELS[option])}</option>
+			{/each}
+		</select>
+		<p class="language__hint" id="profile-theme-hint">
+			{t('profile.theme.hint', 'Your own colour theme, used everywhere you sign in. The application default is set by an administrator.')}
+		</p>
+		{#if themeError}
+			<p class="message message--error" role="alert">{themeError}</p>
+		{:else if themeMessage}
+			<p class="message" role="status">{themeMessage}</p>
+		{/if}
+	</div>
+
 	<form class="stack form" onsubmit={save}>
 		<SetupField label={t('profile.fields.email', 'Email')} type="email" autocomplete="email" required bind:value={email} />
 		<SetupField
@@ -243,9 +306,10 @@
 		--layout-gap: 1.25rem;
 		min-width: 0;
 		padding: 1.25rem;
-		border: 2px solid var(--pixel-border);
+		border: 2px solid var(--pixel-window-border, var(--pixel-border));
 		border-radius: 0.35rem;
-		background: var(--pixel-panel);
+		background: var(--pixel-window, var(--pixel-panel));
+		box-shadow: var(--pixel-window-frame, none);
 	}
 
 	.card__header {
@@ -264,7 +328,7 @@
 	.role-badge {
 		padding: 0.35rem 0.6rem;
 		border-radius: 0.35rem;
-		background: #202020;
+		background: var(--pixel-surface);
 		color: var(--pixel-muted);
 		font-size: 0.5rem;
 		text-transform: uppercase;
@@ -273,13 +337,13 @@
 
 	.role-badge--admin {
 		background: var(--pixel-accent);
-		color: #120d07;
+		color: var(--pixel-on-accent);
 	}
 
 	.form {
 		--layout-gap: 1rem;
 		padding-top: 1rem;
-		border-top: 2px solid #3f3f3f;
+		border-top: 2px solid var(--pixel-divider);
 	}
 
 	.language {
@@ -298,7 +362,7 @@
 		padding: 0.5rem 0.75rem;
 		border: 0;
 		border-radius: 0.5rem;
-		background: #303030;
+		background: var(--pixel-field);
 		color: var(--pixel-text);
 		font: inherit;
 		font-size: 0.6rem;
@@ -322,7 +386,7 @@
 		margin: 0;
 		padding: 1rem 0 0;
 		border: 0;
-		border-top: 2px solid #3f3f3f;
+		border-top: 2px solid var(--pixel-divider);
 	}
 
 	legend {
@@ -339,7 +403,7 @@
 	}
 
 	.message--error {
-		color: #e18a78;
+		color: var(--pixel-danger-text);
 	}
 
 	.card__footnote {
