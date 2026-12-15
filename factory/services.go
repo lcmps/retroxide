@@ -117,19 +117,19 @@ func NewServices(settings config.Config, repositories *persistence.Repositories,
 				AllowedExtensions: settings.AllowedUploadExtensions,
 			},
 		).WithSessions(repositories, storage, hashadapter.New()).WithDiscAssembly(discService, wakeCompressor, settings.CompressDiscs),
-		ROMs:          rom.NewService(repositories, storage, uploadAudit, metrics.NewCountingScraper(NewScraper(settings), registry)).WithThumbnails(imaging.NewThumbnailer()).WithDiscs(discService, wakeCompressor).WithImageLinks(imageLinks),
+		ROMs:          rom.NewService(repositories, storage, uploadAudit, metrics.NewCountingScraper(NewScraper(settings), registry)).WithThumbnails(imaging.NewThumbnailer()).WithDiscs(discService, wakeCompressor).WithImageLinks(imageLinks).WithAudit(recorder),
 		Libraries:     libraries.NewService(repositories, repositories),
 		Sessions:      sessions,
 		Metrics:       registry,
 		Users:         users.NewService(repositories, hasher, sessions).WithUserChangeListener(authenticator).WithAudit(recorder),
 		Clients:       auth.NewClientService(repositories).WithAudit(recorder),
 		Authenticator: authenticator,
-		Identifier:    persistence.NewIdentifier(repositories.DB).WithDiscs(discService),
-		Share:         share.NewService(repositories, storage),
+		Identifier:    persistence.NewIdentifier(repositories.DB).WithDiscs(discService).WithAudit(recorder),
+		Share:         share.NewService(repositories, storage).WithAudit(recorder),
 	}
 	if biosList != nil {
 		services.BIOSList = biosList
-		services.BIOS = bios.NewService(repositories, storage, biosList)
+		services.BIOS = bios.NewService(repositories, storage, biosList).WithAudit(recorder)
 		services.Uploads.WithBIOS(biosList, repositories)
 		services.Identifier.WithBIOS(biosList)
 	}

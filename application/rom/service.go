@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/lcmps/retroxide/application/audit"
+	auditdomain "github.com/lcmps/retroxide/domain/audit"
 	"io"
 	"io/fs"
 	"log/slog"
@@ -25,6 +27,20 @@ type Service struct {
 	discs          Discs
 	wakeCompressor func()
 	images         ImageSigner
+	events         audit.Recorder
+}
+
+// WithAudit records changes to ROMs with recorder. Downloads are not recorded here.
+func (service *Service) WithAudit(recorder audit.Recorder) *Service {
+	service.events = audit.OrNop(recorder)
+	return service
+}
+
+// record records action, done by requester to the ROM with romID and title.
+func (service *Service) record(ctx context.Context, requester identity.Requester, action, romID, title string, details map[string]any) {
+	audit.OrNop(service.events).Record(ctx, audit.By(requester, auditdomain.Event{
+		Action: action, TargetType: auditdomain.TargetROM, TargetID: romID, TargetName: title, Details: details,
+	}))
 }
 
 // WithImageLinks signs image URLs so browsers can load them with plain <img> tags.
@@ -69,6 +85,7 @@ func (service *Service) Update(ctx context.Context, requester identity.Requester
 	if err != nil {
 		return ROMDetailDTO{}, err
 	}
+	before := rom.Identity
 	title := strings.TrimSpace(input.Title)
 	platform := normalizePlatform(input.Platform)
 	// A hand-corrected title or platform is final: scrapes only fill in inferred values.
@@ -96,14 +113,45 @@ func (service *Service) Update(ctx context.Context, requester identity.Requester
 	if err := service.repository.UpdateROM(ctx, *rom); err != nil {
 		return ROMDetailDTO{}, err
 	}
+	if fields := changedIdentityFields(before, rom.Identity); len(fields) > 0 {
+		service.record(ctx, requester, auditdomain.ActionROMUpdated, rom.ID, before.Title, map[string]any{"fields": fields})
+	}
 	return service.detail(ctx, requester, *rom)
 }
 
+// changedIdentityFields names the editable fields that differ between before and after.
+func changedIdentityFields(before, after romdomain.ROMIdentity) []string {
+	var fields []string
+	for _, field := range []struct {
+		name          string
+		before, after string
+	}{
+		{"title", before.Title, after.Title},
+		{"platform", before.Platform, after.Platform},
+		{"region", derefOrEmpty(before.Region), derefOrEmpty(after.Region)},
+		{"version", derefOrEmpty(before.Version), derefOrEmpty(after.Version)},
+		{"publisher", derefOrEmpty(before.Publisher), derefOrEmpty(after.Publisher)},
+		{"release_year", derefOrEmpty(before.ReleaseYear), derefOrEmpty(after.ReleaseYear)},
+		{"genre", derefOrEmpty(before.Genre), derefOrEmpty(after.Genre)},
+		{"description", derefOrEmpty(before.Description), derefOrEmpty(after.Description)},
+	} {
+		if field.before != field.after {
+			fields = append(fields, field.name)
+		}
+	}
+	return fields
+}
+
 func (service *Service) Delete(ctx context.Context, requester identity.Requester, romID string) error {
-	if _, err := service.findAccessibleROM(ctx, requester, romID); err != nil {
+	rom, err := service.findAccessibleROM(ctx, requester, romID)
+	if err != nil {
 		return err
 	}
-	return service.repository.HardDeleteROM(ctx, romID, service.deleteStoredFile(ctx))
+	if err := service.repository.HardDeleteROM(ctx, romID, service.deleteStoredFile(ctx)); err != nil {
+		return err
+	}
+	service.record(ctx, requester, auditdomain.ActionROMDeleted, romID, rom.Identity.Title, map[string]any{"platform": rom.Identity.Platform})
+	return nil
 }
 
 // deleteStoredFile returns the callback a deletion runs, once committed, for each file nothing
@@ -377,11 +425,14 @@ func (service *Service) RequestCompression(ctx context.Context, requester identi
 			return ROMDetailDTO{}, fault.Validation("no disc of this title can be compressed")
 		}
 	}
+	numbers := make([]int, 0, len(requested))
 	for _, subject := range requested {
 		if err := service.discs.RequestCompression(ctx, subject.file); err != nil {
 			return ROMDetailDTO{}, err
 		}
+		numbers = append(numbers, subject.disc.Number)
 	}
+	service.record(ctx, requester, auditdomain.ActionROMCompressRequested, rom.ID, rom.Identity.Title, map[string]any{"discs": numbers})
 	if service.wakeCompressor != nil {
 		service.wakeCompressor()
 	}
@@ -416,6 +467,7 @@ func (service *Service) UploadCover(ctx context.Context, requester identity.Requ
 	if err := service.repository.UpdateROM(ctx, *rom); err != nil {
 		return ROMDetailDTO{}, err
 	}
+	service.record(ctx, requester, auditdomain.ActionROMCoverUploaded, rom.ID, rom.Identity.Title, map[string]any{"size_bytes": len(content)})
 	return service.detail(ctx, requester, *rom)
 }
 

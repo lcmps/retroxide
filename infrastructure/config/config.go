@@ -166,7 +166,7 @@ func Load(lookup Lookup) (Config, error) {
 		CORSAllowedOrigins: origins, TrustedProxies: trustedProxies, WorkerCount: int(workerCount),
 		ScrapeWorkerCount: int(scrapeWorkerCount), UIFont: uiFont, UITheme: uiTheme, MetricsToken: metricsToken,
 		CompressDiscs: compressDiscs, AuditRetentionDays: int(auditRetention),
-		AdminEmail:    adminEmail, AdminPassword: adminPassword,
+		AdminEmail: adminEmail, AdminPassword: adminPassword,
 	}, nil
 }
 

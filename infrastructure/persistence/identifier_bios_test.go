@@ -5,7 +5,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/lcmps/retroxide/application/audit"
 	"github.com/lcmps/retroxide/application/uploads"
+	auditdomain "github.com/lcmps/retroxide/domain/audit"
 	biosdomain "github.com/lcmps/retroxide/domain/bios"
 	"github.com/lcmps/retroxide/domain/identity"
 	"github.com/lcmps/retroxide/infrastructure/hash"
@@ -134,4 +136,27 @@ func TestCompleteWithFilenameMakesABIOS(t *testing.T) {
 		t.Fatal(err)
 	}
 	fixture.onlyBIOS(t, uploadID)
+}
+
+func TestIdentifyingABIOSRecordsItOnceCommitted(t *testing.T) {
+	fixture := newBIOSIdentification(t, "known ps2 bios")
+	// The real store: on SQLite, recording inside the transaction would wait on its own writer.
+	fixture.identifier.WithAudit(audit.Fanout(nil, nil, audit.NewStoreRecorder(fixture.repositories, nil)))
+	uploadID, fileID := fixture.upload(t, "my-ps2.bin", "known ps2 bios", uploads.BIOSOptions{})
+	for range 2 {
+		if err := fixture.identifier.Identify(fixture.ctx, uploadID, fileID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	entry := fixture.onlyBIOS(t, uploadID)
+	page, err := fixture.repositories.ListAuditEvents(fixture.ctx, auditdomain.Filter{Action: auditdomain.ActionBIOSUploaded}, 10, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(page.Items) != 1 {
+		t.Fatalf("%d BIOS events, want 1 (identifying again adds nothing)", len(page.Items))
+	}
+	if event := page.Items[0]; event.ActorID != "owner" || event.TargetID != entry.ID || event.TargetName != "my-ps2.bin" || event.Details["recognized"] != true {
+		t.Fatalf("event = %+v", event)
+	}
 }

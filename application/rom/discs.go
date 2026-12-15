@@ -2,6 +2,7 @@ package rom
 
 import (
 	"context"
+	auditdomain "github.com/lcmps/retroxide/domain/audit"
 	"strings"
 
 	"github.com/lcmps/retroxide/application/fault"
@@ -37,6 +38,8 @@ func (service *Service) MergeROM(ctx context.Context, requester identity.Request
 	if err := service.repository.MergeROMs(ctx, targetID, sourceID, service.deleteStoredFile(ctx)); err != nil {
 		return ROMDetailDTO{}, err
 	}
+	service.record(ctx, requester, auditdomain.ActionROMMerged, targetID, target.Identity.Title,
+		map[string]any{"merged_id": sourceID, "merged_title": source.Identity.Title})
 	return service.reloadDetail(ctx, requester, targetID)
 }
 
@@ -53,17 +56,21 @@ func (service *Service) SplitDisc(ctx context.Context, requester identity.Reques
 	if err := service.repository.SplitROMDisc(ctx, romID, disc.ROMFileID, newID); err != nil {
 		return ROMDetailDTO{}, err
 	}
-	return service.reloadDetail(ctx, requester, newID)
+	detail, err := service.reloadDetail(ctx, requester, newID)
+	service.record(ctx, requester, auditdomain.ActionROMDiscSplit, romID, detail.Title, map[string]any{"disc": number, "new_rom_id": newID})
+	return detail, err
 }
 
 // ReorderDiscs numbers a ROM's discs in the order of romFileIDs, which must name each disc once.
 func (service *Service) ReorderDiscs(ctx context.Context, requester identity.Requester, romID string, romFileIDs []string) (ROMDetailDTO, error) {
-	if _, err := service.findAccessibleROM(ctx, requester, romID); err != nil {
+	rom, err := service.findAccessibleROM(ctx, requester, romID)
+	if err != nil {
 		return ROMDetailDTO{}, err
 	}
 	if err := service.repository.ReorderROMDiscs(ctx, romID, romFileIDs); err != nil {
 		return ROMDetailDTO{}, err
 	}
+	service.record(ctx, requester, auditdomain.ActionROMDiscsReordered, romID, rom.Identity.Title, nil)
 	return service.reloadDetail(ctx, requester, romID)
 }
 
@@ -83,7 +90,9 @@ func (service *Service) RemoveDisc(ctx context.Context, requester identity.Reque
 	if err := service.repository.HardDeleteROMDisc(ctx, romID, disc.ROMFileID, service.deleteStoredFile(ctx)); err != nil {
 		return ROMDetailDTO{}, err
 	}
-	return service.reloadDetail(ctx, requester, romID)
+	detail, err := service.reloadDetail(ctx, requester, romID)
+	service.record(ctx, requester, auditdomain.ActionROMDiscRemoved, romID, detail.Title, map[string]any{"disc": number, "rom_file_id": romFileID})
+	return detail, err
 }
 
 func (service *Service) findDisc(ctx context.Context, requester identity.Requester, romID string, number int) (romdomain.ROMDisc, error) {
