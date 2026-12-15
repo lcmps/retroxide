@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import AuditFiltersBar from '#lib/components/audit/AuditFilters.svelte';
 	import AuditTable from '#lib/components/audit/AuditTable.svelte';
 	import LoadMoreSentinel from '#lib/components/LoadMoreSentinel.svelte';
@@ -52,10 +52,11 @@
 		}
 	}
 
-	// Every change of filter starts again from the newest event.
+	// Every change of filter starts again from the newest event. Loading is untracked: it reads
+	// and sets state of its own, which would otherwise run this again, without end.
 	$effect(() => {
 		void filters;
-		if (ready) void loadPage(true);
+		if (ready) untrack(() => void loadPage(true));
 	});
 
 	function changeFilters(next: AuditFilters): void {
