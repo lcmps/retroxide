@@ -3,6 +3,7 @@ package http
 import (
 	"context"
 	"errors"
+	"github.com/lcmps/retroxide/application/audit"
 	"log/slog"
 	"net/http"
 	"time"
@@ -51,6 +52,7 @@ type Dependencies struct {
 	Profiles      auth.ProfileAPI
 	Settings      settings.API
 	Users         users.API
+	Audit         audit.API
 	Authenticator Authenticator
 	DownloadLinks DownloadLinks
 	ImageLinks    ImageLinks
@@ -87,6 +89,7 @@ func NewRouter(dependencies Dependencies, options Options) *gin.Engine {
 		responseCountingMiddleware(dependencies.CountResponse),
 		securityHeadersMiddleware(),
 		requestIDMiddleware(dependencies.Logger),
+		auditOriginMiddleware(),
 		compressionMiddleware(),
 		corsMiddleware(options.CORSOrigins),
 		authMiddleware(dependencies.Authenticator),

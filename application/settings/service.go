@@ -5,6 +5,10 @@ package settings
 
 import (
 	"context"
+	"github.com/lcmps/retroxide/application/audit"
+	auditdomain "github.com/lcmps/retroxide/domain/audit"
+	"maps"
+	"slices"
 
 	"github.com/lcmps/retroxide/application/fault"
 	"github.com/lcmps/retroxide/domain/appearance"
@@ -129,12 +133,20 @@ type API interface {
 
 type Service struct {
 	store Store
+	audit audit.Recorder
 }
 
 var _ API = (*Service)(nil)
 
 func NewService(store Store) *Service {
-	return &Service{store: store}
+	return &Service{store: store, audit: audit.Nop}
+}
+
+// WithAudit records which settings administrators change with recorder. Values are never
+// recorded: some settings hold secrets.
+func (service *Service) WithAudit(recorder audit.Recorder) *Service {
+	service.audit = audit.OrNop(recorder)
+	return service
 }
 
 // List returns the settings visible to the requester. Only administrators see infrastructure
@@ -147,7 +159,7 @@ func (service *Service) List(_ context.Context, requester identity.Requester) (L
 }
 
 // Update applies an administrator's changes to editable settings.
-func (service *Service) Update(_ context.Context, requester identity.Requester, request UpdateRequest) (ListResponse, error) {
+func (service *Service) Update(ctx context.Context, requester identity.Requester, request UpdateRequest) (ListResponse, error) {
 	if !requester.IsAdmin() {
 		return ListResponse{}, fault.Forbidden()
 	}
@@ -176,6 +188,10 @@ func (service *Service) Update(_ context.Context, requester identity.Requester, 
 	if err := service.store.Update(request.Values); err != nil {
 		return ListResponse{}, err
 	}
+	keys := slices.Sorted(maps.Keys(request.Values))
+	service.audit.Record(ctx, audit.By(requester, auditdomain.Event{
+		Action: auditdomain.ActionSettingsUpdated, TargetType: auditdomain.TargetSettings, Details: map[string]any{"keys": keys},
+	}))
 	return service.list(requester)
 }
 

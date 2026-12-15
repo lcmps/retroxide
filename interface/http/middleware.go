@@ -1,6 +1,7 @@
 package http
 
 import (
+	"github.com/lcmps/retroxide/application/audit"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -16,6 +17,17 @@ const (
 	requestIDKey = "request_id"
 	principalKey = "principal"
 )
+
+// auditOriginMiddleware attaches the client's address and the request ID to the request
+// context, so audit events recorded while handling it carry them. The address honours the
+// router's trusted proxies: forwarding headers count only when a trusted proxy sent them.
+func auditOriginMiddleware() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		origin := audit.Origin{IP: c.ClientIP(), RequestID: c.GetString(requestIDKey)}
+		c.Request = c.Request.WithContext(audit.WithOrigin(c.Request.Context(), origin))
+		c.Next()
+	}
+}
 
 // requestIDMiddleware tags each request with an ID, echoes it in X-Request-ID, and logs the outcome.
 func requestIDMiddleware(logger *slog.Logger) gin.HandlerFunc {
@@ -174,6 +186,7 @@ func authMiddleware(authenticator Authenticator) gin.HandlerFunc {
 			return
 		}
 		c.Set(principalKey, requester)
+		c.Request = c.Request.WithContext(audit.WithRequester(c.Request.Context(), requester))
 		c.Next()
 	}
 }

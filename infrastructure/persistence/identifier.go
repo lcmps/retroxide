@@ -3,6 +3,8 @@ package persistence
 import (
 	"context"
 	"errors"
+	"github.com/lcmps/retroxide/application/audit"
+	auditdomain "github.com/lcmps/retroxide/domain/audit"
 	"path"
 	"strings"
 
@@ -19,6 +21,13 @@ type Identifier struct {
 	database *gorm.DB
 	discs    DiscIndexer
 	known    uploads.KnownList
+	events   audit.Recorder
+}
+
+// WithAudit records BIOS files that identification adds with recorder.
+func (identifier *Identifier) WithAudit(recorder audit.Recorder) *Identifier {
+	identifier.events = recorder
+	return identifier
 }
 
 // DiscIndexer recognizes disc images among uploaded files.
@@ -105,6 +114,7 @@ func (identifier *Identifier) markFailed(ctx context.Context, uploadID string, c
 // inTransaction locks the ROM file and the upload, then runs identify on an upload still being
 // processed; one already identified, or failed for good, is left alone.
 func (identifier *Identifier) inTransaction(ctx context.Context, uploadID, romFileID string, identify func(*uploads.IdentifyService) error) error {
+	var service *uploads.IdentifyService
 	err := identifier.database.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var file ROMFileModel
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ?", romFileID).Take(&file).Error; err != nil {
@@ -124,7 +134,7 @@ func (identifier *Identifier) inTransaction(ctx context.Context, uploadID, romFi
 			return nil
 		}
 		repositories := NewRepositories(tx)
-		service := uploads.NewIdentifyService(repositories, repositories)
+		service = uploads.NewIdentifyService(repositories, repositories)
 		if identifier.known != nil {
 			service.WithBIOS(repositories, identifier.known)
 		}
@@ -136,6 +146,17 @@ func (identifier *Identifier) inTransaction(ctx context.Context, uploadID, romFi
 			return err
 		}
 		return databaseError("identifying ROM transactionally", err)
+	}
+	// Recorded once committed: SQLite has one writer, and the transaction holds it until then.
+	if service == nil || identifier.events == nil {
+		return nil
+	}
+	if created := service.CreatedBIOS(); created != nil {
+		identifier.events.Record(ctx, auditdomain.Event{
+			ActorKind: auditdomain.ActorUser, ActorID: created.UploaderID,
+			Action: auditdomain.ActionBIOSUploaded, TargetType: auditdomain.TargetBIOS, TargetID: created.ID, TargetName: created.Filename,
+			Details: map[string]any{"platform": created.Platform, "recognized": created.Recognized},
+		})
 	}
 	return nil
 }

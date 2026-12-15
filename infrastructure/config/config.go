@@ -40,6 +40,8 @@ type Config struct {
 	ScrapeWorkerCount int
 	// MetricsToken, when set, serves Prometheus metrics at /metrics to requests bearing it.
 	MetricsToken string
+	// AuditRetentionDays is how long audit events are kept; 0 keeps them forever.
+	AuditRetentionDays int
 	// CompressDiscs is the initial choice, on the upload page, to compress discs uploaded as
 	// CUE/BIN or GDI to CHD.
 	CompressDiscs bool
@@ -104,6 +106,13 @@ func Load(lookup Lookup) (Config, error) {
 	if scrapeWorkerCount < 1 || scrapeWorkerCount > 64 {
 		return Config{}, invalid("RETROXIDE_SCRAPE_WORKER_COUNT", "must be between 1 and 64")
 	}
+	auditRetention, err := unsigned(lookup, AuditRetentionKey, 90, 16)
+	if err != nil {
+		return Config{}, err
+	}
+	if auditRetention > maxAuditRetentionDays {
+		return Config{}, invalid(AuditRetentionKey, fmt.Sprintf("must be between 0 and %d days", maxAuditRetentionDays))
+	}
 	secret, ok := lookup("RETROXIDE_JWT_SECRET")
 	if !ok || secret == "" {
 		return Config{}, fmt.Errorf("%w: RETROXIDE_JWT_SECRET is not set", ErrSetupRequired)
@@ -156,10 +165,15 @@ func Load(lookup Lookup) (Config, error) {
 		JWTAccessExpirySecs: accessExpiry, JWTRefreshExpirySecs: refreshExpiry,
 		CORSAllowedOrigins: origins, TrustedProxies: trustedProxies, WorkerCount: int(workerCount),
 		ScrapeWorkerCount: int(scrapeWorkerCount), UIFont: uiFont, UITheme: uiTheme, MetricsToken: metricsToken,
-		CompressDiscs: compressDiscs,
-		AdminEmail:    adminEmail, AdminPassword: adminPassword,
+		CompressDiscs: compressDiscs, AuditRetentionDays: int(auditRetention),
+		AdminEmail: adminEmail, AdminPassword: adminPassword,
 	}, nil
 }
+
+// AuditRetentionKey sets how many days audit events are kept; 0 keeps them forever.
+const AuditRetentionKey = "RETROXIDE_AUDIT_RETENTION_DAYS"
+
+const maxAuditRetentionDays = 3650
 
 // Keys of the disc settings.
 const (

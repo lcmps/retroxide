@@ -37,6 +37,14 @@ type IdentifyService struct {
 	romRepository    identifyROMRepository
 	bios             BIOSRecorder
 	known            KnownList
+	// createdBIOS is the BIOS entry the last identification created, if any.
+	createdBIOS *biosdomain.BIOS
+}
+
+// CreatedBIOS returns the BIOS entry the last identification created, or nil when it created
+// none (the upload was a game, or its BIOS entry already existed).
+func (service *IdentifyService) CreatedBIOS() *biosdomain.BIOS {
+	return service.createdBIOS
 }
 
 // WithBIOS makes identification turn BIOS files into BIOS entries rather than games.
@@ -303,6 +311,7 @@ func (service *IdentifyService) recordBIOS(ctx context.Context, upload *uploadsd
 			return true, err
 		}
 		entry = &created
+		service.createdBIOS = &created
 	}
 	if err := upload.TransitionTo(uploadsdomain.UploadStatusCompleted); err != nil {
 		return true, fault.Internal(fmt.Errorf("transitioning upload to completed: %w", err))

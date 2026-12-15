@@ -10,7 +10,9 @@ import (
 	"sync"
 	"time"
 
+	"github.com/lcmps/retroxide/application/audit"
 	"github.com/lcmps/retroxide/application/fault"
+	auditdomain "github.com/lcmps/retroxide/domain/audit"
 	authdomain "github.com/lcmps/retroxide/domain/auth"
 	"github.com/lcmps/retroxide/domain/identity"
 )
@@ -24,6 +26,7 @@ type SessionService struct {
 	tokens       TokenService
 	refreshes    RefreshTokenRepository
 	listener     UserChangeListener
+	audit        audit.Recorder
 	dummyOnce    sync.Once
 	dummyHash    string
 	dummyHashErr error
@@ -35,7 +38,13 @@ func NewSessionService(
 	tokens TokenService,
 	refreshes RefreshTokenRepository,
 ) *SessionService {
-	return &SessionService{users: users, hasher: hasher, tokens: tokens, refreshes: refreshes}
+	return &SessionService{users: users, hasher: hasher, tokens: tokens, refreshes: refreshes, audit: audit.Nop}
+}
+
+// WithAudit records sign-ins, sign-outs, and account changes with recorder.
+func (service *SessionService) WithAudit(recorder audit.Recorder) *SessionService {
+	service.audit = audit.OrNop(recorder)
+	return service
 }
 
 // WithUserChangeListener tells listener whenever a user's sessions are ended.
@@ -55,6 +64,7 @@ func (service *SessionService) Login(ctx context.Context, input LoginRequest) (S
 			return SessionResponse{}, fault.Internal(err)
 		}
 		_, _ = service.hasher.Verify(input.Password, dummyHash)
+		service.recordLoginFailure(ctx, input)
 		return SessionResponse{}, fault.Unauthorized()
 	}
 	valid, err := service.hasher.Verify(input.Password, user.PasswordHash)
@@ -62,9 +72,27 @@ func (service *SessionService) Login(ctx context.Context, input LoginRequest) (S
 		return SessionResponse{}, fault.Internal(err)
 	}
 	if !valid {
+		service.recordLoginFailure(ctx, input)
 		return SessionResponse{}, fault.Unauthorized()
 	}
-	return service.issueSession(ctx, *user)
+	session, err := service.issueSession(ctx, *user)
+	if err != nil {
+		return SessionResponse{}, err
+	}
+	service.audit.Record(ctx, auditdomain.Event{
+		ActorKind: auditdomain.ActorUser, ActorID: user.ID, ActorName: user.Email, Action: auditdomain.ActionLogin,
+	})
+	return session, nil
+}
+
+// recordLoginFailure records a failed sign-in with only the email or username that was tried,
+// never the password.
+func (service *SessionService) recordLoginFailure(ctx context.Context, input LoginRequest) {
+	service.audit.Record(ctx, auditdomain.Event{
+		ActorKind: auditdomain.ActorAnonymous,
+		Action:    auditdomain.ActionLoginFailed,
+		Details:   map[string]any{"identifier": auditdomain.Truncate(input.Identifier())},
+	})
 }
 
 func (service *SessionService) Refresh(ctx context.Context, refreshToken string) (SessionResponse, error) {
@@ -94,6 +122,11 @@ func (service *SessionService) Refresh(ctx context.Context, refreshToken string)
 		if err := service.endAllSessions(ctx, record.UserID); err != nil {
 			return SessionResponse{}, err
 		}
+		service.audit.Record(ctx, auditdomain.Event{
+			ActorKind: auditdomain.ActorSystem, Action: auditdomain.ActionSessionsEnded,
+			TargetType: auditdomain.TargetUser, TargetID: record.UserID,
+			Details: map[string]any{"reason": "refresh_token_reused"},
+		})
 		return SessionResponse{}, fault.Unauthorized()
 	}
 	user, err := service.users.FindByID(ctx, record.UserID)
@@ -117,7 +150,11 @@ func (service *SessionService) findByLogin(ctx context.Context, login string) (*
 // Logout ends every session of the requester: outstanding access tokens stop working immediately
 // and refresh tokens can no longer be exchanged.
 func (service *SessionService) Logout(ctx context.Context, requester identity.Requester) error {
-	return service.endAllSessions(ctx, requester.UserID)
+	if err := service.endAllSessions(ctx, requester.UserID); err != nil {
+		return err
+	}
+	service.audit.Record(ctx, audit.By(requester, auditdomain.Event{Action: auditdomain.ActionLogout}))
+	return nil
 }
 
 // EndSessions signs userID out everywhere, for example after an administrator resets their
