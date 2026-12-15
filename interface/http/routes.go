@@ -15,4 +15,5 @@ func registerRoutes(api *gin.RouterGroup, dependencies Dependencies, options Opt
 	registerAccountRoutes(api, dependencies.Profiles, dependencies.Settings, dependencies.Locales)
 	registerBootstrapRoute(api, dependencies.Settings, dependencies.Profiles)
 	registerUserRoutes(api, dependencies.Users)
+	registerAuditRoutes(api, dependencies.Audit)
 }

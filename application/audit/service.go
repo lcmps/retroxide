@@ -109,3 +109,11 @@ func EventToDTO(event auditdomain.Event) EventDTO {
 		Details:    event.Details,
 	}
 }
+
+// API reads the audit log.
+type API interface {
+	List(ctx context.Context, requester identity.Requester, filter auditdomain.Filter, limit int, cursor *string) (PageDTO, error)
+	Export(ctx context.Context, requester identity.Requester, filter auditdomain.Filter, write func(EventDTO) error) error
+}
+
+var _ API = (*Service)(nil)
