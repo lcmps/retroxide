@@ -4,19 +4,30 @@ import (
 	"context"
 	"log/slog"
 
+	"github.com/lcmps/retroxide/application/audit"
 	"github.com/lcmps/retroxide/application/rom"
 	"github.com/lcmps/retroxide/application/uploads"
+	auditdomain "github.com/lcmps/retroxide/domain/audit"
 )
 
+// AuditLogger writes upload and download events to the log, and passes uploads on to a
+// recorder. Downloads are only logged: they are too frequent to keep.
 type AuditLogger struct {
-	logger *slog.Logger
+	logger   *slog.Logger
+	recorder audit.Recorder
 }
 
 func NewAuditLogger(logger *slog.Logger) *AuditLogger {
 	if logger == nil {
 		logger = slog.Default()
 	}
-	return &AuditLogger{logger: logger}
+	return &AuditLogger{logger: logger, recorder: audit.Nop}
+}
+
+// WithRecorder passes upload events on to recorder as well.
+func (logger *AuditLogger) WithRecorder(recorder audit.Recorder) *AuditLogger {
+	logger.recorder = audit.OrNop(recorder)
+	return logger
 }
 
 func (audit *AuditLogger) UploadAccepted(ctx context.Context, uploadID, romFileID, sha256 string, sizeBytes uint64) {
@@ -28,6 +39,12 @@ func (audit *AuditLogger) UploadAccepted(ctx context.Context, uploadID, romFileI
 		"sha256_prefix", sha256Prefix(sha256),
 		"size_bytes", sizeBytes,
 	)
+	audit.recorder.Record(ctx, auditdomain.Event{
+		Action:     auditdomain.ActionUploadAccepted,
+		TargetType: auditdomain.TargetROMFile,
+		TargetID:   romFileID,
+		Details:    map[string]any{"upload_id": uploadID, "sha256_prefix": sha256Prefix(sha256), "size_bytes": sizeBytes},
+	})
 }
 
 func (audit *AuditLogger) DuplicateUpload(ctx context.Context, romFileID, sha256 string) {
@@ -37,6 +54,12 @@ func (audit *AuditLogger) DuplicateUpload(ctx context.Context, romFileID, sha256
 		"rom_file_id", romFileID,
 		"sha256_prefix", sha256Prefix(sha256),
 	)
+	audit.recorder.Record(ctx, auditdomain.Event{
+		Action:     auditdomain.ActionUploadDuplicate,
+		TargetType: auditdomain.TargetROMFile,
+		TargetID:   romFileID,
+		Details:    map[string]any{"sha256_prefix": sha256Prefix(sha256)},
+	})
 }
 
 func (audit *AuditLogger) DownloadServed(ctx context.Context, romID, romFileID, sha256 string, sizeBytes uint64) {
