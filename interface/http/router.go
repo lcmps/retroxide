@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"github.com/lcmps/retroxide/application/audit"
+	"github.com/lcmps/retroxide/application/jobs"
 	"log/slog"
 	"net/http"
 	"time"
@@ -53,6 +54,7 @@ type Dependencies struct {
 	Settings      settings.API
 	Users         users.API
 	Audit         audit.API
+	Jobs          jobs.API
 	Authenticator Authenticator
 	DownloadLinks DownloadLinks
 	ImageLinks    ImageLinks
