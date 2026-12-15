@@ -425,18 +425,31 @@ func (service *Service) RequestCompression(ctx context.Context, requester identi
 			return ROMDetailDTO{}, fault.Validation("no disc of this title can be compressed")
 		}
 	}
+	if err := service.requestCompressionOf(ctx, requester, *rom, requested); err != nil {
+		return ROMDetailDTO{}, err
+	}
+	service.wakeCompressorIfSet()
+	return service.detailFrom(ctx, requester, *rom, subjects)
+}
+
+// requestCompressionOf asks for discs of rom to be compressed and records the request. The
+// caller wakes the compressor, once however many ROMs it asks for.
+func (service *Service) requestCompressionOf(ctx context.Context, requester identity.Requester, rom romdomain.ROM, requested []discSubject) error {
 	numbers := make([]int, 0, len(requested))
 	for _, subject := range requested {
 		if err := service.discs.RequestCompression(ctx, subject.file); err != nil {
-			return ROMDetailDTO{}, err
+			return err
 		}
 		numbers = append(numbers, subject.disc.Number)
 	}
 	service.record(ctx, requester, auditdomain.ActionROMCompressRequested, rom.ID, rom.Identity.Title, map[string]any{"discs": numbers})
+	return nil
+}
+
+func (service *Service) wakeCompressorIfSet() {
 	if service.wakeCompressor != nil {
 		service.wakeCompressor()
 	}
-	return service.detailFrom(ctx, requester, *rom, subjects)
 }
 
 // DownloadFilename returns the name an accessible ROM downloads as in format (empty for the
