@@ -32,6 +32,7 @@ func NewRouter(settings config.Config, services *Services, logger *slog.Logger) 
 		Profiles:      services.Sessions,
 		Users:         services.Users,
 		Audit:         services.AuditLog,
+		Jobs:          services.Jobs,
 		Settings:      appsettings.NewService(config.NewSettingsStore(config.FilePath(config.ProcessLookup), config.ProcessLookup, settings)).WithAudit(services.Audit),
 		Authenticator: services.Authenticator,
 		DownloadLinks: auth.NewDownloadLinkSigner(settings.JWTSecret, downloadLinkLifetime),

@@ -12,10 +12,13 @@ import (
 	jobsdomain "github.com/lcmps/retroxide/domain/jobs"
 )
 
+// ClaimTimeout is how long a worker holds a job. A job held longer belongs to a worker that
+// stopped, and another worker may claim it.
+const ClaimTimeout = 5 * time.Minute
+
 const (
 	maxAttempts    = uint8(3)
 	maxWorkerCount = 64
-	claimTimeout   = 5 * time.Minute
 	// Idle workers poll at minIdleWait, doubling up to maxIdleWait while the queue stays empty.
 	// The polling is only a fallback: Notifier wakes a worker as soon as a job is enqueued.
 	minIdleWait  = 200 * time.Millisecond
@@ -205,7 +208,7 @@ func claimSafely(ctx context.Context, queue Queue, kinds jobsdomain.KindFilter) 
 	var job *jobsdomain.Job
 	err := callSafely("claiming job", func() error {
 		var claimErr error
-		job, claimErr = queue.Claim(ctx, time.Now(), claimTimeout, kinds)
+		job, claimErr = queue.Claim(ctx, time.Now(), ClaimTimeout, kinds)
 		return claimErr
 	})
 	return job, err

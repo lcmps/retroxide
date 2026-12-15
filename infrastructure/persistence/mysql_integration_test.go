@@ -597,3 +597,45 @@ func TestMySQLAuditEvents(t *testing.T) {
 	}
 	exercisePruneAudit(t, ctx, repositories)
 }
+
+func TestMySQLCompressionFailures(t *testing.T) {
+	mysqlURL := os.Getenv("RETROXIDE_TEST_MYSQL_URL")
+	if mysqlURL == "" {
+		t.Skip("RETROXIDE_TEST_MYSQL_URL is not set")
+	}
+	ctx := context.Background()
+	db, err := OpenDatabase(ctx, "mysql", "", mysqlURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sqlDB, err := db.DB()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sqlDB.Close()
+	exerciseCompressionFailures(t, ctx, NewRepositories(db), fmt.Sprintf("cf%d", time.Now().UnixNano()))
+}
+
+func TestMySQLJobsOverview(t *testing.T) {
+	mysqlURL := os.Getenv("RETROXIDE_TEST_MYSQL_URL")
+	if mysqlURL == "" {
+		t.Skip("RETROXIDE_TEST_MYSQL_URL is not set")
+	}
+	ctx := context.Background()
+	db, err := OpenDatabase(ctx, "mysql", "", mysqlURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sqlDB, err := db.DB()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sqlDB.Close()
+	// The queue counts are exact, so start from empty queues.
+	for _, table := range []string{"job_queue", "job_dead_letter"} {
+		if err := db.Exec("DELETE FROM " + table).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	exerciseJobsOverview(t, ctx, NewRepositories(db), fmt.Sprintf("jo%d", time.Now().UnixNano()))
+}

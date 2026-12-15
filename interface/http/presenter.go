@@ -60,7 +60,7 @@ func httpStatusForError(code fault.Code) int {
 		return http.StatusForbidden
 	case fault.CodeNotFound:
 		return http.StatusNotFound
-	case fault.CodeConflict, fault.CodeROMAlreadyExists, fault.CodeBIOSAlreadyExists, fault.CodeAlreadyInLibrary:
+	case fault.CodeConflict, fault.CodeROMAlreadyExists, fault.CodeBIOSAlreadyExists, fault.CodeAlreadyInLibrary, fault.CodeNotCancellable, fault.CodeNotCompressible:
 		return http.StatusConflict
 	case fault.CodeUploadTooLarge:
 		return http.StatusRequestEntityTooLarge

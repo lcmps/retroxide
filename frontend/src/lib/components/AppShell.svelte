@@ -4,9 +4,10 @@
 	import { page } from "$app/state";
 	import { Gamepad2, Search } from "@lucide/svelte";
 	import { DropdownMenu } from "bits-ui";
-	import { onMount } from "svelte";
+	import { onMount, untrack } from "svelte";
 	import type { Snippet } from "svelte";
 	import { getProfile, i18n, logger, logoutSession } from "#lib";
+	import { getJobsSummary } from "#lib/api/client.js";
 	import { bootstrapSession } from "#lib/session/bootstrap.svelte.js";
 	import { uploadQueue } from "#lib/uploads/shared.js";
 	import { loginPathFor } from "#lib/share/paths.js";
@@ -22,9 +23,27 @@
 
 	let { activePath, children }: Props = $props();
 
+	/** Counts failed background work for the menu badge. A failure to count shows no badge. */
+	function refreshFailedJobs(): void {
+		if (!isAdmin) return;
+		void getJobsSummary()
+			.then((summary) => {
+				failedJobs = Object.values(summary.failed).reduce((total, count) => total + count, 0);
+			})
+			.catch(() => (failedJobs = 0));
+	}
+
+	// Counted again on every page change, so retrying from the jobs page clears the badge.
+	$effect(() => {
+		void activePath;
+		untrack(refreshFailedJobs);
+	});
+
 	let selectedPlatform = $state("");
 	// Administrators get the Users page; learned from the profile once signed in.
 	let isAdmin = $state(false);
+	/** Background work that failed, shown on the menu for administrators. */
+	let failedJobs = $state(0);
 	let searchText = $state("");
 
 	// The platforms the library actually holds. A platform named in the URL but not (or no
@@ -126,6 +145,7 @@
 			.then(() => bootstrapSession.takeProfile() ?? getProfile())
 			.then((profile) => {
 				isAdmin = profile.role === "admin";
+				refreshFailedJobs();
 				setUserAppearance(profile);
 				return i18n.applyAccountLocale(profile.locale);
 			})
@@ -245,11 +265,14 @@
 		{/each}
 		<DropdownMenu.Root>
 			<DropdownMenu.Trigger
-				class={`app-shell__profile${isActive("/profile") || isActive("/users") || isActive("/audit") ? " current" : ""}`}
+				class={`app-shell__profile${isActive("/profile") || isActive("/users") || isActive("/audit") || isActive("/jobs") ? " current" : ""}`}
 				aria-label={translate("nav.profile", "Profile and settings")}
 				title={translate("nav.profile", "Profile and settings")}
 			>
 				<img src="/components/btns/user.png" alt="" aria-hidden="true" />
+				{#if isAdmin && failedJobs > 0}
+					<span class="app-shell__nav-count app-shell__nav-count--alert" aria-hidden="true">{failedJobs}</span>
+				{/if}
 			</DropdownMenu.Trigger>
 			<DropdownMenu.Portal>
 				<!-- preventScroll is off: locking the page would remove its scrollbar and shift it sideways. -->
@@ -273,6 +296,19 @@
 							{#snippet child({ props })}
 								<a {...props} href={resolve("/audit")} aria-current={isActive("/audit") ? "page" : undefined}>
 									{translate("nav.audit", "Audit log")}
+								</a>
+							{/snippet}
+						</DropdownMenu.Item>
+						<DropdownMenu.Item>
+							{#snippet child({ props })}
+								<a
+									{...props}
+									href={resolve("/jobs")}
+									aria-current={isActive("/jobs") ? "page" : undefined}
+									aria-label={failedJobs > 0 ? translate("nav.jobsFailed", "Jobs, {count} failed", { count: failedJobs }) : undefined}
+								>
+									{translate("nav.jobs", "Jobs")}
+									{#if failedJobs > 0}<span class="app-shell__menu-count" aria-hidden="true">{failedJobs}</span>{/if}
 								</a>
 							{/snippet}
 						</DropdownMenu.Item>

@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	jobsdomain "github.com/lcmps/retroxide/domain/jobs"
 	"io"
 	"log/slog"
 	"os"
@@ -15,6 +16,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/klauspost/compress/flate"
 
@@ -34,6 +36,8 @@ type Repository interface {
 	ListROMFilesByFormat(ctx context.Context, format romdomain.FileFormat, limit int) ([]romdomain.ROMFile, error)
 	ListCompressionRequests(ctx context.Context, limit int) ([]romdomain.ROMFile, error)
 	SetCompressRequested(ctx context.Context, romFileID string, requested bool) error
+	// SetCompressionFailed drops a disc's compression request and records why it failed.
+	SetCompressionFailed(ctx context.Context, romFileID, reason string, at time.Time) error
 	ReplaceROMFileContent(ctx context.Context, romFileID string, hash romdomain.ROMHash, size uint64, storagePath string, format romdomain.FileFormat) error
 	// ReplaceROMFileDisc points a ROM file at new stored content in format and records its disc
 	// identity and tracks, all at once.
@@ -107,10 +111,9 @@ type Service struct {
 	images     Images
 	compressor Compressor
 
-	// Discs compress one at a time, so these describe the one under way, if any.
-	progressLock    sync.RWMutex
-	progressFileID  string
-	progressPercent int
+	// Discs compress one at a time, so running describes the one under way, if any.
+	progressLock sync.RWMutex
+	running      *compression
 
 	// compressible remembers, per sheet (by its content-addressed storage key), whether a disc
 	// kept as tracks can be compressed. A stored sheet never changes, so the answer is read once
@@ -132,16 +135,99 @@ func (service *Service) CanCompress() bool { return service.compressor != nil }
 func (service *Service) CompressionProgress(romFileID string) (int, bool) {
 	service.progressLock.RLock()
 	defer service.progressLock.RUnlock()
-	if romFileID == "" || service.progressFileID != romFileID {
+	if romFileID == "" || service.running == nil || service.running.romFileID != romFileID {
 		return 0, false
 	}
-	return service.progressPercent, true
+	return service.running.percent, true
 }
 
+// Compressing reports the disc being compressed and how far along it is, if any.
+func (service *Service) Compressing() (romFileID string, percent int, ok bool) {
+	service.progressLock.RLock()
+	defer service.progressLock.RUnlock()
+	if service.running == nil {
+		return "", 0, false
+	}
+	return service.running.romFileID, service.running.percent, true
+}
+
+// compression is a disc being compressed. cancel stops it, and cancelled records that an
+// administrator did so, which is not a failure.
+type compression struct {
+	romFileID string
+	percent   int
+	cancel    context.CancelFunc
+	cancelled bool
+}
+
+// setCompressionProgress records how far along romFileID is, or with "", that none is running.
 func (service *Service) setCompressionProgress(romFileID string, percent int) {
 	service.progressLock.Lock()
 	defer service.progressLock.Unlock()
-	service.progressFileID, service.progressPercent = romFileID, percent
+	switch {
+	case romFileID == "":
+		service.running = nil
+	case service.running == nil || service.running.romFileID != romFileID:
+		service.running = &compression{romFileID: romFileID, percent: percent}
+	default:
+		service.running.percent = percent
+	}
+}
+
+// startCompression registers the disc CompressPending is about to compress, so it can be
+// cancelled from the moment it is picked.
+func (service *Service) startCompression(romFileID string, cancel context.CancelFunc) *compression {
+	service.progressLock.Lock()
+	defer service.progressLock.Unlock()
+	service.running = &compression{romFileID: romFileID, cancel: cancel}
+	return service.running
+}
+
+// wasCancelled reports whether an administrator cancelled job.
+func (service *Service) wasCancelled(job *compression) bool {
+	service.progressLock.RLock()
+	defer service.progressLock.RUnlock()
+	return job.cancelled
+}
+
+// cancelRunning stops romFileID if it is being compressed, and reports whether it was.
+func (service *Service) cancelRunning(romFileID string) bool {
+	service.progressLock.Lock()
+	defer service.progressLock.Unlock()
+	if service.running == nil || service.running.romFileID != romFileID || service.running.cancel == nil {
+		return false
+	}
+	service.running.cancelled = true
+	service.running.cancel()
+	return true
+}
+
+// CancelCompression stops a disc being compressed, or drops its request if it is waiting.
+func (service *Service) CancelCompression(ctx context.Context, romFileID string) (jobsdomain.CancelOutcome, error) {
+	if service.cancelRunning(romFileID) {
+		return jobsdomain.CancelStopping, nil
+	}
+	file, err := service.repository.FindROMFileByID(ctx, romFileID)
+	if err != nil {
+		return "", err
+	}
+	if file == nil {
+		return "", fault.NotFound()
+	}
+	if file.CompressRequested {
+		if err := service.repository.SetCompressRequested(ctx, romFileID, false); err != nil {
+			return "", err
+		}
+		// It may have been picked between the first look and dropping the request.
+		if service.cancelRunning(romFileID) {
+			return jobsdomain.CancelStopping, nil
+		}
+		return jobsdomain.CancelCancelled, nil
+	}
+	if file.Format == romdomain.FormatCHD || file.Format == romdomain.FormatDVD {
+		return jobsdomain.CancelCompleted, nil
+	}
+	return "", fault.NotFound()
 }
 
 // compressedPercent is how far along compressing done of total bytes is, short of the check.
@@ -592,7 +678,8 @@ func (service *Service) Compress(ctx context.Context, romFileID string) error {
 	if err != nil {
 		return err
 	}
-	return service.repository.ReplaceROMFileContent(ctx, romFile.ID, hash, uint64(info.Size()), key, romdomain.FormatCHD)
+	// Once adopted the CHD is kept: a cancel arriving now is too late, and is ignored.
+	return service.repository.ReplaceROMFileContent(context.WithoutCancel(ctx), romFile.ID, hash, uint64(info.Size()), key, romdomain.FormatCHD)
 }
 
 // refuseHeldISO reports a duplicate when a file other than romFileID holds the ISO image of
@@ -687,7 +774,8 @@ func (service *Service) compressISO(ctx context.Context, romFile romdomain.ROMFi
 	if err != nil {
 		return err
 	}
-	return service.repository.ReplaceROMFileDisc(ctx, romFile.ID, hash, uint64(info.Size()), key, format, romdomain.DiscIdentity(tracks), tracks)
+	// Once adopted the CHD is kept: a cancel arriving now is too late, and is ignored.
+	return service.repository.ReplaceROMFileDisc(context.WithoutCancel(ctx), romFile.ID, hash, uint64(info.Size()), key, format, romdomain.DiscIdentity(tracks), tracks)
 }
 
 // compressISOAsCD makes a CD CHD at output from the ISO image at source, as one MODE1/2048
@@ -708,8 +796,9 @@ func (service *Service) compressISOAsCD(ctx context.Context, source, work, outpu
 }
 
 // CompressPending compresses the discs asked to be compressed, one at a time, until none
-// remain or ctx ends, and returns how many it compressed. A disc that fails is logged and its
-// request dropped, so the disc stays as it was and can be asked again.
+// remain or ctx ends, and returns how many it compressed. A disc that fails keeps why, and its
+// request is dropped, so the disc stays as it was and can be asked again. A disc cancelled by
+// an administrator only loses its request.
 func (service *Service) CompressPending(ctx context.Context) (int, error) {
 	if service.compressor == nil {
 		return 0, nil
@@ -720,19 +809,65 @@ func (service *Service) CompressPending(ctx context.Context) (int, error) {
 		if err != nil || len(files) == 0 {
 			return compressed, err
 		}
-		if err := service.Compress(ctx, files[0].ID); err != nil {
-			if ctx.Err() != nil {
-				return compressed, ctx.Err()
-			}
-			slog.WarnContext(ctx, "could not compress disc to CHD", "rom_file_id", files[0].ID, "error", err)
-			if err := service.repository.SetCompressRequested(ctx, files[0].ID, false); err != nil {
+		id := files[0].ID
+		discCtx, cancel := context.WithCancel(ctx)
+		job := service.startCompression(id, cancel)
+		err = service.Compress(discCtx, id)
+		cancel()
+		service.setCompressionProgress("", 0)
+		switch {
+		case err == nil:
+			compressed++
+		case ctx.Err() != nil:
+			// The server is stopping: the request stays, to resume after the restart.
+			return compressed, ctx.Err()
+		case service.wasCancelled(job):
+			slog.InfoContext(ctx, "disc compression cancelled", "rom_file_id", id)
+			if err := service.repository.SetCompressRequested(ctx, id, false); err != nil {
 				return compressed, err
 			}
-			continue
+		default:
+			slog.WarnContext(ctx, "could not compress disc to CHD", "rom_file_id", id, "error", err)
+			if err := service.repository.SetCompressionFailed(ctx, id, failureReason(err), time.Now()); err != nil {
+				return compressed, err
+			}
 		}
-		compressed++
 	}
 	return compressed, ctx.Err()
+}
+
+// maxFailureReason bounds the reason kept for a failed compression, in bytes.
+const maxFailureReason = 1000
+
+// failureReason is err's message, cut to maxFailureReason bytes without splitting a character.
+func failureReason(err error) string {
+	reason := err.Error()
+	if len(reason) <= maxFailureReason {
+		return reason
+	}
+	cut := maxFailureReason
+	for cut > 0 && !utf8.RuneStart(reason[cut]) {
+		cut--
+	}
+	return reason[:cut]
+}
+
+// RequestCompressionByID asks for the file romFileID to be compressed, as RequestCompression.
+func (service *Service) RequestCompressionByID(ctx context.Context, romFileID string) error {
+	file, err := service.repository.FindROMFileByID(ctx, romFileID)
+	if err != nil {
+		return err
+	}
+	if file == nil {
+		return fault.NotFound()
+	}
+	if service.compressor == nil {
+		return ErrNoCompressor
+	}
+	if !service.CanCompressFile(ctx, *file) {
+		return fault.NotCompressible("this file can no longer be compressed")
+	}
+	return service.repository.SetCompressRequested(ctx, romFileID, true)
 }
 
 // ErrNoCompressor reports that compression was asked for on a service without a compressor.

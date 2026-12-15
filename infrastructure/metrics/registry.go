@@ -30,6 +30,9 @@ type Counts struct {
 	ROMs, ROMFiles, ROMBytes, Users    int64
 	UploadSessions, UploadSessionBytes int64
 	DeadLetters                        int64
+	// CompressionsQueued counts discs waiting to be compressed; CompressionsFailed those whose
+	// last compression failed.
+	CompressionsQueued, CompressionsFailed int64
 	// JobsQueued counts queued jobs by kind.
 	JobsQueued map[string]int64
 }
@@ -146,6 +149,8 @@ func (registry *Registry) Write(ctx context.Context, out io.Writer) error {
 			gauge("retroxide_upload_sessions", "Uploads in progress that are sent in parts.", counts.UploadSessions)
 			gauge("retroxide_upload_sessions_reserved_bytes", "Disk space reserved for uploads in progress.", counts.UploadSessionBytes)
 			gauge("retroxide_jobs_dead_lettered", "Background jobs that failed for good.", counts.DeadLetters)
+			gauge("retroxide_compressions_queued", "Discs waiting to be compressed, or being compressed.", counts.CompressionsQueued)
+			gauge("retroxide_compressions_failed", "Discs whose last compression failed.", counts.CompressionsFailed)
 			kinds := make([]string, 0, len(counts.JobsQueued))
 			for kind := range counts.JobsQueued {
 				kinds = append(kinds, kind)

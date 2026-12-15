@@ -3,6 +3,7 @@ package persistence
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/lcmps/retroxide/application/fault"
 	romdomain "github.com/lcmps/retroxide/domain/rom"
@@ -112,10 +113,41 @@ func (repositories *Repositories) FindROMFileByDiscIdentity(ctx context.Context,
 
 // SetCompressRequested asks for (or stops asking for) a disc to be compressed to CHD.
 func (repositories *Repositories) SetCompressRequested(ctx context.Context, romFileID string, requested bool) error {
-	if err := repositories.DB.WithContext(ctx).Model(&ROMFileModel{}).Where("id = ?", romFileID).Update("compress_requested", requested).Error; err != nil {
+	updates := map[string]any{"compress_requested": requested}
+	if requested {
+		// Asking again starts afresh: the last failure no longer describes the disc.
+		updates["compress_failed_reason"], updates["compress_failed_at"] = nil, nil
+	}
+	if err := repositories.DB.WithContext(ctx).Model(&ROMFileModel{}).Where("id = ?", romFileID).Updates(updates).Error; err != nil {
 		return databaseError("requesting compression", err)
 	}
 	return nil
+}
+
+// SetCompressionFailed drops a disc's compression request and records why it failed.
+func (repositories *Repositories) SetCompressionFailed(ctx context.Context, romFileID, reason string, at time.Time) error {
+	updates := map[string]any{"compress_requested": false, "compress_failed_reason": reason, "compress_failed_at": sqlTimestamp(at)}
+	if err := repositories.DB.WithContext(ctx).Model(&ROMFileModel{}).Where("id = ?", romFileID).Updates(updates).Error; err != nil {
+		return databaseError("recording a failed compression", err)
+	}
+	return nil
+}
+
+// ClearCompressionFailures forgets the failures of the given files, or of every file when ids
+// is nil, and returns how many it cleared.
+func (repositories *Repositories) ClearCompressionFailures(ctx context.Context, ids []string) (int64, error) {
+	query := repositories.DB.WithContext(ctx).Model(&ROMFileModel{}).Where("compress_failed_reason IS NOT NULL")
+	if ids != nil {
+		if len(ids) == 0 {
+			return 0, nil
+		}
+		query = query.Where("id IN ?", ids)
+	}
+	result := query.Updates(map[string]any{"compress_failed_reason": nil, "compress_failed_at": nil})
+	if result.Error != nil {
+		return 0, databaseError("clearing failed compressions", result.Error)
+	}
+	return result.RowsAffected, nil
 }
 
 // ListCompressionRequests returns up to limit discs kept as tracks, or files kept as uploaded

@@ -26,6 +26,14 @@ const ERROR_TRANSLATIONS: Record<string, { key: string; fallback: string }> = {
 		key: 'common.errors.not_found',
 		fallback: 'Requested resource was not found'
 	},
+	not_cancellable: {
+		key: 'jobs.errors.notCancellable',
+		fallback: "This work can't be cancelled now."
+	},
+	not_compressible: {
+		key: 'jobs.errors.notCompressible',
+		fallback: 'This disc can no longer be compressed.'
+	},
 	upload_too_large: {
 		key: 'uploads.errors.tooLarge',
 		fallback: 'Upload exceeds the maximum allowed size.'

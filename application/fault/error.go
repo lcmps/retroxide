@@ -13,6 +13,8 @@ const (
 	CodeForbidden            Code = "forbidden"
 	CodeNotFound             Code = "not_found"
 	CodeConflict             Code = "conflict"
+	CodeNotCancellable       Code = "not_cancellable"
+	CodeNotCompressible      Code = "not_compressible"
 	CodeROMAlreadyExists     Code = "rom_already_exists"
 	CodeBIOSAlreadyExists    Code = "bios_already_exists"
 	CodeAlreadyInLibrary     Code = "already_in_library"
@@ -48,6 +50,14 @@ func Unauthorized() *Error             { return &Error{Code: CodeUnauthorized, M
 func Forbidden() *Error                { return &Error{Code: CodeForbidden, Message: "forbidden"} }
 func NotFound() *Error                 { return &Error{Code: CodeNotFound, Message: "not found"} }
 func Conflict() *Error                 { return &Error{Code: CodeConflict, Message: "conflict"} }
+
+// NotCancellable reports work that cannot be stopped, with why.
+func NotCancellable(message string) *Error { return &Error{Code: CodeNotCancellable, Message: message} }
+
+// NotCompressible reports a file that can no longer be compressed, with why.
+func NotCompressible(message string) *Error {
+	return &Error{Code: CodeNotCompressible, Message: message}
+}
 
 func ROMAlreadyExists(fileID, sha256 string) *Error {
 	return &Error{Code: CodeROMAlreadyExists, Message: "rom already exists", ExistingROMFileID: &fileID, SHA256: &sha256}

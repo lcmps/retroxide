@@ -651,6 +651,7 @@ func (service *Service) discDetail(ctx context.Context, subject discSubject) *Di
 	disc := &DiscDTO{
 		Format: format, Tracks: make([]DiscTrackDTO, len(tracks)),
 		CanCompress: canCompress, CompressionRequested: romFile.CompressRequested,
+		CompressionFailed: romFile.CompressFailedReason,
 	}
 	if romFile.CompressRequested && service.discs != nil {
 		if percent, running := service.discs.CompressionProgress(romFile.ID); running {

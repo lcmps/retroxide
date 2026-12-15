@@ -31,7 +31,10 @@ const ACTION_LABELS: Record<string, string> = {
 	'share.redeemed': 'Share link redeemed',
 	'bios.uploaded': 'BIOS uploaded',
 	'bios.updated': 'BIOS labels changed',
-	'bios.deleted': 'BIOS deleted'
+	'bios.deleted': 'BIOS deleted',
+	'job.retried': 'Job retried',
+	'job.cancelled': 'Job cancelled',
+	'job.cleared': 'Failed job cleared'
 };
 
 const GROUP_LABELS: Record<ActionGroup, string> = {
@@ -43,7 +46,8 @@ const GROUP_LABELS: Record<ActionGroup, string> = {
 	'upload.': 'Uploads',
 	'rom.': 'ROMs',
 	'share.': 'Sharing',
-	'bios.': 'BIOS'
+	'bios.': 'BIOS',
+	'job.': 'Jobs'
 };
 
 /** The translation key of an action's name, such as audit.actions.rom.deleted. */
