@@ -223,6 +223,24 @@ type ROMShareLinkModel struct {
 
 func (ROMShareLinkModel) TableName() string { return "rom_share_link" }
 
+// AuditEventModel is one recorded action. Names are snapshots taken when it was recorded.
+type AuditEventModel struct {
+	ID         uint64  `gorm:"column:id;primaryKey;autoIncrement"`
+	At         string  `gorm:"column:at;not null"`
+	ActorKind  string  `gorm:"column:actor_kind;not null;size:16"`
+	ActorID    *string `gorm:"column:actor_id;size:255"`
+	ActorName  *string `gorm:"column:actor_name;size:255"`
+	Action     string  `gorm:"column:action;not null;size:64"`
+	TargetType *string `gorm:"column:target_type;size:32"`
+	TargetID   *string `gorm:"column:target_id;size:255"`
+	TargetName *string `gorm:"column:target_name;size:255"`
+	IP         *string `gorm:"column:ip;size:45"`
+	RequestID  *string `gorm:"column:request_id;size:64"`
+	Details    *string `gorm:"column:details;type:text"`
+}
+
+func (AuditEventModel) TableName() string { return "audit_event" }
+
 type SchemaMigrationModel struct {
 	Version   uint64 `gorm:"column:version;primaryKey"`
 	Name      string `gorm:"column:name;not null;size:255"`

@@ -161,6 +161,11 @@ ALTER TABLE upload_session ADD COLUMN bios_platform TEXT;`},
 	{26, "add_rom_share_links", `CREATE TABLE rom_share_link (token_hash TEXT PRIMARY KEY, rom_id TEXT NOT NULL, created_by TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, used_by TEXT, used_at TEXT);
 CREATE INDEX idx_rom_share_link_rom_id ON rom_share_link(rom_id);`},
 	{27, "add_user_theme", `ALTER TABLE user ADD COLUMN theme TEXT;`},
+	{28, "add_audit_event", `CREATE TABLE audit_event (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, actor_kind TEXT NOT NULL, actor_id TEXT, actor_name TEXT, action TEXT NOT NULL, target_type TEXT, target_id TEXT, target_name TEXT, ip TEXT, request_id TEXT, details TEXT);
+CREATE INDEX idx_audit_event_at ON audit_event (at);
+CREATE INDEX idx_audit_event_actor ON audit_event (actor_id, id);
+CREATE INDEX idx_audit_event_action ON audit_event (action, id);
+CREATE INDEX idx_audit_event_target ON audit_event (target_type, target_id, id);`},
 }
 
 var mysqlMigrations = []migration{
@@ -274,6 +279,8 @@ ALTER TABLE upload ADD COLUMN bios BOOLEAN NOT NULL DEFAULT FALSE, ADD COLUMN bi
 ALTER TABLE upload_session ADD COLUMN bios BOOLEAN NOT NULL DEFAULT FALSE, ADD COLUMN bios_platform VARCHAR(64) NULL;`},
 	{26, "add_rom_share_links", `CREATE TABLE rom_share_link (token_hash CHAR(64) PRIMARY KEY, rom_id VARCHAR(64) NOT NULL, created_by VARCHAR(64) NOT NULL, created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, used_by VARCHAR(64) NULL, used_at TIMESTAMP NULL, KEY idx_rom_share_link_rom_id (rom_id), CONSTRAINT fk_rom_share_link_rom FOREIGN KEY (rom_id) REFERENCES rom(id));`},
 	{27, "add_user_theme", `ALTER TABLE user ADD COLUMN theme VARCHAR(16) NULL;`},
+	// audit_event has no foreign keys: events outlive the users and ROMs they name.
+	{28, "add_audit_event", `CREATE TABLE audit_event (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, at DATETIME NOT NULL, actor_kind VARCHAR(16) NOT NULL, actor_id VARCHAR(255) NULL, actor_name VARCHAR(255) NULL, action VARCHAR(64) NOT NULL, target_type VARCHAR(32) NULL, target_id VARCHAR(255) NULL, target_name VARCHAR(255) NULL, ip VARCHAR(45) NULL, request_id VARCHAR(64) NULL, details TEXT NULL, KEY idx_audit_event_at (at), KEY idx_audit_event_actor (actor_id, id), KEY idx_audit_event_action (action, id), KEY idx_audit_event_target (target_type, target_id, id));`},
 }
 
 func RunMigrations(ctx context.Context, db *gorm.DB) error {

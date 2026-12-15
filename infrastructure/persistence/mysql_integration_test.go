@@ -574,3 +574,26 @@ func TestMySQLShareLinks(t *testing.T) {
 		t.Fatalf("%d redeems succeeded, want exactly 1 (%v)", succeeded, results)
 	}
 }
+
+func TestMySQLAuditEvents(t *testing.T) {
+	mysqlURL := os.Getenv("RETROXIDE_TEST_MYSQL_URL")
+	if mysqlURL == "" {
+		t.Skip("RETROXIDE_TEST_MYSQL_URL is not set")
+	}
+	ctx := context.Background()
+	db, err := OpenDatabase(ctx, "mysql", "", mysqlURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sqlDB, err := db.DB()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sqlDB.Close()
+	repositories := NewRepositories(db)
+	// Other runs may have left events behind; start from an empty table.
+	if err := db.Exec("DELETE FROM audit_event").Error; err != nil {
+		t.Fatal(err)
+	}
+	exercisePruneAudit(t, ctx, repositories)
+}
