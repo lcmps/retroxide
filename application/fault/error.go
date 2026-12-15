@@ -15,6 +15,7 @@ const (
 	CodeConflict             Code = "conflict"
 	CodeNotCancellable       Code = "not_cancellable"
 	CodeNotCompressible      Code = "not_compressible"
+	CodeTooMany              Code = "too_many"
 	CodeROMAlreadyExists     Code = "rom_already_exists"
 	CodeBIOSAlreadyExists    Code = "bios_already_exists"
 	CodeAlreadyInLibrary     Code = "already_in_library"
@@ -53,6 +54,9 @@ func Conflict() *Error                 { return &Error{Code: CodeConflict, Messa
 
 // NotCancellable reports work that cannot be stopped, with why.
 func NotCancellable(message string) *Error { return &Error{Code: CodeNotCancellable, Message: message} }
+
+// TooMany reports a request for more items than one request may cover, with the limit.
+func TooMany(message string) *Error { return &Error{Code: CodeTooMany, Message: message} }
 
 // NotCompressible reports a file that can no longer be compressed, with why.
 func NotCompressible(message string) *Error {
