@@ -4,12 +4,16 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
+	"path"
 	"strings"
+	"time"
 
 	"github.com/lcmps/retroxide/application/fault"
 	auditdomain "github.com/lcmps/retroxide/domain/audit"
 	"github.com/lcmps/retroxide/domain/identity"
+	romdomain "github.com/lcmps/retroxide/domain/rom"
 )
 
 // MaxBulkROMs is the most ROMs one bulk request may cover, after its selection is resolved.
@@ -277,4 +281,119 @@ func (service *BulkService) library(ctx context.Context, requester identity.Requ
 		return fault.Validation("choose a library")
 	}
 	return service.libraries.Accessible(ctx, requester, libraryID)
+}
+
+// BulkPreviewDTO describes what a selection covers, for confirming an action on it.
+type BulkPreviewDTO struct {
+	ROMs  int `json:"roms"`
+	Discs int `json:"discs"`
+	// Bytes is the size the ROMs are stored at; a download can differ, as discs kept as tracks
+	// are rebuilt and the zip compresses what it can.
+	Bytes uint64 `json:"bytes"`
+	// Compressible counts the discs that can be compressed and are not already waiting to be.
+	Compressible int `json:"compressible"`
+	// Skipped counts selected ROMs the requester cannot see, or that are gone.
+	Skipped int `json:"skipped"`
+}
+
+// Preview reports how many ROMs and discs selection covers, and their size.
+func (service *BulkService) Preview(ctx context.Context, requester identity.Requester, selection Selection) (BulkPreviewDTO, error) {
+	ids, err := service.Resolve(ctx, requester, selection)
+	if err != nil {
+		return BulkPreviewDTO{}, err
+	}
+	var preview BulkPreviewDTO
+	for _, id := range ids {
+		if err := ctx.Err(); err != nil {
+			return BulkPreviewDTO{}, err
+		}
+		_, subjects, err := service.roms.downloadSubjects(ctx, requester, id)
+		if fault.IsCode(err, fault.CodeNotFound) {
+			preview.Skipped++
+			continue
+		}
+		if err != nil {
+			return BulkPreviewDTO{}, err
+		}
+		preview.ROMs++
+		preview.Discs += len(subjects)
+		for _, subject := range subjects {
+			preview.Bytes += subject.file.Size
+			if service.roms.discs != nil && !subject.file.CompressRequested && service.roms.discs.CanCompressFile(ctx, subject.file) {
+				preview.Compressible++
+			}
+		}
+	}
+	return preview, nil
+}
+
+// Download zips every selected ROM the requester can see, one folder per platform, in the format
+// each would download in on its own (every disc, for a title of several). ROMs are looked up as
+// the zip is written, so it starts at once however many there are; those left out are listed in
+// SKIPPED.txt at its root.
+func (service *BulkService) Download(ctx context.Context, requester identity.Requester, selection Selection) (DownloadOutput, error) {
+	if service.roms.discs == nil {
+		return DownloadOutput{}, fault.Validation("this server cannot build zips")
+	}
+	ids, err := service.Resolve(ctx, requester, selection)
+	if err != nil {
+		return DownloadOutput{}, err
+	}
+	type included struct {
+		romID string
+		file  romdomain.ROMFile
+	}
+	var written []included
+	var skipped strings.Builder
+	titles := func(yield func(romdomain.ArchiveTitle, error) bool) {
+		for _, id := range ids {
+			rom, subjects, err := service.roms.downloadSubjects(ctx, requester, id)
+			if err != nil {
+				reason := "not found"
+				if !fault.IsCode(err, fault.CodeNotFound) {
+					reason = "could not be read"
+					slog.WarnContext(ctx, "left a ROM out of a zip", "rom_id", id, "error", err)
+				}
+				fmt.Fprintf(&skipped, "%s\t%s\n", id, reason)
+				continue
+			}
+			primary := primaryDisc(*rom, subjects)
+			title := romdomain.ArchiveTitle{
+				Folder: sanitizeFilename(romdomain.PlatformName(rom.Identity.Platform)),
+				Name:   downloadTitle(*rom, optionalFilename(primary.disc)),
+				Discs:  make([]romdomain.ArchiveDisc, len(subjects)),
+			}
+			for index, subject := range subjects {
+				title.Discs[index] = romdomain.ArchiveDisc{
+					ROMFile: subject.file, Name: strings.TrimSuffix(subject.filename, path.Ext(subject.filename)),
+					Filename: subject.filename, AsTracks: subject.options[0].Format == DownloadTracks,
+				}
+			}
+			written = append(written, included{rom.ID, primary.file})
+			if !yield(title, nil) {
+				return
+			}
+		}
+	}
+	note := func() (string, string) {
+		if skipped.Len() == 0 {
+			return "", ""
+		}
+		return "SKIPPED.txt", "These ROMs were selected but are not in this zip:\n\n" + skipped.String()
+	}
+	return DownloadOutput{
+		Filename: "retroxide-" + time.Now().UTC().Format("2006-01-02") + ".zip", MIMEType: "application/zip",
+		Archive: func(out io.Writer) error {
+			return service.roms.discs.ArchiveTitles(context.WithoutCancel(ctx), titles, note, out)
+		},
+		// Each ROM in the zip is a download of it, as if downloaded on its own.
+		Served: func(ctx context.Context, _ int64) {
+			if service.roms.audit == nil {
+				return
+			}
+			for _, rom := range written {
+				service.roms.audit.DownloadServed(ctx, rom.romID, rom.file.ID, rom.file.Hash.SHA256, rom.file.Size)
+			}
+		},
+	}, nil
 }

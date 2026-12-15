@@ -9,6 +9,7 @@ import (
 	"fmt"
 	jobsdomain "github.com/lcmps/retroxide/domain/jobs"
 	"io"
+	"iter"
 	"log/slog"
 	"os"
 	"path"
@@ -1039,43 +1040,115 @@ func (service *Service) Archive(ctx context.Context, romFile romdomain.ROMFile, 
 // between discs; any other disc is one file, copied from storage as it is.
 func (service *Service) ArchiveDiscs(ctx context.Context, title string, discs []romdomain.ArchiveDisc, out io.Writer) error {
 	archive := newZipWriter(out)
+	if err := service.writeDiscs(ctx, archive, "", title, discs); err != nil {
+		return err
+	}
+	return archive.close()
+}
+
+// ArchiveTitles writes many titles in one zip, as they come, each in its folder: a title of one
+// disc as one file (or, kept as tracks, a folder of them), a title of several discs as a folder
+// of its discs and a playlist. A name already used in a folder, ignoring case, gets " (2)",
+// " (3)" and so on. note, when it returns text, adds a file at the archive's root last.
+func (service *Service) ArchiveTitles(ctx context.Context, titles iter.Seq2[romdomain.ArchiveTitle, error], note func() (name, text string), out io.Writer) error {
+	archive := newZipWriter(out)
+	used := map[string]bool{}
+	for title, err := range titles {
+		if err != nil {
+			return err
+		}
+		folder := entrySegment(title.Folder, "Other")
+		name := uniqueEntryName(used, folder, entrySegment(title.Name, "ROM"))
+		switch len(title.Discs) {
+		case 0:
+			continue
+		case 1:
+			disc := title.Discs[0]
+			disc.Name = name
+			if _, err := service.writeArchiveDisc(ctx, archive, folder+"/", disc); err != nil {
+				return err
+			}
+		default:
+			if err := service.writeDiscs(ctx, archive, folder+"/"+name+"/", name, title.Discs); err != nil {
+				return err
+			}
+		}
+	}
+	if note != nil {
+		if name, text := note(); text != "" {
+			if err := archive.add(name, int64(len(text)), func(w io.Writer) error {
+				_, err := io.WriteString(w, text)
+				return err
+			}); err != nil {
+				return err
+			}
+		}
+	}
+	return archive.close()
+}
+
+// entrySegment makes name usable as one segment of a zip path, or returns fallback.
+func entrySegment(name, fallback string) string {
+	name = strings.TrimSpace(strings.NewReplacer("/", " ", "\\", " ").Replace(name))
+	if name == "" || name == "." || name == ".." {
+		return fallback
+	}
+	return name
+}
+
+// uniqueEntryName returns name, numbered if folder already has it, and marks it used.
+func uniqueEntryName(used map[string]bool, folder, name string) string {
+	candidate := name
+	for number := 2; used[strings.ToLower(folder+"/"+candidate)]; number++ {
+		candidate = fmt.Sprintf("%s (%d)", name, number)
+	}
+	used[strings.ToLower(folder+"/"+candidate)] = true
+	return candidate
+}
+
+// writeDiscs adds a title's discs under prefix, then a playlist of them, title.m3u, beside them.
+func (service *Service) writeDiscs(ctx context.Context, archive *zipWriter, prefix, title string, discs []romdomain.ArchiveDisc) error {
 	var playlist strings.Builder
 	for _, disc := range discs {
-		var line string
-		if disc.AsTracks {
-			add := func(name string, size int64, write func(io.Writer) error) error {
-				entry := disc.Name + "/" + name
-				if ext := strings.ToLower(path.Ext(name)); line == "" && (ext == ".cue" || ext == ".gdi") {
-					line = entry
-				}
-				return archive.add(entry, size, write)
-			}
-			if err := service.writeDisc(ctx, disc.ROMFile, disc.Name, add); err != nil {
-				return err
-			}
-			if line == "" {
-				return fault.Internal(fmt.Errorf("disc %q has no sheet", disc.Name))
-			}
-		} else {
-			extension := path.Ext(disc.Filename)
-			if disc.ROMFile.Format == romdomain.FormatCHD || disc.ROMFile.Format == romdomain.FormatDVD {
-				extension = ".chd" // stored as a CHD, though perhaps uploaded as an ISO
-			}
-			line = disc.Name + extension
-			if err := service.copyStored(ctx, disc.ROMFile, line, archive.add); err != nil {
-				return err
-			}
+		line, err := service.writeArchiveDisc(ctx, archive, prefix, disc)
+		if err != nil {
+			return err
 		}
 		playlist.WriteString(line + "\n")
 	}
 	text := playlist.String()
-	if err := archive.add(title+".m3u", int64(len(text)), func(w io.Writer) error {
+	return archive.add(prefix+title+".m3u", int64(len(text)), func(w io.Writer) error {
 		_, err := io.WriteString(w, text)
 		return err
-	}); err != nil {
-		return err
+	})
+}
+
+// writeArchiveDisc adds one disc under prefix and returns the path, relative to prefix, a playlist
+// names it by: a disc kept as tracks is a folder named after it, and its sheet is that path.
+func (service *Service) writeArchiveDisc(ctx context.Context, archive *zipWriter, prefix string, disc romdomain.ArchiveDisc) (string, error) {
+	if !disc.AsTracks {
+		extension := path.Ext(disc.Filename)
+		if disc.ROMFile.Format == romdomain.FormatCHD || disc.ROMFile.Format == romdomain.FormatDVD {
+			extension = ".chd" // stored as a CHD, though perhaps uploaded as an ISO
+		}
+		line := disc.Name + extension
+		return line, service.copyStored(ctx, disc.ROMFile, prefix+line, archive.add)
 	}
-	return archive.close()
+	var line string
+	add := func(name string, size int64, write func(io.Writer) error) error {
+		entry := disc.Name + "/" + name
+		if ext := strings.ToLower(path.Ext(name)); line == "" && (ext == ".cue" || ext == ".gdi") {
+			line = entry
+		}
+		return archive.add(prefix+entry, size, write)
+	}
+	if err := service.writeDisc(ctx, disc.ROMFile, disc.Name, add); err != nil {
+		return "", err
+	}
+	if line == "" {
+		return "", fault.Internal(fmt.Errorf("disc %q has no sheet", disc.Name))
+	}
+	return line, nil
 }
 
 // copyStored adds a disc's stored file as one entry.

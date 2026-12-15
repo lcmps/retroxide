@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/lcmps/retroxide/application/fault"
@@ -176,5 +177,56 @@ func TestBulkRescrapeQueuesEachROMOnce(t *testing.T) {
 	withoutScraper := NewBulkService(NewService(repository, nil, romTestAudit{}, nil), nil).WithRescrapes(rescrapes, nil)
 	if _, err := withoutScraper.Rescrape(context.Background(), romOwner, Selection{ROMIDs: []string{"a"}}); !fault.IsCode(err, fault.CodeValidation) {
 		t.Errorf("without a scraper: %v", err)
+	}
+}
+
+// bulkDownloadService adds to the two-disc PSX title a NES cartridge, and a ROM of someone else's.
+func bulkDownloadService(t *testing.T) (*BulkService, *recordingAudit) {
+	t.Helper()
+	service, repository, discs, audit, _ := titleService(t)
+	discs.cannot["cart"] = true
+	repository.roms["mario"] = romdomain.ROM{ID: "mario", ROMFileID: "cart", UploaderID: "owner", Identity: romdomain.ROMIdentity{Title: "Super Mario Bros.", Platform: "nes"}}
+	repository.romFiles["cart"] = discFile("cart", romdomain.FormatFile, false)
+	repository.uploadedFilenames = map[string]string{"mario": "smb.nes"}
+	repository.roms["theirs"] = romdomain.ROM{ID: "theirs", ROMFileID: "cart", UploaderID: "someone", Identity: romdomain.ROMIdentity{Title: "Theirs", Platform: "nes"}}
+	return NewBulkService(service, nil), audit
+}
+
+func TestBulkDownloadZipsWhatTheRequesterCanSee(t *testing.T) {
+	bulk, audit := bulkDownloadService(t)
+	output, err := bulk.Download(context.Background(), romOwner, Selection{ROMIDs: []string{"ff7", "theirs", "mario"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(output.Filename, "retroxide-") || !strings.HasSuffix(output.Filename, ".zip") || output.MIMEType != "application/zip" {
+		t.Errorf("output = %q %q", output.Filename, output.MIMEType)
+	}
+	var out strings.Builder
+	if err := output.Archive(&out); err != nil {
+		t.Fatal(err)
+	}
+	// The title has every disc; a cartridge is one file, named after its title.
+	want := "PlayStation/Final Fantasy VII: Final Fantasy VII (Disc 1)/, Final Fantasy VII (Disc 2)\n" +
+		"NES/Super Mario Bros: Super Mario Bros\n" +
+		"SKIPPED.txt: These ROMs were selected but are not in this zip:\n\ntheirs\tnot found\n"
+	if out.String() != want {
+		t.Errorf("zip =\n%s\nwant\n%s", out.String(), want)
+	}
+	output.Served(context.Background(), 123)
+	if len(audit.served) != 2 || audit.served[0] != (auditedDownload{"ff7", "d1"}) || audit.served[1] != (auditedDownload{"mario", "cart"}) {
+		t.Errorf("served %+v", audit.served)
+	}
+}
+
+func TestBulkPreview(t *testing.T) {
+	bulk, _ := bulkDownloadService(t)
+	preview, err := bulk.Preview(context.Background(), romOwner, Selection{ROMIDs: []string{"ff7", "mario", "theirs"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Disc 1 (tracks) can compress; disc 2 is a CHD and the cartridge is not a disc.
+	want := BulkPreviewDTO{ROMs: 2, Discs: 3, Bytes: uint64(len("d1") + len("d2") + len("cart")), Compressible: 1, Skipped: 1}
+	if preview != want {
+		t.Errorf("preview = %+v, want %+v", preview, want)
 	}
 }
