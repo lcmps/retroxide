@@ -1,4 +1,4 @@
-import type { RomListResponse, SessionResponse, UploadAcceptedResponse } from './types';
+import type { AuditEvent, AuditPage, RomListResponse, SessionResponse, UploadAcceptedResponse } from './types';
 
 function asRecord(value: unknown): Record<string, unknown> | null {
 	return value && typeof value === 'object' && !Array.isArray(value)
@@ -56,4 +56,33 @@ export function parseUploadAcceptedResponse(value: unknown): UploadAcceptedRespo
 		throw new Error('Invalid upload response');
 	}
 	return { upload_id: payload.upload_id, status: 'processing' };
+}
+
+const ACTOR_KINDS = ['user', 'client', 'system', 'anonymous'] as const;
+
+function optionalString(value: unknown): value is string | undefined {
+	return value === undefined || typeof value === 'string';
+}
+
+export function parseAuditPage(value: unknown): AuditPage {
+	const payload = asRecord(value);
+	if (!payload || !Array.isArray(payload.items) || !(typeof payload.next_cursor === 'string' || payload.next_cursor === null)) {
+		throw new Error('Invalid audit log response');
+	}
+	const items = payload.items.map((entry): AuditEvent => {
+		const event = asRecord(entry);
+		if (
+			!event ||
+			typeof event.id !== 'number' ||
+			typeof event.at !== 'string' ||
+			typeof event.action !== 'string' ||
+			!(ACTOR_KINDS as readonly unknown[]).includes(event.actor_kind) ||
+			![event.actor_id, event.actor_name, event.target_type, event.target_id, event.target_name, event.ip, event.request_id].every(optionalString) ||
+			!(event.details === undefined || asRecord(event.details))
+		) {
+			throw new Error('Invalid audit log response');
+		}
+		return event as AuditEvent;
+	});
+	return { items, next_cursor: payload.next_cursor };
 }

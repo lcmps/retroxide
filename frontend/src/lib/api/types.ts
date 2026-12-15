@@ -381,3 +381,36 @@ export type DeleteUserResponse = {
   transferred_libraries: number;
   transferred_uploads: number;
 };
+
+/** One recorded action in the audit log. */
+export type AuditEvent = {
+  id: number;
+  /** When it happened, as an RFC 3339 time in UTC. */
+  at: string;
+  actor_kind: 'user' | 'client' | 'system' | 'anonymous';
+  actor_id?: string;
+  /** The actor's email when the event was recorded; it outlives the account. */
+  actor_name?: string;
+  action: string;
+  target_type?: string;
+  target_id?: string;
+  /** What the target was called when the event was recorded. */
+  target_name?: string;
+  ip?: string;
+  request_id?: string;
+  details?: Record<string, unknown>;
+};
+
+export type AuditPage = {
+  items: AuditEvent[];
+  next_cursor: string | null;
+};
+
+/** Narrows the audit log; empty fields do not filter. Dates are YYYY-MM-DD, both days included. */
+export type AuditFilters = {
+  /** An action, or a group of them such as "rom.". */
+  action?: string;
+  actor?: string;
+  from?: string;
+  to?: string;
+};

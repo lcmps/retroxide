@@ -1,0 +1,63 @@
+import type { TranslateFunction } from '#lib/i18n/helpers.js';
+import type { ActionGroup } from './filters.js';
+
+/** English names of the actions the server records; others are shown as recorded. */
+const ACTION_LABELS: Record<string, string> = {
+	'auth.login': 'Signed in',
+	'auth.login_failed': 'Failed sign-in',
+	'auth.logout': 'Signed out',
+	'auth.sessions_ended': 'Sessions ended',
+	'account.updated': 'Account changed',
+	'user.created': 'User created',
+	'user.updated': 'User changed',
+	'user.role_changed': 'Role changed',
+	'user.password_reset': 'Password reset',
+	'user.deleted': 'User deleted',
+	'user.sessions_ended': 'User signed out everywhere',
+	'settings.updated': 'Settings changed',
+	'client.created': 'API client created',
+	'client.revoked': 'API client revoked',
+	'upload.accepted': 'Upload accepted',
+	'upload.duplicate': 'Duplicate upload refused',
+	'rom.updated': 'ROM edited',
+	'rom.deleted': 'ROM deleted',
+	'rom.cover_uploaded': 'Cover uploaded',
+	'rom.merged': 'ROMs merged',
+	'rom.disc_split': 'Disc split off',
+	'rom.discs_reordered': 'Discs reordered',
+	'rom.disc_removed': 'Disc removed',
+	'rom.compress_requested': 'Compression requested',
+	'share.created': 'Share link created',
+	'share.redeemed': 'Share link redeemed',
+	'bios.uploaded': 'BIOS uploaded',
+	'bios.updated': 'BIOS labels changed',
+	'bios.deleted': 'BIOS deleted'
+};
+
+const GROUP_LABELS: Record<ActionGroup, string> = {
+	'auth.': 'Sign-in',
+	'account.': 'Own account',
+	'user.': 'Users',
+	'settings.': 'Settings',
+	'client.': 'API clients',
+	'upload.': 'Uploads',
+	'rom.': 'ROMs',
+	'share.': 'Sharing',
+	'bios.': 'BIOS'
+};
+
+/** The translation key of an action's name, such as audit.actions.rom.deleted. */
+export function actionKey(action: string): string {
+	return `audit.actions.${action}`;
+}
+
+export function actionLabel(action: string, t: TranslateFunction): string {
+	return t(actionKey(action), ACTION_LABELS[action] ?? action);
+}
+
+export function groupLabel(group: ActionGroup, t: TranslateFunction): string {
+	return t(`audit.groups.${group.slice(0, -1)}`, GROUP_LABELS[group]);
+}
+
+/** Every action with a label, for building translation catalogs and tests. */
+export const LABELLED_ACTIONS = Object.keys(ACTION_LABELS);

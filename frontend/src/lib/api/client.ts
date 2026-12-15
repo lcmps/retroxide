@@ -1,6 +1,8 @@
 import { browser } from '$app/env';
 
 import type {
+  AuditFilters,
+  AuditPage,
   Bios,
   SharePreview,
   BiosLabels,
@@ -35,6 +37,7 @@ import type {
 import { parseTranslationCatalog, type Locale, type TranslationCatalog } from '#lib/i18n/catalog.js';
 import { ApiClientError, parseApiErrorPayload } from './errors';
 import {
+  parseAuditPage,
   parseRomListResponse,
   parseSessionResponse,
   parseUploadAcceptedResponse
@@ -512,6 +515,42 @@ export function updateSettings(values: Record<string, string>): Promise<Settings
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ values })
   });
+}
+
+function auditParams(filters: AuditFilters): URLSearchParams {
+  const params = new URLSearchParams();
+  for (const key of ['action', 'actor', 'from', 'to'] as const) {
+    const value = filters[key]?.trim();
+    if (value) {
+      params.set(key, value);
+    }
+  }
+  return params;
+}
+
+/** Lists audit events, newest first (administrators only). */
+export function listAuditEvents(filters: AuditFilters = {}, cursor?: string, limit = 50): Promise<AuditPage> {
+  const params = auditParams(filters);
+  params.set('limit', String(limit));
+  if (cursor) {
+    params.set('cursor', cursor);
+  }
+  return requestJson<unknown>(`/audit?${params.toString()}`, { withAuth: true }).then(parseAuditPage);
+}
+
+/**
+ * Downloads the audit events matching filters as CSV. The export needs the session's token,
+ * which a plain link cannot send, so it is fetched and handed back as a file to save.
+ */
+export async function downloadAuditCsv(filters: AuditFilters = {}): Promise<{ blob: Blob; filename: string }> {
+  const query = auditParams(filters).toString();
+  const response = await requestResponse(`/audit/export.csv${query ? `?${query}` : ''}`, {
+    withAuth: true,
+    headers: { Accept: 'text/csv' }
+  });
+  const disposition = response.headers.get('Content-Disposition') ?? '';
+  const filename = /filename="([^"]+)"/.exec(disposition)?.[1] ?? 'retroxide-audit.csv';
+  return { blob: await response.blob(), filename };
 }
 
 /** Lists every platform Retroxide knows, for choosing one when editing a ROM. */

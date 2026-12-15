@@ -245,7 +245,7 @@
 		{/each}
 		<DropdownMenu.Root>
 			<DropdownMenu.Trigger
-				class={`app-shell__profile${isActive("/profile") || isActive("/users") ? " current" : ""}`}
+				class={`app-shell__profile${isActive("/profile") || isActive("/users") || isActive("/audit") ? " current" : ""}`}
 				aria-label={translate("nav.profile", "Profile and settings")}
 				title={translate("nav.profile", "Profile and settings")}
 			>
@@ -266,6 +266,13 @@
 							{#snippet child({ props })}
 								<a {...props} href={resolve("/users")} aria-current={isActive("/users") ? "page" : undefined}>
 									{translate("nav.users", "Users")}
+								</a>
+							{/snippet}
+						</DropdownMenu.Item>
+						<DropdownMenu.Item>
+							{#snippet child({ props })}
+								<a {...props} href={resolve("/audit")} aria-current={isActive("/audit") ? "page" : undefined}>
+									{translate("nav.audit", "Audit log")}
 								</a>
 							{/snippet}
 						</DropdownMenu.Item>
