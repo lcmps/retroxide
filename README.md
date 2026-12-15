@@ -99,6 +99,27 @@ The **Profile & settings** page (the user icon at the top right) lets everyone c
 
 Users sign in with their email or, if they set one, a username (3 to 32 lowercase letters, digits, dots, dashes, or underscores; matched case-insensitively). Administrators manage accounts on the **Users** page: they can create users, change emails, usernames, and roles, reset passwords (which signs that user out everywhere), sign a user out of every device, and see each user's ROM count, storage used, uploads, active sessions, and platforms. Deleting a user moves their ROMs, libraries, and uploads to the administrator who deleted them, so nothing is lost; administrators cannot delete or demote themselves, so at least one administrator always remains.
 
+The **Audit log** (in the user menu, for administrators) records who did what, from which address, and when:
+- sign-ins, failed sign-ins and sign-outs
+- changes to your own account
+- account administration
+- settings changes
+- API clients created and revoked
+- uploads, and uploads refused as duplicates
+- ROM edits, deletions, cover uploads, merges and disc changes
+- compression requests
+- share links created and redeemed
+- BIOS files added, relabelled and deleted
+
+Downloads are not recorded. Nothing secret is stored:
+- a failed sign-in keeps only the email or username that was tried
+- settings changes list the keys, never their values
+- passwords and tokens never appear
+
+Each event keeps the account's email and the ROM's title as they were at the time, so it still reads correctly after either is deleted. The page filters by kind of action, by account, and by date, and exports the matching events as CSV (at most 50,000 per export; cells that a spreadsheet would run as a formula are prefixed with `'`).
+
+Events are kept for `RETROXIDE_AUDIT_RETENTION_DAYS` days (default 90; `0` keeps them forever) and pruned by the periodic maintenance, a thousand at a time. Behind a reverse proxy, set `RETROXIDE_TRUSTED_PROXIES` so the recorded address is the client's, not the proxy's. Recording never makes an action fail: if an event cannot be saved, a warning is logged and the action goes ahead. The audit lines in the server log (`"event":"audit"`) are unchanged. The API is `GET /api/v1/audit` (filters `action`, which may be a group such as `rom.`, `actor`, `target_type`, `target_id`, `from` and `to`, plus `limit` and `cursor`) and `GET /api/v1/audit/export.csv`, both for administrators only.
+
 The Library page can be sorted by title, release date, publisher, or genre with the buttons beside its title: each click cycles that order through ascending, descending, and back to the default (the order ROMs were added). ROMs without a value for the chosen field are listed last either way, and the order is kept in the page URL with the search and platform filter. Genres are scraped from libretro's genre databases (not every system has one) and can be edited on the ROM page. The API takes the same order as `sort` (`title`, `release`, `publisher`, or `genre`) and `order` (`asc` or `desc`) on `GET /api/v1/rom`; each order is paged through indexes, so large libraries sort as quickly as they list. The first page (requested without a `cursor`) also carries `total`, the number of ROMs matching the filters over every page; the Library page shows it under its title. The header's search box and platform filter work from any page and open the Library with that filter.
 
 Library search uses a full-text index. On SQLite it matches any part of a title or platform; on MySQL it matches words by their beginning (`mario k` finds "Super Mario Kart", a fragment from inside a word does not), which keeps searches fast on large libraries. MySQL connections send queries with client-side parameter interpolation (one round trip per query instead of three); add `interpolateParams=false` to `RETROXIDE_MYSQL_URL` to turn it off.
