@@ -23,12 +23,13 @@
 
 	const t = useTranslate(i18n);
 	const actions = $derived(actionsFor(item, t));
-	const title = $derived(item.rom_title || item.filename || item.id);
+	// Work whose upload or disc has since been deleted has nothing left to name it by.
+	const title = $derived(item.rom_title || item.filename || t('jobs.subjectGone', 'No longer on the server'));
 	const when = $derived(item.state === 'failed' ? item.failed_at : item.enqueued_at);
 	const age = $derived(when ? formatAge(when, now, i18n.locale) : '');
 </script>
 
-<li class="job" aria-busy={busy}>
+<li class="job" aria-busy={busy} title={item.id}>
 	<div class="job-main">
 		<p class="job-title">
 			{#if item.rom_id}

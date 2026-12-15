@@ -635,5 +635,6 @@
   "audit.groups.job": "Jobs",
   "audit.actions.job.retried": "Job retried",
   "audit.actions.job.cancelled": "Job cancelled",
-  "audit.actions.job.cleared": "Failed job cleared"
+  "audit.actions.job.cleared": "Failed job cleared",
+  "jobs.subjectGone": "No longer on the server"
 }

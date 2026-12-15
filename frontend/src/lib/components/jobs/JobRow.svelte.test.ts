@@ -32,6 +32,11 @@ describe('JobRow', () => {
 		expect(ondismiss).toHaveBeenCalledWith(failed);
 	});
 
+	it('says when what the work was about is gone', () => {
+		render(JobRow, { props: { now, item: item({ id: 'dl:3', state: 'failed' }) } });
+		expect(screen.getByText('No longer on the server')).toBeTruthy();
+	});
+
 	it('explains why identifying cannot be cancelled', () => {
 		render(JobRow, { props: { now, item: item({ kind: 'identify' }) } });
 		expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();

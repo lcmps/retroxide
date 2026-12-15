@@ -692,5 +692,6 @@
   "audit.groups.job": "Tarefas",
   "audit.actions.job.retried": "Tarefa repetida",
   "audit.actions.job.cancelled": "Tarefa cancelada",
-  "audit.actions.job.cleared": "Tarefa com falha limpa"
+  "audit.actions.job.cleared": "Tarefa com falha limpa",
+  "jobs.subjectGone": "Não está mais no servidor"
 }
