@@ -36,6 +36,17 @@ describe('AuditTable', () => {
 		expect(screen.getByText('Gone Game')).toBeTruthy();
 	});
 
+	it('stops linking a ROM once the log shows it deleted, and shortens long IDs', () => {
+		const later: AuditEvent[] = [
+			{ id: 9, at: '2026-12-15T10:00:00Z', actor_kind: 'user', action: 'rom.deleted', target_type: 'rom', target_id: 'rom_1', target_name: 'Chrono Trigger' },
+			{ id: 8, at: '2026-12-15T09:30:00Z', actor_kind: 'user', action: 'upload.accepted', target_type: 'rom_file', target_id: 'rf_' + 'a'.repeat(64) },
+			...events
+		];
+		render(AuditTable, { props: { events: later } });
+		expect(screen.queryByRole('link', { name: 'Chrono Trigger' })).toBeNull();
+		expect(screen.getByText('rf_aaaaaaaaaaaaa…')).toBeTruthy();
+	});
+
 	it('expands an event to show its details', async () => {
 		render(AuditTable, { props: { events } });
 		const toggles = screen.getAllByRole('button', { name: 'Details' });

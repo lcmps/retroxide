@@ -32,14 +32,22 @@
 		}
 	}
 
+	/** IDs longer than this, such as stored files' content addresses, are shortened. */
+	const SHORT_ID = 16;
+
 	function targetLabel(event: AuditEvent): string {
-		return event.target_name || event.target_id || '';
+		if (event.target_name) return event.target_name;
+		const id = event.target_id ?? '';
+		return id.length > SHORT_ID ? `${id.slice(0, SHORT_ID)}…` : id;
 	}
+
+	/** ROMs the loaded events show as deleted, so earlier events about them do not link to them. */
+	const deletedROMs = $derived(new Set(events.filter((event) => event.action === 'rom.deleted').map((event) => event.target_id)));
 
 	/** Where a target can be opened, when it is a ROM or an account that still exists. */
 	function targetHref(event: AuditEvent): string | null {
 		if (!event.target_id) return null;
-		if (event.target_type === 'rom' && event.action !== 'rom.deleted') return resolve('/rom/[rom_id]', { rom_id: event.target_id });
+		if (event.target_type === 'rom' && !deletedROMs.has(event.target_id)) return resolve('/rom/[rom_id]', { rom_id: event.target_id });
 		if (event.target_type === 'user' && existingUsers.has(event.target_id)) return resolve('/users');
 		return null;
 	}
@@ -74,8 +82,8 @@
 				<tr class:audit-row--failed={event.action === 'auth.login_failed'}>
 					<td><time datetime={event.at} title={event.at}>{timeFormat.format(new Date(event.at))}</time></td>
 					<td>{actorLabel(event)}</td>
-					<td>{actionLabel(event.action, t)}</td>
-					<td>
+					<td class="audit-action">{actionLabel(event.action, t)}</td>
+					<td class="audit-target" title={event.target_id}>
 						{#if href}
 							<a {href}>{targetLabel(event)}</a>
 						{:else}
@@ -153,8 +161,13 @@
 	}
 
 	.audit-ip,
+	.audit-action,
 	time {
 		white-space: nowrap;
+	}
+
+	.audit-target {
+		overflow-wrap: anywhere;
 	}
 
 	.audit-row--failed td:nth-child(3) {
