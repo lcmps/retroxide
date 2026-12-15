@@ -73,3 +73,13 @@ describe('RomPager total', () => {
 		expect(pager.total).toBe(0);
 	});
 });
+
+describe('RomPager remove', () => {
+	it('drops deleted ROMs and counts them out of the total', async () => {
+		const pager = new RomPager(async () => ({ item: [rom('a'), rom('b'), rom('c')], total: 30, next_cursor: 'next' }), 3);
+		await pager.reset();
+		pager.remove(['b', 'not-loaded']);
+		expect(pager.items.map((item) => item.rom_id)).toEqual(['a', 'c']);
+		expect(pager.total).toBe(29);
+	});
+});

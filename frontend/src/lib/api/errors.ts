@@ -30,6 +30,10 @@ const ERROR_TRANSLATIONS: Record<string, { key: string; fallback: string }> = {
 		key: 'jobs.errors.notCancellable',
 		fallback: "This work can't be cancelled now."
 	},
+	too_many: {
+		key: 'library.bulk.errors.tooMany',
+		fallback: 'Select at most 5,000 ROMs at a time.'
+	},
 	not_compressible: {
 		key: 'jobs.errors.notCompressible',
 		fallback: 'This disc can no longer be compressed.'

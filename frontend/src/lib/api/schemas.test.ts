@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { parseAuditPage, parseCancelOutcome, parseJobsPage, parseJobsSummary, parseRomListResponse, parseSessionResponse, parseUploadAcceptedResponse } from './schemas';
+import { parseAuditPage, parseBulkDownloadToken, parseBulkPreview, parseBulkResult, parseCancelOutcome, parseJobsPage, parseJobsSummary, parseRomListResponse, parseSessionResponse, parseUploadAcceptedResponse } from './schemas';
 
 describe('parseSessionResponse', () => {
 	it('rejects a session payload without a refresh token', () => {
@@ -117,5 +117,22 @@ describe('jobs responses', () => {
 	it('reads a cancel outcome', () => {
 		expect(parseCancelOutcome({ outcome: 'cancelling' })).toBe('cancelling');
 		expect(() => parseCancelOutcome({ outcome: 'maybe' })).toThrow('Invalid cancel response');
+	});
+});
+
+describe('bulk responses', () => {
+	it('parses what an action did and rejects unknown reasons', () => {
+		const result = { done: 2, skipped: [{ id: 'rom_1', code: 'not_found' }] };
+		expect(parseBulkResult(result)).toEqual(result);
+		expect(() => parseBulkResult({ done: 2, skipped: [{ id: 'rom_1', code: 'exploded' }] })).toThrow('Invalid bulk response');
+		expect(() => parseBulkResult({ done: -1, skipped: [] })).toThrow('Invalid bulk response');
+	});
+
+	it('parses a preview and a download token', () => {
+		const preview = { roms: 2, discs: 3, bytes: 1024, compressible: 1, skipped: 0 };
+		expect(parseBulkPreview(preview)).toEqual(preview);
+		expect(() => parseBulkPreview({ ...preview, bytes: '1 KB' })).toThrow('Invalid bulk preview');
+		expect(parseBulkDownloadToken({ token: 'abc.def', expires_at: '2026-12-15T12:00:00Z' })).toBe('abc.def');
+		expect(() => parseBulkDownloadToken({ token: '' })).toThrow('Invalid download token');
 	});
 });

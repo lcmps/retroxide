@@ -2,6 +2,10 @@ import { browser } from '$app/env';
 
 import type {
   AuditFilters,
+  BulkAction,
+  BulkPreview,
+  BulkResult,
+  RomSelection,
   CancelOutcome,
   JobKind,
   JobsPage,
@@ -43,6 +47,9 @@ import { parseTranslationCatalog, type Locale, type TranslationCatalog } from '#
 import { ApiClientError, parseApiErrorPayload } from './errors';
 import {
   parseAuditPage,
+  parseBulkDownloadToken,
+  parseBulkPreview,
+  parseBulkResult,
   parseCancelOutcome,
   parseCount,
   parseJobsPage,
@@ -599,6 +606,52 @@ export function retryFailedJobs(kind: JobKind): Promise<number> {
 /** Forgets every failure of kind, and returns how many. */
 export function clearFailedJobs(kind: JobKind): Promise<number> {
   return requestJson<unknown>(`/jobs/failed?kind=${kind}`, { method: 'DELETE', withAuth: true }).then(parseCount);
+}
+
+/** Deletes, compresses or fetches metadata again for many ROMs, and reports what was done. */
+export function runBulkAction(action: BulkAction, selection: RomSelection): Promise<BulkResult> {
+  return requestJson<unknown>('/rom/bulk', {
+    method: 'POST',
+    withAuth: true,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action, selection })
+  }).then(parseBulkResult);
+}
+
+/** Reports how many ROMs and discs a selection covers, and their size. */
+export function previewSelection(selection: RomSelection): Promise<BulkPreview> {
+  return requestJson<unknown>('/rom/bulk/preview', {
+    method: 'POST',
+    withAuth: true,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ selection })
+  }).then(parseBulkPreview);
+}
+
+/**
+ * Starts a native browser download of a zip of the selected ROMs. A form, unlike a fetch, lets the
+ * browser save the zip as it streams; it carries a short-lived token in place of the bearer token,
+ * and the selection in its body rather than in a URL. The page stays as it is.
+ */
+export async function downloadSelection(selection: RomSelection): Promise<void> {
+  const token = await requestJson<unknown>('/rom/bulk/download-token', { method: 'POST', withAuth: true }).then(parseBulkDownloadToken);
+  const form = document.createElement('form');
+  form.method = 'POST';
+  form.action = resolveApiLink(createApiUrl('/rom/bulk/download'));
+  form.hidden = true;
+  for (const [name, value] of [['token', token], ['selection', JSON.stringify(selection)]]) {
+    const input = document.createElement('input');
+    input.type = 'hidden';
+    input.name = name;
+    input.value = value;
+    form.append(input);
+  }
+  document.body.append(form);
+  try {
+    form.submit();
+  } finally {
+    form.remove();
+  }
 }
 
 /** Lists every platform Retroxide knows, for choosing one when editing a ROM. */
