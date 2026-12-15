@@ -120,6 +120,20 @@ Each event keeps the account's email and the ROM's title as they were at the tim
 
 Events are kept for `RETROXIDE_AUDIT_RETENTION_DAYS` days (default 90; `0` keeps them forever) and pruned by the periodic maintenance, a thousand at a time. Behind a reverse proxy, set `RETROXIDE_TRUSTED_PROXIES` so the recorded address is the client's, not the proxy's. Recording never makes an action fail: if an event cannot be saved, a warning is logged and the action goes ahead. The audit lines in the server log (`"event":"audit"`) are unchanged. The API is `GET /api/v1/audit` (filters `action`, which may be a group such as `rom.`, `actor`, `target_type`, `target_id`, `from` and `to`, plus `limit` and `cursor`) and `GET /api/v1/audit/export.csv`, both for administrators only.
 
+The **Jobs** page (in the user menu, for administrators) shows the work Retroxide does in the background, split into **Queued**, **Running** and **Failed**:
+- **Identify:** turning uploads into ROMs.
+- **Metadata:** fetching titles and artwork.
+- **Compression:** compressing discs to CHD.
+
+What can be done:
+- **Retry** a failure, or **Retry all** failures of one kind. **Dismiss** forgets one failure, and **Clear all** forgets every failure of that kind. Failures stay until you do one of these.
+- **Cancel** a queued metadata fetch, a disc waiting to be compressed, or the disc being compressed right now.
+  - A cancelled disc keeps its original tracks or ISO. The tracks are only replaced once the CHD has been checked.
+  - A cancel that arrives after the CHD has been saved is too late, and the page says so.
+- Identifying can't be cancelled: it is part of the upload, which would otherwise be left processing forever. Identify and metadata jobs already running finish within a few minutes.
+
+A compression that fails now keeps its reason, which the ROM page shows next to the **Compress** button. Asking to compress again clears it. A red badge on the user menu counts the failures. Retries, cancels and clears are recorded in the audit log. Monitoring gets two more gauges, `retroxide_compressions_queued` and `retroxide_compressions_failed`. The API is under `/api/v1/jobs`, for administrators only.
+
 The Library page can be sorted by title, release date, publisher, or genre with the buttons beside its title: each click cycles that order through ascending, descending, and back to the default (the order ROMs were added). ROMs without a value for the chosen field are listed last either way, and the order is kept in the page URL with the search and platform filter. Genres are scraped from libretro's genre databases (not every system has one) and can be edited on the ROM page. The API takes the same order as `sort` (`title`, `release`, `publisher`, or `genre`) and `order` (`asc` or `desc`) on `GET /api/v1/rom`; each order is paged through indexes, so large libraries sort as quickly as they list. The first page (requested without a `cursor`) also carries `total`, the number of ROMs matching the filters over every page; the Library page shows it under its title. The header's search box and platform filter work from any page and open the Library with that filter.
 
 Library search uses a full-text index. On SQLite it matches any part of a title or platform; on MySQL it matches words by their beginning (`mario k` finds "Super Mario Kart", a fragment from inside a word does not), which keeps searches fast on large libraries. MySQL connections send queries with client-side parameter interpolation (one round trip per query instead of three); add `interpolateParams=false` to `RETROXIDE_MYSQL_URL` to turn it off.
