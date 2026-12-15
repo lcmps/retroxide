@@ -114,7 +114,7 @@ func (repositories *Repositories) DeleteAuditEventsBefore(ctx context.Context, c
 }
 
 func auditEventFromModel(model AuditEventModel) (auditdomain.Event, error) {
-	at, err := parseAuditTimestamp(model.At)
+	at, err := parseSQLTimestamp(model.At)
 	if err != nil {
 		return auditdomain.Event{}, fault.Internal(err)
 	}
@@ -139,9 +139,9 @@ func auditEventFromModel(model AuditEventModel) (auditdomain.Event, error) {
 	return event, nil
 }
 
-// parseAuditTimestamp reads a stored time. MySQL drivers configured to parse times hand
+// parseSQLTimestamp reads a stored time. MySQL drivers configured to parse times hand
 // DATETIME columns back in RFC 3339.
-func parseAuditTimestamp(value string) (time.Time, error) {
+func parseSQLTimestamp(value string) (time.Time, error) {
 	if at, err := time.ParseInLocation(sqlTimestampLayout, value, time.UTC); err == nil {
 		return at, nil
 	}

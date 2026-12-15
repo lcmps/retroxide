@@ -58,6 +58,9 @@ type ROMFileModel struct {
 	DiscIdentity      *string `gorm:"column:disc_identity;size:64"`
 	SheetPath         *string `gorm:"column:sheet_path;type:text"`
 	CompressRequested bool    `gorm:"column:compress_requested;not null"`
+	// CompressFailedReason says why the last compression failed; nil when it has not failed.
+	CompressFailedReason *string `gorm:"column:compress_failed_reason;type:text"`
+	CompressFailedAt     *string `gorm:"column:compress_failed_at"`
 }
 
 func (ROMFileModel) TableName() string { return "rom_file" }

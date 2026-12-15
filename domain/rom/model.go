@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 )
 
 var ErrInvalidROMHash = errors.New("domain: invalid rom hash")
@@ -98,6 +99,10 @@ type ROMFile struct {
 	SheetPath *string
 	// CompressRequested asks for a disc kept as tracks to be compressed to CHD.
 	CompressRequested bool
+	// CompressFailedReason says why the last compression failed, and CompressFailedAt when;
+	// both are nil until a compression fails, and cleared when compression is asked again.
+	CompressFailedReason *string
+	CompressFailedAt     *time.Time
 }
 
 // ArchiveDisc is a disc to put in a zip of a whole title. Name is the disc's name there, without

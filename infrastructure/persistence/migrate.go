@@ -166,6 +166,10 @@ CREATE INDEX idx_audit_event_at ON audit_event (at);
 CREATE INDEX idx_audit_event_actor ON audit_event (actor_id, id);
 CREATE INDEX idx_audit_event_action ON audit_event (action, id);
 CREATE INDEX idx_audit_event_target ON audit_event (target_type, target_id, id);`},
+	// A compression that fails keeps its reason on the file until it is retried or dismissed.
+	{29, "add_compress_failure", `ALTER TABLE rom_file ADD COLUMN compress_failed_reason TEXT;
+ALTER TABLE rom_file ADD COLUMN compress_failed_at TEXT;
+CREATE INDEX idx_rom_file_compress_failed_at ON rom_file (compress_failed_at);`},
 }
 
 var mysqlMigrations = []migration{
@@ -281,6 +285,8 @@ ALTER TABLE upload_session ADD COLUMN bios BOOLEAN NOT NULL DEFAULT FALSE, ADD C
 	{27, "add_user_theme", `ALTER TABLE user ADD COLUMN theme VARCHAR(16) NULL;`},
 	// audit_event has no foreign keys: events outlive the users and ROMs they name.
 	{28, "add_audit_event", `CREATE TABLE audit_event (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, at DATETIME NOT NULL, actor_kind VARCHAR(16) NOT NULL, actor_id VARCHAR(255) NULL, actor_name VARCHAR(255) NULL, action VARCHAR(64) NOT NULL, target_type VARCHAR(32) NULL, target_id VARCHAR(255) NULL, target_name VARCHAR(255) NULL, ip VARCHAR(45) NULL, request_id VARCHAR(64) NULL, details TEXT NULL, KEY idx_audit_event_at (at), KEY idx_audit_event_actor (actor_id, id), KEY idx_audit_event_action (action, id), KEY idx_audit_event_target (target_type, target_id, id));`},
+	{29, "add_compress_failure", `ALTER TABLE rom_file ADD COLUMN compress_failed_reason TEXT NULL, ADD COLUMN compress_failed_at DATETIME NULL;
+CREATE INDEX idx_rom_file_compress_failed_at ON rom_file (compress_failed_at);`},
 }
 
 func RunMigrations(ctx context.Context, db *gorm.DB) error {

@@ -352,11 +352,20 @@ func romFileEntity(model ROMFileModel) (romdomain.ROMFile, error) {
 	if err != nil {
 		return romdomain.ROMFile{}, fault.Internal(fmt.Errorf("invalid persisted rom hash: %w", err))
 	}
-	return romdomain.ROMFile{
+	file := romdomain.ROMFile{
 		ID: model.ID, Hash: hash, Size: model.Size, StoragePath: model.StoragePath,
 		Format: fileFormat(romdomain.FileFormat(model.Format)), DiscIdentity: model.DiscIdentity,
 		SheetPath: model.SheetPath, CompressRequested: model.CompressRequested,
-	}, nil
+		CompressFailedReason: model.CompressFailedReason,
+	}
+	if model.CompressFailedAt != nil {
+		at, err := parseSQLTimestamp(*model.CompressFailedAt)
+		if err != nil {
+			return romdomain.ROMFile{}, fault.Internal(fmt.Errorf("invalid persisted compression failure time: %w", err))
+		}
+		file.CompressFailedAt = &at
+	}
+	return file, nil
 }
 
 // ListPlatforms groups by the indexed, case-folded platform_key so values differing only in case
