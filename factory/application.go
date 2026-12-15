@@ -85,6 +85,7 @@ func assembleApplication(ctx context.Context, settings config.Config, logger *sl
 				sweepUnreferencedFiles(repositories, storage),
 				backfillThumbnails(services.ROMs),
 				optimizeDatabase(repositories),
+				pruneAudit(repositories, settings.AuditRetentionDays),
 			}
 			if services.BIOSList != nil {
 				tasks = append(tasks, refreshBIOSList(services.BIOSList, services.BIOS))

@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/lcmps/retroxide/application/audit"
 	"github.com/lcmps/retroxide/application/auth"
 	"github.com/lcmps/retroxide/application/bios"
 	"github.com/lcmps/retroxide/application/jobs"
@@ -66,6 +67,9 @@ type Services struct {
 	BIOSList *biosdat.Catalog
 	// Share makes and redeems single-use links that copy a ROM into another library.
 	Share *share.Service
+	// Audit records audited actions; AuditLog reads them back for administrators.
+	Audit    audit.Recorder
+	AuditLog *audit.Service
 	// ImageLinks signs the image URLs in API responses and verifies them when images are served.
 	ImageLinks *infraauth.ImageLinkSigner
 }
@@ -79,7 +83,9 @@ func NewServices(settings config.Config, repositories *persistence.Repositories,
 		counts, err := repositories.CountForMetrics(ctx)
 		return metrics.Counts(counts), err
 	}, storage.FreeSpace)
-	audit := metrics.NewCountingAudit(observability.NewAuditLogger(logger), registry)
+	// Every audited action goes through one recorder, which completes the event and keeps it.
+	recorder := audit.Fanout(logger, repositories, audit.NewStoreRecorder(repositories, logger))
+	uploadAudit := metrics.NewCountingAudit(observability.NewAuditLogger(logger).WithRecorder(recorder), registry)
 	// Authenticated requests read the user's role and token version from a short cache; the
 	// services that change users clear it, so a logout or role change still applies at once.
 	authenticator := auth.NewAuthenticator(tokens, repositories, repositories).WithUserCache(authenticatedUserCacheTTL)
@@ -98,18 +104,20 @@ func NewServices(settings config.Config, repositories *persistence.Repositories,
 	}
 	imageLinks := infraauth.NewImageLinkSigner(settings.JWTSecret, imageLinkWindow)
 	services := &Services{
+		Audit:         recorder,
+		AuditLog:      audit.NewService(repositories),
 		ImageLinks:    imageLinks,
 		Discs:         discService,
 		DiscsUploaded: discsUploaded,
 		Uploads: uploads.NewUploadService(
-			repositories, repositories, storage, hashadapter.New(), queue, audit,
+			repositories, repositories, storage, hashadapter.New(), queue, uploadAudit,
 			uploads.UploadPolicy{
 				MaxUploadBytes:    settings.MaxUploadBytes,
 				AllowedMIMETypes:  settings.AllowedUploadMIMETypes,
 				AllowedExtensions: settings.AllowedUploadExtensions,
 			},
 		).WithSessions(repositories, storage, hashadapter.New()).WithDiscAssembly(discService, wakeCompressor, settings.CompressDiscs),
-		ROMs:          rom.NewService(repositories, storage, audit, metrics.NewCountingScraper(NewScraper(settings), registry)).WithThumbnails(imaging.NewThumbnailer()).WithDiscs(discService, wakeCompressor).WithImageLinks(imageLinks),
+		ROMs:          rom.NewService(repositories, storage, uploadAudit, metrics.NewCountingScraper(NewScraper(settings), registry)).WithThumbnails(imaging.NewThumbnailer()).WithDiscs(discService, wakeCompressor).WithImageLinks(imageLinks),
 		Libraries:     libraries.NewService(repositories, repositories),
 		Sessions:      sessions,
 		Metrics:       registry,

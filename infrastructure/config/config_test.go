@@ -33,6 +33,20 @@ func TestLoadUsesRustDefaultsAndSingleWorker(t *testing.T) {
 	if len(config.TrustedProxies) != 0 {
 		t.Fatalf("trusted proxies default = %v, want none", config.TrustedProxies)
 	}
+	if config.AuditRetentionDays != 90 {
+		t.Fatalf("audit retention default = %d, want 90", config.AuditRetentionDays)
+	}
+}
+
+func TestLoadAcceptsAuditRetentionOfZero(t *testing.T) {
+	values := map[string]string{"RETROXIDE_JWT_SECRET": strings.Repeat("s", 32), AuditRetentionKey: "0"}
+	config, err := Load(func(key string) (string, bool) {
+		value, ok := values[key]
+		return value, ok
+	})
+	if err != nil || config.AuditRetentionDays != 0 {
+		t.Fatalf("Load = %d, %v", config.AuditRetentionDays, err)
+	}
 }
 
 func TestLoadParsesTrustedProxies(t *testing.T) {
@@ -146,6 +160,8 @@ func TestLoadRejectsInvalidExplicitValues(t *testing.T) {
 		{name: "zero port", values: map[string]string{"RETROXIDE_JWT_SECRET": strings.Repeat("s", 32), "RETROXIDE_PORT": "0"}},
 		{name: "unknown driver", values: map[string]string{"RETROXIDE_JWT_SECRET": strings.Repeat("s", 32), "RETROXIDE_DB_DRIVER": "postgres"}},
 		{name: "worker count exceeds bound", values: map[string]string{"RETROXIDE_JWT_SECRET": strings.Repeat("s", 32), "RETROXIDE_WORKER_COUNT": "65"}},
+		{name: "audit retention exceeds bound", values: map[string]string{"RETROXIDE_JWT_SECRET": strings.Repeat("s", 32), AuditRetentionKey: "3651"}},
+		{name: "negative audit retention", values: map[string]string{"RETROXIDE_JWT_SECRET": strings.Repeat("s", 32), AuditRetentionKey: "-1"}},
 		{name: "zero scrape workers", values: map[string]string{"RETROXIDE_JWT_SECRET": strings.Repeat("s", 32), "RETROXIDE_SCRAPE_WORKER_COUNT": "0"}},
 		{name: "malformed trusted proxy", values: map[string]string{"RETROXIDE_JWT_SECRET": strings.Repeat("s", 32), "RETROXIDE_TRUSTED_PROXIES": "10.0.0.0/8,proxy.local"}},
 	}

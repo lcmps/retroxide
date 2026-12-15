@@ -238,3 +238,38 @@ func backfillThumbnails(roms thumbnailBackfiller) maintenanceTask {
 		}
 	}
 }
+
+// auditPruneBatch is how many audit events one statement deletes, so pruning a large backlog
+// never holds the table for long.
+const auditPruneBatch = 1000
+
+// auditPruner deletes old audit events.
+type auditPruner interface {
+	DeleteAuditEventsBefore(ctx context.Context, cutoff time.Time, batch int) (int64, error)
+}
+
+// pruneAudit returns a task deleting audit events older than retentionDays, a batch at a time;
+// a retention of 0 keeps every event.
+func pruneAudit(events auditPruner, retentionDays int) maintenanceTask {
+	return func(ctx context.Context, logger *slog.Logger) {
+		if retentionDays <= 0 {
+			return
+		}
+		cutoff := time.Now().AddDate(0, 0, -retentionDays)
+		var pruned int64
+		for ctx.Err() == nil {
+			deleted, err := events.DeleteAuditEventsBefore(ctx, cutoff, auditPruneBatch)
+			pruned += deleted
+			if err != nil {
+				logger.Warn("could not prune audit events", "error", err, "pruned", pruned)
+				return
+			}
+			if deleted < auditPruneBatch {
+				break
+			}
+		}
+		if pruned > 0 {
+			logger.Info("pruned audit events", "events", pruned, "retention_days", retentionDays)
+		}
+	}
+}

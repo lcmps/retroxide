@@ -300,6 +300,8 @@
   "settings.items.RETROXIDE_STORAGE_ROOT.label": "Pasta de armazenamento das ROMs",
   "settings.items.RETROXIDE_TRUSTED_PROXIES.description": "IPs ou faixas CIDR de proxies, separados por vírgula, cujos cabeçalhos de encaminhamento são confiáveis.",
   "settings.items.RETROXIDE_TRUSTED_PROXIES.label": "Proxies confiáveis",
+  "settings.items.RETROXIDE_AUDIT_RETENTION_DAYS.description": "Dias em que os eventos do registro de auditoria são mantidos (0-3650); 0 os mantém para sempre.",
+  "settings.items.RETROXIDE_AUDIT_RETENTION_DAYS.label": "Retenção do registro de auditoria",
   "settings.items.RETROXIDE_UI_FONT.description": "Fonte para quem não escolheu uma própria no perfil. Aplica-se imediatamente.",
   "settings.items.RETROXIDE_UI_FONT.label": "Fonte padrão da interface",
   "settings.items.RETROXIDE_UI_FONT.options.pixel": "Press Start 2P (pixel)",

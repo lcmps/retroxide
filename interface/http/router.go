@@ -87,6 +87,7 @@ func NewRouter(dependencies Dependencies, options Options) *gin.Engine {
 		responseCountingMiddleware(dependencies.CountResponse),
 		securityHeadersMiddleware(),
 		requestIDMiddleware(dependencies.Logger),
+		auditOriginMiddleware(),
 		compressionMiddleware(),
 		corsMiddleware(options.CORSOrigins),
 		authMiddleware(dependencies.Authenticator),
