@@ -376,16 +376,21 @@
 		cursor: pointer;
 	}
 
-	.rom-tile--pick[aria-pressed='true'] .rom-cover {
-		outline: 3px solid var(--pixel-focus);
-		outline-offset: 3px;
+	/* Drawn inside the cover: the tiles' content-visibility clips anything outside them. */
+	.rom-tile--pick[aria-pressed='true'] .rom-cover::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		border: 3px solid var(--pixel-focus);
+		border-radius: inherit;
+		pointer-events: none;
 	}
 
-	/* A box in the cover's corner, ticked when the ROM is picked. */
+	/* A box in the cover's top-left corner (the disc count has the right), ticked when picked. */
 	.rom-check {
 		position: absolute;
 		top: 0.4rem;
-		right: 0.4rem;
+		left: 0.4rem;
 		width: 1.1rem;
 		height: 1.1rem;
 		border: 2px solid var(--pixel-text);

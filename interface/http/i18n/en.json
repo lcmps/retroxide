@@ -536,6 +536,7 @@
   "library.bulk.checking": "Checking the selection…",
   "library.bulk.typeCount": "Type {count} to confirm",
   "library.bulk.result.done": "Done for {count}.",
+  "library.bulk.result.title": "Finished",
   "library.bulk.result.skipped": "Skipped {count}: {reason}",
   "library.bulk.skipped.notFound": "no longer available",
   "library.bulk.skipped.notCompressible": "nothing to compress",

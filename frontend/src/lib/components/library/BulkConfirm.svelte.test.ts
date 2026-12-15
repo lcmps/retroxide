@@ -30,6 +30,7 @@ describe('BulkConfirm', () => {
 		expect(await screen.findByText(/2 discs are compressed to CHD/)).toBeTruthy();
 		await fireEvent.click(screen.getByRole('button', { name: 'Compress' }));
 		expect(await screen.findByText('Done for 2.')).toBeTruthy();
+		expect(screen.getByRole('heading', { name: 'Finished' })).toBeTruthy();
 		expect(screen.getByText('Skipped 1: already waiting')).toBeTruthy();
 		expect(client.runBulkAction).toHaveBeenCalledWith('compress', selection);
 		expect(onfinished).toHaveBeenCalledWith('compress', { done: 2, skipped: [{ id: 'c', code: 'already_requested' }] });

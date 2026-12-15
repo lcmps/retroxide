@@ -30,6 +30,8 @@
 	let error = $state('');
 	let running = $state(false);
 	let typed = $state('');
+	/** The count as the dialog opened: the page clears its selection once an action is done. */
+	let shownCount = $state(0);
 	let generation = 0;
 
 	// Each opening starts over and asks the server what the selection covers.
@@ -40,6 +42,7 @@
 
 	async function load(): Promise<void> {
 		const current = ++generation;
+		shownCount = count;
 		preview = null;
 		result = null;
 		error = '';
@@ -63,7 +66,9 @@
 	);
 
 	const title = $derived.by(() => {
+		const count = shownCount;
 		const values = { count };
+		if (result) return t('library.bulk.result.title', 'Finished');
 		switch (action) {
 			case 'download':
 				return count === 1 ? t('library.bulk.confirm.download.one', 'Download 1 ROM as a zip?') : t('library.bulk.confirm.download.other', 'Download {count} ROMs as a zip?', values);

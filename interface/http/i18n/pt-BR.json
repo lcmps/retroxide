@@ -593,6 +593,7 @@
   "library.bulk.checking": "Verificando a seleção…",
   "library.bulk.typeCount": "Digite {count} para confirmar",
   "library.bulk.result.done": "Feito para {count}.",
+  "library.bulk.result.title": "Concluído",
   "library.bulk.result.skipped": "{count} ignoradas: {reason}",
   "library.bulk.skipped.notFound": "não estão mais disponíveis",
   "library.bulk.skipped.notCompressible": "nada para comprimir",
