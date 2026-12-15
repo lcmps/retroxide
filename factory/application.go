@@ -128,11 +128,15 @@ func seedAdmin(ctx context.Context, users authfeature.UserRepository, hasher aut
 func newJobPools(settings config.Config, queue jobs.Enqueuer, services *Services, identifyNotifier, scrapeNotifier *jobs.Notifier) []jobs.Pool {
 	handlers := jobs.ROMPipeline(services.Identifier, queue, services.ROMs)
 	scrapes := jobsdomain.KindFilter{Kinds: []string{jobsdomain.KindScrapeROM, jobsdomain.KindRescrapeROM}}
+	var failed func(context.Context, jobsdomain.Job, uint8, string)
+	if services.Audit != nil {
+		failed = jobs.RecordFailures(services.Audit, services.JobSubjects)
+	}
 	return []jobs.Pool{
 		{
 			Name: "identify", Workers: settings.WorkerCount, Handlers: handlers, Notifier: identifyNotifier,
-			Kinds: jobsdomain.KindFilter{Kinds: scrapes.Kinds, Exclude: true},
+			Kinds: jobsdomain.KindFilter{Kinds: scrapes.Kinds, Exclude: true}, OnDeadLetter: failed,
 		},
-		{Name: "scrape", Workers: max(settings.ScrapeWorkerCount, 1), Handlers: handlers, Notifier: scrapeNotifier, Kinds: scrapes},
+		{Name: "scrape", Workers: max(settings.ScrapeWorkerCount, 1), Handlers: handlers, Notifier: scrapeNotifier, Kinds: scrapes, OnDeadLetter: failed},
 	}
 }

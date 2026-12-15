@@ -157,8 +157,32 @@ func (identifier *Identifier) inTransaction(ctx context.Context, uploadID, romFi
 			Action: auditdomain.ActionBIOSUploaded, TargetType: auditdomain.TargetBIOS, TargetID: created.ID, TargetName: created.Filename,
 			Details: map[string]any{"platform": created.Platform, "recognized": created.Recognized},
 		})
+		return nil
 	}
+	identifier.recordIdentified(ctx, uploadID)
 	return nil
+}
+
+// recordIdentified records the ROM an upload became, once that is committed. Failing to read it
+// back only loses the event: the identification itself succeeded.
+func (identifier *Identifier) recordIdentified(ctx context.Context, uploadID string) {
+	repositories := NewRepositories(identifier.database)
+	upload, err := repositories.FindUpload(ctx, uploadID)
+	if err != nil || upload == nil || upload.ROMID == nil {
+		return
+	}
+	rom, err := repositories.FindROMByID(ctx, *upload.ROMID)
+	if err != nil || rom == nil {
+		return
+	}
+	identifier.events.Record(ctx, auditdomain.Event{
+		ActorKind: auditdomain.ActorSystem,
+		Action:    auditdomain.ActionUploadIdentified, TargetType: auditdomain.TargetROM, TargetID: rom.ID, TargetName: rom.Identity.Title,
+		Details: map[string]any{
+			"upload_id": uploadID, "filename": upload.OriginalFilename, "platform": rom.Identity.Platform,
+			"identified_by": rom.Identity.IdentifiedBy, "confidence": rom.Identity.Confidence, "uploader_id": upload.UploaderID,
+		},
+	})
 }
 
 // indexDisc indexes the uploaded file if it may be a disc image, reporting a disc the library

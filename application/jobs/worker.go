@@ -49,6 +49,8 @@ type Pool struct {
 	Handlers Handlers
 	// Notifier wakes the pool's idle workers when a job is enqueued; nil relies on polling alone.
 	Notifier *Notifier
+	// OnDeadLetter, when set, is told of each job the pool gives up on, once it is dead-lettered.
+	OnDeadLetter func(ctx context.Context, job jobsdomain.Job, attempts uint8, reason string)
 }
 
 // Run processes queued jobs with every pool's workers until ctx is cancelled.
@@ -152,11 +154,19 @@ func runWorker(ctx context.Context, queue Queue, pool Pool) {
 		idleWait = minIdleWait
 		// More jobs may be queued behind this one; let an idle peer look while this worker is busy.
 		pool.Notifier.Notify()
-		processJob(context.WithoutCancel(ctx), queue, pool.Handlers, *job)
+		processJob(context.WithoutCancel(ctx), queue, pool.Handlers, *job, pool.OnDeadLetter)
 	}
 }
 
-func processJob(ctx context.Context, queue Queue, handlers Handlers, job jobsdomain.Job) {
+func processJob(ctx context.Context, queue Queue, handlers Handlers, job jobsdomain.Job, deadLettered func(context.Context, jobsdomain.Job, uint8, string)) {
+	tell := func(attempts uint8, reason string) {
+		if deadLettered != nil {
+			_ = callSafely("reporting a dead-lettered job", func() error {
+				deadLettered(ctx, job, attempts, reason)
+				return nil
+			})
+		}
+	}
 	handler, ok := handlers[job.Payload.Kind]
 	if !ok || handler.Handle == nil {
 		reason := "unknown job kind: " + job.Payload.Kind
@@ -166,6 +176,7 @@ func processJob(ctx context.Context, queue Queue, handlers Handlers, job jobsdom
 			slog.ErrorContext(ctx, "failed to dead-letter unknown job", "job_id", job.ID, "error", err)
 			return
 		}
+		tell(job.Payload.Attempt, reason)
 		completeJob(ctx, queue, job.ID)
 		return
 	}
@@ -192,6 +203,7 @@ func processJob(ctx context.Context, queue Queue, handlers Handlers, job jobsdom
 				slog.ErrorContext(ctx, "failed to dead-letter exhausted job", "job_id", job.ID, "error", deadLetterErr)
 				return
 			}
+			tell(nextAttempt, err.Error())
 			completeJob(ctx, queue, job.ID)
 			return
 		}

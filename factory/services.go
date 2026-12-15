@@ -69,8 +69,10 @@ type Services struct {
 	// Share makes and redeems single-use links that copy a ROM into another library.
 	Share *share.Service
 	// Audit records audited actions; AuditLog reads them back for administrators.
-	Audit    audit.Recorder
-	AuditLog *audit.Service
+	Audit audit.Recorder
+	// JobSubjects names what a failed job was about, for its event.
+	JobSubjects jobs.JobSubjects
+	AuditLog    *audit.Service
 	// Jobs shows administrators the background work, and retries, cancels and clears it.
 	Jobs *jobs.Admin
 	// ImageLinks signs the image URLs in API responses and verifies them when images are served.
@@ -93,7 +95,7 @@ func NewServices(settings config.Config, repositories *persistence.Repositories,
 	// services that change users clear it, so a logout or role change still applies at once.
 	authenticator := auth.NewAuthenticator(tokens, repositories, repositories).WithUserCache(authenticatedUserCacheTTL)
 	sessions := auth.NewSessionService(repositories, hasher, tokens, repositories).WithUserChangeListener(authenticator).WithAudit(recorder)
-	discService := discs.NewService(repositories, storage, hashadapter.New(), discimage.NewImages(hashadapter.New()), discimage.NewCompressor())
+	discService := discs.NewService(repositories, storage, hashadapter.New(), discimage.NewImages(hashadapter.New()), discimage.NewCompressor()).WithAudit(recorder, repositories)
 	discsUploaded := make(chan struct{}, 1)
 	wakeCompressor := func() {
 		select {
@@ -108,6 +110,7 @@ func NewServices(settings config.Config, repositories *persistence.Repositories,
 	imageLinks := infraauth.NewImageLinkSigner(settings.JWTSecret, imageLinkWindow)
 	services := &Services{
 		Audit:         recorder,
+		JobSubjects:   repositories,
 		AuditLog:      audit.NewService(repositories),
 		Jobs:          jobs.NewAdmin(repositories, discService, wakeCompressor).WithAudit(recorder),
 		ImageLinks:    imageLinks,

@@ -495,3 +495,24 @@ func (repositories *Repositories) RetryDeadLetters(ctx context.Context, filter j
 }
 
 var _ jobs.OverviewStore = (*Repositories)(nil)
+
+// DescribeJobSubject names what a job is about: its ROM's title, or else its upload's filename.
+func (repositories *Repositories) DescribeJobSubject(ctx context.Context, payload jobsdomain.Payload) (string, string) {
+	romID := payload.ROMID
+	var filename string
+	if romID == "" && payload.UploadID != "" {
+		var upload UploadModel
+		if err := repositories.DB.WithContext(ctx).Select("original_filename, rom_id").Where("id = ?", payload.UploadID).Take(&upload).Error; err == nil {
+			filename = upload.OriginalFilename
+			romID = textOrEmpty(upload.ROMID)
+		}
+	}
+	if romID != "" {
+		if roms, err := repositories.romsByID(ctx, []string{romID}); err == nil {
+			if rom, ok := roms[romID]; ok {
+				return rom.ID, rom.Title
+			}
+		}
+	}
+	return "", filename
+}

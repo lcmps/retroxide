@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	auditdomain "github.com/lcmps/retroxide/domain/audit"
 	jobsdomain "github.com/lcmps/retroxide/domain/jobs"
 	"io"
 	"iter"
@@ -21,6 +22,7 @@ import (
 
 	"github.com/klauspost/compress/flate"
 
+	"github.com/lcmps/retroxide/application/audit"
 	"github.com/lcmps/retroxide/application/fault"
 	"github.com/lcmps/retroxide/application/rom"
 	romdomain "github.com/lcmps/retroxide/domain/rom"
@@ -120,6 +122,51 @@ type Service struct {
 	// kept as tracks can be compressed. A stored sheet never changes, so the answer is read once
 	// rather than from disk on every view of the ROM's page.
 	compressible sync.Map
+
+	events audit.Recorder
+	names  CompressionNames
+}
+
+// CompressionNames names the ROM a disc being compressed belongs to, for its events.
+type CompressionNames interface {
+	DescribeCompression(ctx context.Context, romFileID string, state jobsdomain.State) (jobsdomain.Item, error)
+}
+
+// WithAudit records each compression that finishes or fails, named through names.
+func (service *Service) WithAudit(recorder audit.Recorder, names CompressionNames) *Service {
+	service.events, service.names = recorder, names
+	return service
+}
+
+// recordCompression records a disc's compression finishing (err nil) or failing.
+func (service *Service) recordCompression(ctx context.Context, before romdomain.ROMFile, err error) {
+	if service.events == nil {
+		return
+	}
+	event := auditdomain.Event{ActorKind: auditdomain.ActorSystem, TargetType: auditdomain.TargetROMFile, TargetID: before.ID}
+	if service.names != nil {
+		if item, nameErr := service.names.DescribeCompression(ctx, before.ID, jobsdomain.StateFailed); nameErr == nil && item.ROMID != "" {
+			event.TargetType, event.TargetID, event.TargetName = auditdomain.TargetROM, item.ROMID, item.ROMTitle
+		}
+	}
+	details := map[string]any{"rom_file_id": before.ID}
+	if err != nil {
+		event.Action = auditdomain.ActionDiscCompressionFailed
+		details["reason"] = truncateReason(err.Error(), 300)
+	} else {
+		event.Action = auditdomain.ActionDiscCompressed
+		details["bytes_before"] = before.Size
+		if after, findErr := service.repository.FindROMFileByID(ctx, before.ID); findErr == nil && after != nil {
+			details["bytes_after"] = after.Size
+			if before.Size > after.Size {
+				details["bytes_saved"] = before.Size - after.Size
+			} else {
+				details["bytes_saved"] = 0
+			}
+		}
+	}
+	event.Details = details
+	service.events.Record(ctx, event)
 }
 
 func NewService(repository Repository, storage Storage, hasher Hasher, images Images, compressor Compressor) *Service {
@@ -819,6 +866,7 @@ func (service *Service) CompressPending(ctx context.Context) (int, error) {
 		switch {
 		case err == nil:
 			compressed++
+			service.recordCompression(ctx, files[0], nil)
 		case ctx.Err() != nil:
 			// The server is stopping: the request stays, to resume after the restart.
 			return compressed, ctx.Err()
@@ -832,6 +880,7 @@ func (service *Service) CompressPending(ctx context.Context) (int, error) {
 			if err := service.repository.SetCompressionFailed(ctx, id, failureReason(err), time.Now()); err != nil {
 				return compressed, err
 			}
+			service.recordCompression(ctx, files[0], err)
 		}
 	}
 	return compressed, ctx.Err()
@@ -842,11 +891,15 @@ const maxFailureReason = 1000
 
 // failureReason is err's message, cut to maxFailureReason bytes without splitting a character.
 func failureReason(err error) string {
-	reason := err.Error()
-	if len(reason) <= maxFailureReason {
+	return truncateReason(err.Error(), maxFailureReason)
+}
+
+// truncateReason cuts reason to limit bytes without splitting a character.
+func truncateReason(reason string, limit int) string {
+	if len(reason) <= limit {
 		return reason
 	}
-	cut := maxFailureReason
+	cut := limit
 	for cut > 0 && !utf8.RuneStart(reason[cut]) {
 		cut--
 	}

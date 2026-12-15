@@ -160,3 +160,32 @@ func TestIdentifyingABIOSRecordsItOnceCommitted(t *testing.T) {
 		t.Fatalf("event = %+v", event)
 	}
 }
+
+// A game upload records the ROM it became, once, after its transaction commits, and a BIOS
+// upload does not.
+func TestIdentifyingAGameRecordsIt(t *testing.T) {
+	fixture := newBIOSIdentification(t, "known ps2 bios")
+	fixture.identifier.WithAudit(audit.Fanout(nil, nil, audit.NewStoreRecorder(fixture.repositories, nil)))
+	uploadID, fileID := fixture.upload(t, "Super Game (USA).bin", "a game", uploads.BIOSOptions{})
+	biosID, biosFile := fixture.upload(t, "my-ps2.bin", "known ps2 bios", uploads.BIOSOptions{})
+	for range 2 {
+		if err := fixture.identifier.Identify(fixture.ctx, uploadID, fileID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := fixture.identifier.Identify(fixture.ctx, biosID, biosFile); err != nil {
+		t.Fatal(err)
+	}
+	page, err := fixture.repositories.ListAuditEvents(fixture.ctx, auditdomain.Filter{Action: auditdomain.ActionUploadIdentified}, 10, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(page.Items) != 1 {
+		t.Fatalf("%d identified events, want 1", len(page.Items))
+	}
+	event := page.Items[0]
+	if event.ActorKind != auditdomain.ActorSystem || event.TargetType != auditdomain.TargetROM || event.TargetName != "Super Game" ||
+		event.Details["platform"] == nil || event.Details["upload_id"] != uploadID || event.Details["confidence"] == nil {
+		t.Fatalf("event = %+v", event)
+	}
+}
