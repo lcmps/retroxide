@@ -588,5 +588,6 @@
   "audit.actions.share.redeemed": "Share link redeemed",
   "audit.actions.bios.uploaded": "BIOS uploaded",
   "audit.actions.bios.updated": "BIOS labels changed",
-  "audit.actions.bios.deleted": "BIOS deleted"
+  "audit.actions.bios.deleted": "BIOS deleted",
+  "rom.compressFailed": "Compression failed: {reason}"
 }

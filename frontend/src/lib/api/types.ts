@@ -174,6 +174,8 @@ export type RomDisc = {
   compression_requested: boolean;
   /** How far along compressing is; 100 while the result is checked, absent while waiting. */
   compression_percent?: number;
+  /** Why the last compression failed, until compression is asked again. */
+  compression_failed?: string;
 };
 
 export type RomDiscTrack = {

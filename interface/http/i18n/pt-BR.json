@@ -645,5 +645,6 @@
   "audit.actions.share.redeemed": "Link de compartilhamento resgatado",
   "audit.actions.bios.uploaded": "BIOS enviada",
   "audit.actions.bios.updated": "Rótulos da BIOS alterados",
-  "audit.actions.bios.deleted": "BIOS excluída"
+  "audit.actions.bios.deleted": "BIOS excluída",
+  "rom.compressFailed": "A compressão falhou: {reason}"
 }
