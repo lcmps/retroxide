@@ -55,6 +55,10 @@ const (
 	ActionBIOSUploaded = "bios.uploaded"
 	ActionBIOSUpdated  = "bios.updated"
 	ActionBIOSDeleted  = "bios.deleted"
+
+	ActionJobRetried   = "job.retried"
+	ActionJobCancelled = "job.cancelled"
+	ActionJobCleared   = "job.cleared"
 )
 
 // Target types name what an action was done to.
@@ -65,6 +69,7 @@ const (
 	TargetClient   = "client"
 	TargetBIOS     = "bios"
 	TargetSettings = "settings"
+	TargetJob      = "job"
 )
 
 const (

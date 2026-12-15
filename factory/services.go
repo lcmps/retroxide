@@ -70,6 +70,8 @@ type Services struct {
 	// Audit records audited actions; AuditLog reads them back for administrators.
 	Audit    audit.Recorder
 	AuditLog *audit.Service
+	// Jobs shows administrators the background work, and retries, cancels and clears it.
+	Jobs *jobs.Admin
 	// ImageLinks signs the image URLs in API responses and verifies them when images are served.
 	ImageLinks *infraauth.ImageLinkSigner
 }
@@ -106,6 +108,7 @@ func NewServices(settings config.Config, repositories *persistence.Repositories,
 	services := &Services{
 		Audit:         recorder,
 		AuditLog:      audit.NewService(repositories),
+		Jobs:          jobs.NewAdmin(repositories, discService, wakeCompressor).WithAudit(recorder),
 		ImageLinks:    imageLinks,
 		Discs:         discService,
 		DiscsUploaded: discsUploaded,

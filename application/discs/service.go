@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	jobsdomain "github.com/lcmps/retroxide/domain/jobs"
 	"io"
 	"log/slog"
 	"os"
@@ -201,22 +202,10 @@ func (service *Service) cancelRunning(romFileID string) bool {
 	return true
 }
 
-// CancelOutcome says what cancelling a compression did.
-type CancelOutcome string
-
-const (
-	// CancelCancelled: the disc was waiting its turn and will not be compressed.
-	CancelCancelled CancelOutcome = "cancelled"
-	// CancelStopping: the disc was being compressed and is stopping; it keeps its tracks.
-	CancelStopping CancelOutcome = "cancelling"
-	// CancelCompleted: too late, the disc is already compressed.
-	CancelCompleted CancelOutcome = "completed"
-)
-
 // CancelCompression stops a disc being compressed, or drops its request if it is waiting.
-func (service *Service) CancelCompression(ctx context.Context, romFileID string) (CancelOutcome, error) {
+func (service *Service) CancelCompression(ctx context.Context, romFileID string) (jobsdomain.CancelOutcome, error) {
 	if service.cancelRunning(romFileID) {
-		return CancelStopping, nil
+		return jobsdomain.CancelStopping, nil
 	}
 	file, err := service.repository.FindROMFileByID(ctx, romFileID)
 	if err != nil {
@@ -231,12 +220,12 @@ func (service *Service) CancelCompression(ctx context.Context, romFileID string)
 		}
 		// It may have been picked between the first look and dropping the request.
 		if service.cancelRunning(romFileID) {
-			return CancelStopping, nil
+			return jobsdomain.CancelStopping, nil
 		}
-		return CancelCancelled, nil
+		return jobsdomain.CancelCancelled, nil
 	}
 	if file.Format == romdomain.FormatCHD || file.Format == romdomain.FormatDVD {
-		return CancelCompleted, nil
+		return jobsdomain.CancelCompleted, nil
 	}
 	return "", fault.NotFound()
 }

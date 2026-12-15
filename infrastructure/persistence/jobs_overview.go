@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/lcmps/retroxide/application/fault"
+	"github.com/lcmps/retroxide/application/jobs"
 	jobsdomain "github.com/lcmps/retroxide/domain/jobs"
 	romdomain "github.com/lcmps/retroxide/domain/rom"
 	"gorm.io/gorm"
@@ -468,3 +469,5 @@ func (repositories *Repositories) RetryDeadLetters(ctx context.Context, filter j
 	}
 	return int(retried), nil
 }
+
+var _ jobs.OverviewStore = (*Repositories)(nil)

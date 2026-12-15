@@ -11,6 +11,7 @@ import (
 
 	"github.com/lcmps/retroxide/application/discs"
 	"github.com/lcmps/retroxide/application/fault"
+	jobsdomain "github.com/lcmps/retroxide/domain/jobs"
 	romdomain "github.com/lcmps/retroxide/domain/rom"
 	"github.com/lcmps/retroxide/infrastructure/discimage"
 	romhash "github.com/lcmps/retroxide/infrastructure/hash"
@@ -55,7 +56,7 @@ func TestCancelRunningCompressionKeepsTracks(t *testing.T) {
 			}
 			cancelledID = id
 			progress(1, 10)
-			if outcome, err := service.CancelCompression(ctx, id); err != nil || outcome != discs.CancelStopping {
+			if outcome, err := service.CancelCompression(ctx, id); err != nil || outcome != jobsdomain.CancelStopping {
 				t.Fatalf("CancelCompression() = %q, %v; want cancelling", outcome, err)
 			}
 		}
@@ -120,7 +121,7 @@ func TestCancelAfterAdoptIsTooLate(t *testing.T) {
 	ctx := context.Background()
 	_, repositories, files := compressionFixture(t, nil)
 	var service *discs.Service
-	var outcome discs.CancelOutcome
+	var outcome jobsdomain.CancelOutcome
 	var file romdomain.ROMFile
 	hook := adoptHook{Filesystem: files, after: func() {
 		var err error
@@ -137,14 +138,14 @@ func TestCancelAfterAdoptIsTooLate(t *testing.T) {
 	if compressed, err := service.CompressPending(ctx); err != nil || compressed != 1 {
 		t.Fatalf("CompressPending() = %d, %v; want the disc compressed", compressed, err)
 	}
-	if outcome != discs.CancelStopping {
+	if outcome != jobsdomain.CancelStopping {
 		t.Errorf("cancel during the swap = %q, want cancelling (it was still running)", outcome)
 	}
 	stored, _ := repositories.FindROMFileByID(ctx, file.ID)
 	if stored.Format != romdomain.FormatCHD || stored.CompressFailedReason != nil {
 		t.Fatalf("after a late cancel: format %s, reason %v; want a CHD and no failure", stored.Format, stored.CompressFailedReason)
 	}
-	if outcome, err := service.CancelCompression(ctx, file.ID); err != nil || outcome != discs.CancelCompleted {
+	if outcome, err := service.CancelCompression(ctx, file.ID); err != nil || outcome != jobsdomain.CancelCompleted {
 		t.Errorf("cancelling a compressed disc = %q, %v; want completed", outcome, err)
 	}
 }
@@ -159,7 +160,7 @@ func TestCancelWaitingCompression(t *testing.T) {
 	if err := service.RequestCompression(ctx, iso); err != nil {
 		t.Fatal(err)
 	}
-	if outcome, err := service.CancelCompression(ctx, iso.ID); err != nil || outcome != discs.CancelCancelled {
+	if outcome, err := service.CancelCompression(ctx, iso.ID); err != nil || outcome != jobsdomain.CancelCancelled {
 		t.Fatalf("CancelCompression() = %q, %v; want cancelled", outcome, err)
 	}
 	if compressed, err := service.CompressPending(ctx); err != nil || compressed != 0 {

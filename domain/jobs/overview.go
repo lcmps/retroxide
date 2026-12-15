@@ -123,3 +123,15 @@ type QueueJob struct {
 	Kind    string
 	Running bool
 }
+
+// CancelOutcome says what cancelling a piece of work did.
+type CancelOutcome string
+
+const (
+	// CancelCancelled: the work was waiting its turn and will not run.
+	CancelCancelled CancelOutcome = "cancelled"
+	// CancelStopping: the work was running and is stopping. A disc keeps its tracks.
+	CancelStopping CancelOutcome = "cancelling"
+	// CancelCompleted: too late, the work already finished.
+	CancelCompleted CancelOutcome = "completed"
+)
