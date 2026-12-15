@@ -112,6 +112,14 @@ func ROMPipeline(identifier Identifier, queue Enqueuer, scraper UploadScraper) H
 		// Scrapes fail when metadata services are down, which rarely resolves within seconds.
 		RetryBase: scrapeRetryBase,
 	}
+	if rescraper, ok := scraper.(ROMScraper); ok {
+		handlers[jobsdomain.KindRescrapeROM] = Handler{
+			Handle: func(ctx context.Context, payload jobsdomain.Payload) error {
+				return rescraper.ScrapeROM(ctx, payload.ROMID)
+			},
+			RetryBase: scrapeRetryBase,
+		}
+	}
 	return handlers
 }
 
@@ -166,7 +174,7 @@ func processJob(ctx context.Context, queue Queue, handlers Handlers, job jobsdom
 		return handler.Handle(ctx, job.Payload)
 	}); err != nil {
 		nextAttempt := job.Payload.Attempt + 1
-		slog.WarnContext(ctx, "job failed", "kind", job.Payload.Kind, "upload_id", job.Payload.UploadID, "attempt", nextAttempt, "error", err)
+		slog.WarnContext(ctx, "job failed", "kind", job.Payload.Kind, "upload_id", job.Payload.UploadID, "rom_id", job.Payload.ROMID, "attempt", nextAttempt, "error", err)
 		if nextAttempt >= maxAttempts {
 			if handler.OnExhausted != nil {
 				if fallbackErr := callSafely("handling exhausted "+job.Payload.Kind+" job", func() error {

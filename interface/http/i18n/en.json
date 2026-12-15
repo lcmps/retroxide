@@ -586,6 +586,7 @@
   "audit.actions.rom.discs_reordered": "Discs reordered",
   "audit.actions.rom.disc_removed": "Disc removed",
   "audit.actions.rom.compress_requested": "Compression requested",
+  "audit.actions.rom.rescrape_requested": "Metadata fetch requested",
   "audit.actions.share.created": "Share link created",
   "audit.actions.share.redeemed": "Share link redeemed",
   "audit.actions.bios.uploaded": "BIOS uploaded",

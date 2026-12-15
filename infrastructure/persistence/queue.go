@@ -18,6 +18,20 @@ func (repositories *Repositories) Enqueue(ctx context.Context, payload jobsdomai
 	return enqueue(repositories.DB.WithContext(ctx), payload)
 }
 
+// EnqueueRescrape queues fetching romID's metadata again, unless that is already queued (and not
+// yet running). It reports whether it queued the job.
+func (repositories *Repositories) EnqueueRescrape(ctx context.Context, romID, romFileID string) (bool, error) {
+	var queued int64
+	if err := repositories.DB.WithContext(ctx).Model(&JobQueueModel{}).
+		Where("kind = ? AND rom_id = ? AND claimed_at IS NULL", jobsdomain.KindRescrapeROM, romID).Count(&queued).Error; err != nil {
+		return false, databaseError("finding a queued rescrape", err)
+	}
+	if queued > 0 {
+		return false, nil
+	}
+	return true, repositories.Enqueue(ctx, jobsdomain.Payload{Kind: jobsdomain.KindRescrapeROM, ROMID: romID, ROMFileID: romFileID})
+}
+
 func enqueue(db *gorm.DB, payload jobsdomain.Payload) error {
 	if err := db.Exec(
 		"INSERT INTO job_queue (kind, upload_id, rom_file_id, rom_id, attempt, available_at) VALUES (?, ?, ?, ?, ?, ?)",

@@ -519,6 +519,22 @@ func (service *Service) ScrapeUpload(ctx context.Context, uploadID string) error
 	return nil
 }
 
+// ScrapeROM fetches metadata again for a ROM, on behalf of the background job a bulk request
+// queued. As for ScrapeUpload, a ROM deleted since or finding no match is not an error.
+func (service *Service) ScrapeROM(ctx context.Context, romID string) error {
+	if service.scraper == nil {
+		return nil
+	}
+	rom, err := service.repository.FindROMByID(ctx, romID)
+	if err != nil || rom == nil {
+		return err
+	}
+	if _, err := service.scrape(ctx, identity.Requester{}, rom); err != nil && !fault.IsCode(err, fault.CodeNotFound) {
+		return err
+	}
+	return nil
+}
+
 func (service *Service) scrape(ctx context.Context, requester identity.Requester, rom *romdomain.ROM) (ROMDetailDTO, error) {
 	romFile, err := service.repository.FindROMFileByID(ctx, rom.ROMFileID)
 	if err != nil {

@@ -380,11 +380,31 @@ func (enqueuer *recordingEnqueuer) Enqueue(_ context.Context, payload jobsdomain
 	return nil
 }
 
-type recordingScraper struct{ uploads []string }
+type recordingScraper struct{ uploads, roms []string }
 
 func (scraper *recordingScraper) ScrapeUpload(_ context.Context, uploadID string) error {
 	scraper.uploads = append(scraper.uploads, uploadID)
 	return nil
+}
+
+func (scraper *recordingScraper) ScrapeROM(_ context.Context, romID string) error {
+	scraper.roms = append(scraper.roms, romID)
+	return nil
+}
+
+func TestROMPipelineFetchesAROMsMetadataAgain(t *testing.T) {
+	scraper := &recordingScraper{}
+	handlers := ROMPipeline(recordingIdentifier{identified: make(chan string, 1)}, &recordingEnqueuer{}, scraper)
+	handler, ok := handlers[jobsdomain.KindRescrapeROM]
+	if !ok {
+		t.Fatal("no rescrape handler")
+	}
+	if err := handler.Handle(context.Background(), jobsdomain.Payload{Kind: jobsdomain.KindRescrapeROM, ROMID: "rom-1", ROMFileID: "rf-1"}); err != nil || len(scraper.roms) != 1 || scraper.roms[0] != "rom-1" {
+		t.Fatalf("rescrape err=%v scraped=%v", err, scraper.roms)
+	}
+	if handler.RetryBase != handlers[jobsdomain.KindScrapeROM].RetryBase {
+		t.Error("a rescrape should back off like a scrape")
+	}
 }
 
 func TestROMPipelineQueuesAScrapeOnceIdentified(t *testing.T) {

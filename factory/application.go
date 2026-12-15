@@ -127,7 +127,7 @@ func seedAdmin(ctx context.Context, users authfeature.UserRepository, hasher aut
 // A zero scrape worker count (settings not loaded through config.Load) still runs one.
 func newJobPools(settings config.Config, queue jobs.Enqueuer, services *Services, identifyNotifier, scrapeNotifier *jobs.Notifier) []jobs.Pool {
 	handlers := jobs.ROMPipeline(services.Identifier, queue, services.ROMs)
-	scrapes := jobsdomain.KindFilter{Kinds: []string{jobsdomain.KindScrapeROM}}
+	scrapes := jobsdomain.KindFilter{Kinds: []string{jobsdomain.KindScrapeROM, jobsdomain.KindRescrapeROM}}
 	return []jobs.Pool{
 		{
 			Name: "identify", Workers: settings.WorkerCount, Handlers: handlers, Notifier: identifyNotifier,

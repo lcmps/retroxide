@@ -643,6 +643,7 @@
   "audit.actions.rom.discs_reordered": "Discos reordenados",
   "audit.actions.rom.disc_removed": "Disco removido",
   "audit.actions.rom.compress_requested": "Compressão solicitada",
+  "audit.actions.rom.rescrape_requested": "Busca de metadados solicitada",
   "audit.actions.share.created": "Link de compartilhamento criado",
   "audit.actions.share.redeemed": "Link de compartilhamento resgatado",
   "audit.actions.bios.uploaded": "BIOS enviada",

@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/lcmps/retroxide/application/fault"
+	auditdomain "github.com/lcmps/retroxide/domain/audit"
 	"github.com/lcmps/retroxide/domain/identity"
 )
 
@@ -40,6 +41,8 @@ type BulkService struct {
 	roms       *Service
 	selections SelectionRepository
 	libraries  Libraries
+	rescrapes  RescrapeQueue
+	wake       func()
 }
 
 func NewBulkService(roms *Service, selections SelectionRepository) *BulkService {
@@ -111,6 +114,46 @@ type BulkResultDTO struct {
 type SkippedDTO struct {
 	ID   string `json:"id"`
 	Code string `json:"code"`
+}
+
+// RescrapeQueue queues fetching a ROM's metadata again in the background.
+type RescrapeQueue interface {
+	// EnqueueRescrape reports false when the ROM already has one queued.
+	EnqueueRescrape(ctx context.Context, romID, romFileID string) (bool, error)
+}
+
+// WithRescrapes lets bulk actions fetch metadata again, queueing it and calling wake once a
+// request has queued any.
+func (service *BulkService) WithRescrapes(queue RescrapeQueue, wake func()) *BulkService {
+	service.rescrapes, service.wake = queue, wake
+	return service
+}
+
+// Rescrape queues fetching metadata again for each selected ROM. Like the single-ROM fetch, it
+// fills in only what is missing.
+func (service *BulkService) Rescrape(ctx context.Context, requester identity.Requester, selection Selection) (BulkResultDTO, error) {
+	if service.rescrapes == nil || service.roms.scraper == nil {
+		return BulkResultDTO{}, fault.Validation("this server does not fetch metadata")
+	}
+	result, err := service.each(ctx, requester, "rescrape", selection, func(romID string) (string, error) {
+		rom, err := service.roms.findAccessibleROM(ctx, requester, romID)
+		if err != nil {
+			return "", err
+		}
+		queued, err := service.rescrapes.EnqueueRescrape(ctx, rom.ID, rom.ROMFileID)
+		if err != nil {
+			return "", err
+		}
+		if !queued {
+			return SkipAlreadyRequested, nil
+		}
+		service.roms.record(ctx, requester, auditdomain.ActionROMRescrapeRequested, rom.ID, rom.Identity.Title, nil)
+		return "", nil
+	})
+	if result.Done > 0 && service.wake != nil {
+		service.wake()
+	}
+	return result, err
 }
 
 // Libraries changes which ROMs a library holds.

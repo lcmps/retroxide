@@ -139,3 +139,42 @@ func TestBulkActionStopsWhenTheRequestEnds(t *testing.T) {
 		t.Errorf("result %+v, %v, %d ROMs left", result, err, len(repository.roms))
 	}
 }
+
+type fakeRescrapes struct{ queued []string }
+
+func (rescrapes *fakeRescrapes) EnqueueRescrape(_ context.Context, romID, romFileID string) (bool, error) {
+	if slices.Contains(rescrapes.queued, romID+"/"+romFileID) {
+		return false, nil
+	}
+	rescrapes.queued = append(rescrapes.queued, romID+"/"+romFileID)
+	return true, nil
+}
+
+func TestBulkRescrapeQueuesEachROMOnce(t *testing.T) {
+	_, repository := discTestService()
+	service := NewService(repository, &romTestStorage{files: map[string][]byte{}}, romTestAudit{}, &fakeScraper{})
+	recorded := &recordedEvents{}
+	service.WithAudit(recorded)
+	rescrapes, woken := &fakeRescrapes{queued: []string{"b/file-b"}}, 0
+	bulk := NewBulkService(service, nil).WithRescrapes(rescrapes, func() { woken++ })
+
+	result, err := bulk.Rescrape(context.Background(), romOwner, Selection{ROMIDs: []string{"a", "b", "other"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []SkippedDTO{{ID: "b", Code: SkipAlreadyRequested}, {ID: "other", Code: SkipNotFound}}
+	if result.Done != 1 || !slices.Equal(result.Skipped, want) || !slices.Equal(rescrapes.queued, []string{"b/file-b", "a/file-a"}) || woken != 1 {
+		t.Errorf("result %+v, queued %v, woken %d", result, rescrapes.queued, woken)
+	}
+	if got := recorded.actions(); got != "rom.rescrape_requested" {
+		t.Errorf("recorded %s", got)
+	}
+	// Nothing queued, nothing to wake.
+	if _, err := bulk.Rescrape(context.Background(), romOwner, Selection{ROMIDs: []string{"b"}}); err != nil || woken != 1 {
+		t.Errorf("second request: %v, woken %d", err, woken)
+	}
+	withoutScraper := NewBulkService(NewService(repository, nil, romTestAudit{}, nil), nil).WithRescrapes(rescrapes, nil)
+	if _, err := withoutScraper.Rescrape(context.Background(), romOwner, Selection{ROMIDs: []string{"a"}}); !fault.IsCode(err, fault.CodeValidation) {
+		t.Errorf("without a scraper: %v", err)
+	}
+}

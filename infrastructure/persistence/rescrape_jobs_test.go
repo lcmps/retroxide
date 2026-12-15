@@ -67,3 +67,19 @@ func TestDeletingAROMRemovesItsRescrapeJobs(t *testing.T) {
 	assertDeleteCount(t, repositories, &JobQueueModel{}, 1)
 	assertDeleteCount(t, repositories, &JobDeadLetterModel{}, 0)
 }
+
+func TestEnqueueRescrapeOncePerROM(t *testing.T) {
+	repositories, ctx := openTestRepositories(t)
+	for index, want := range []bool{true, false} {
+		if queued, err := repositories.EnqueueRescrape(ctx, "rom-1", "rf-1"); err != nil || queued != want {
+			t.Fatalf("request %d: queued %v, %v; want %v", index+1, queued, err, want)
+		}
+	}
+	// Once it is running, asking again queues another, so changes since it started are fetched.
+	if _, err := repositories.Claim(ctx, time.Now(), testClaimTimeout, jobsdomain.KindFilter{}); err != nil {
+		t.Fatal(err)
+	}
+	if queued, err := repositories.EnqueueRescrape(ctx, "rom-1", "rf-1"); err != nil || !queued {
+		t.Errorf("while running: queued %v, %v", queued, err)
+	}
+}

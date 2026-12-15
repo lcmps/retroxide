@@ -10,7 +10,7 @@ const SERVER_ACTIONS = [
 	'user.created', 'user.updated', 'user.role_changed', 'user.password_reset', 'user.deleted', 'user.sessions_ended',
 	'settings.updated', 'client.created', 'client.revoked', 'upload.accepted', 'upload.duplicate',
 	'rom.updated', 'rom.deleted', 'rom.cover_uploaded', 'rom.merged', 'rom.disc_split', 'rom.discs_reordered',
-	'rom.disc_removed', 'rom.compress_requested', 'share.created', 'share.redeemed',
+	'rom.disc_removed', 'rom.compress_requested', 'rom.rescrape_requested', 'share.created', 'share.redeemed',
 	'bios.uploaded', 'bios.updated', 'bios.deleted', 'job.retried', 'job.cancelled', 'job.cleared'
 ];
 
