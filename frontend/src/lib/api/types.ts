@@ -416,3 +416,40 @@ export type AuditFilters = {
   from?: string;
   to?: string;
 };
+
+/** Where a piece of background work stands. */
+export type JobState = 'queued' | 'running' | 'failed';
+
+/** Background work as administrators see it; other is a kind this version does not name. */
+export type JobKind = 'identify' | 'scrape' | 'compress' | 'other';
+
+export type JobItem = {
+  /** q:<id> a queued job, dl:<id> a failed one, cmp:<file id> a disc compression. */
+  id: string;
+  kind: JobKind;
+  state: JobState;
+  rom_id?: string;
+  rom_title?: string;
+  platform?: string;
+  filename?: string;
+  /** The uploader's email, while their account exists. */
+  uploader?: string;
+  attempt: number;
+  reason?: string;
+  /** How far along a running compression is. */
+  percent?: number;
+  /** RFC 3339 times in UTC. */
+  enqueued_at?: string;
+  failed_at?: string;
+};
+
+export type JobsPage = {
+  items: JobItem[];
+  next_cursor: string | null;
+};
+
+/** Counts of work by state, then kind: summary.failed.scrape. */
+export type JobsSummary = Record<JobState, Record<JobKind, number>>;
+
+/** What cancelling did: stopped before it ran, stopping now, or too late. */
+export type CancelOutcome = 'cancelled' | 'cancelling' | 'completed';

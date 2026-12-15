@@ -1,4 +1,4 @@
-import type { AuditEvent, AuditPage, RomListResponse, SessionResponse, UploadAcceptedResponse } from './types';
+import type { AuditEvent, AuditPage, CancelOutcome, JobItem, JobKind, JobsPage, JobState, JobsSummary, RomListResponse, SessionResponse, UploadAcceptedResponse } from './types';
 
 function asRecord(value: unknown): Record<string, unknown> | null {
 	return value && typeof value === 'object' && !Array.isArray(value)
@@ -85,4 +85,60 @@ export function parseAuditPage(value: unknown): AuditPage {
 		return event as AuditEvent;
 	});
 	return { items, next_cursor: payload.next_cursor };
+}
+
+export const JOB_STATES: readonly JobState[] = ['queued', 'running', 'failed'];
+export const JOB_KINDS: readonly JobKind[] = ['identify', 'scrape', 'compress', 'other'];
+
+export function parseJobsSummary(value: unknown): JobsSummary {
+	const payload = asRecord(value);
+	const summary = {} as JobsSummary;
+	for (const state of JOB_STATES) {
+		const counts = asRecord(payload?.[state]);
+		if (!counts) throw new Error('Invalid jobs summary');
+		summary[state] = {} as Record<JobKind, number>;
+		for (const kind of JOB_KINDS) {
+			const count = counts[kind];
+			if (typeof count !== 'number' || !Number.isInteger(count) || count < 0) throw new Error('Invalid jobs summary');
+			summary[state][kind] = count;
+		}
+	}
+	return summary;
+}
+
+export function parseJobsPage(value: unknown): JobsPage {
+	const payload = asRecord(value);
+	if (!payload || !Array.isArray(payload.items) || !(typeof payload.next_cursor === 'string' || payload.next_cursor === null)) {
+		throw new Error('Invalid jobs response');
+	}
+	const items = payload.items.map((entry): JobItem => {
+		const item = asRecord(entry);
+		if (
+			!item ||
+			typeof item.id !== 'string' ||
+			!(JOB_KINDS as readonly unknown[]).includes(item.kind) ||
+			!(JOB_STATES as readonly unknown[]).includes(item.state) ||
+			typeof item.attempt !== 'number' ||
+			![item.rom_id, item.rom_title, item.platform, item.filename, item.uploader, item.reason, item.enqueued_at, item.failed_at].every(optionalString) ||
+			!(item.percent === undefined || typeof item.percent === 'number')
+		) {
+			throw new Error('Invalid jobs response');
+		}
+		return item as JobItem;
+	});
+	return { items, next_cursor: payload.next_cursor };
+}
+
+const CANCEL_OUTCOMES: readonly CancelOutcome[] = ['cancelled', 'cancelling', 'completed'];
+
+export function parseCancelOutcome(value: unknown): CancelOutcome {
+	const outcome = asRecord(value)?.outcome;
+	if (!(CANCEL_OUTCOMES as readonly unknown[]).includes(outcome)) throw new Error('Invalid cancel response');
+	return outcome as CancelOutcome;
+}
+
+export function parseCount(value: unknown): number {
+	const count = asRecord(value)?.count;
+	if (typeof count !== 'number' || !Number.isInteger(count) || count < 0) throw new Error('Invalid count response');
+	return count;
 }

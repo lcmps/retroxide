@@ -2,6 +2,11 @@ import { browser } from '$app/env';
 
 import type {
   AuditFilters,
+  CancelOutcome,
+  JobKind,
+  JobsPage,
+  JobState,
+  JobsSummary,
   AuditPage,
   Bios,
   SharePreview,
@@ -38,6 +43,10 @@ import { parseTranslationCatalog, type Locale, type TranslationCatalog } from '#
 import { ApiClientError, parseApiErrorPayload } from './errors';
 import {
   parseAuditPage,
+  parseCancelOutcome,
+  parseCount,
+  parseJobsPage,
+  parseJobsSummary,
   parseRomListResponse,
   parseSessionResponse,
   parseUploadAcceptedResponse
@@ -551,6 +560,45 @@ export async function downloadAuditCsv(filters: AuditFilters = {}): Promise<{ bl
   const disposition = response.headers.get('Content-Disposition') ?? '';
   const filename = /filename="([^"]+)"/.exec(disposition)?.[1] ?? 'retroxide-audit.csv';
   return { blob: await response.blob(), filename };
+}
+
+/** Counts the background work by state and kind (administrators only). */
+export function getJobsSummary(): Promise<JobsSummary> {
+  return requestJson<unknown>('/jobs/summary', { withAuth: true }).then(parseJobsSummary);
+}
+
+/** Lists the background work of kind in state (administrators only). */
+export function listJobs(state: JobState, kind: JobKind, cursor?: string, limit = 50): Promise<JobsPage> {
+  const params = new URLSearchParams({ state, kind, limit: String(limit) });
+  if (cursor) {
+    params.set('cursor', cursor);
+  }
+  return requestJson<unknown>(`/jobs?${params.toString()}`, { withAuth: true }).then(parseJobsPage);
+}
+
+/** Queues a failed piece of work again. */
+export function retryJob(id: string): Promise<void> {
+  return requestNoContent(`/jobs/${encodeURIComponent(id)}/retry`, { method: 'POST', withAuth: true });
+}
+
+/** Stops work that has not finished; the outcome says whether it was in time. */
+export function cancelJob(id: string): Promise<CancelOutcome> {
+  return requestJson<unknown>(`/jobs/${encodeURIComponent(id)}/cancel`, { method: 'POST', withAuth: true }).then(parseCancelOutcome);
+}
+
+/** Forgets one failure without retrying it. */
+export function dismissJob(id: string): Promise<void> {
+  return requestNoContent(`/jobs/${encodeURIComponent(id)}`, { method: 'DELETE', withAuth: true });
+}
+
+/** Queues every failure of kind again, and returns how many. */
+export function retryFailedJobs(kind: JobKind): Promise<number> {
+  return requestJson<unknown>(`/jobs/failed/retry?kind=${kind}`, { method: 'POST', withAuth: true }).then(parseCount);
+}
+
+/** Forgets every failure of kind, and returns how many. */
+export function clearFailedJobs(kind: JobKind): Promise<number> {
+  return requestJson<unknown>(`/jobs/failed?kind=${kind}`, { method: 'DELETE', withAuth: true }).then(parseCount);
 }
 
 /** Lists every platform Retroxide knows, for choosing one when editing a ROM. */

@@ -495,7 +495,23 @@ input::placeholder {
 	text-align: center;
 }
 
+/* Failed background work, on the profile button and its Jobs item, for administrators. */
+.app-shell__nav-count--alert {
+	background: var(--pixel-danger);
+	color: var(--pixel-on-danger);
+}
+
+.app-shell__menu-count {
+	margin-left: auto;
+	padding: 0.25em 0.5em;
+	border-radius: 999px;
+	background: var(--pixel-danger);
+	color: var(--pixel-on-danger);
+	line-height: 1;
+}
+
 .app-shell__nav .app-shell__profile {
+	position: relative;
 	width: 2.25rem;
 	min-width: 2.25rem;
 	height: 2.25rem;

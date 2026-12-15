@@ -1,7 +1,7 @@
 import type { AuditFilters } from '#lib/api/types.js';
 
 /** The action groups the filter offers, by the prefix their actions share. */
-export const ACTION_GROUPS = ['auth.', 'account.', 'user.', 'settings.', 'client.', 'upload.', 'rom.', 'share.', 'bios.'] as const;
+export const ACTION_GROUPS = ['auth.', 'account.', 'user.', 'settings.', 'client.', 'upload.', 'rom.', 'share.', 'bios.', 'job.'] as const;
 
 export type ActionGroup = (typeof ACTION_GROUPS)[number];
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { parseAuditPage, parseRomListResponse, parseSessionResponse, parseUploadAcceptedResponse } from './schemas';
+import { parseAuditPage, parseCancelOutcome, parseJobsPage, parseJobsSummary, parseRomListResponse, parseSessionResponse, parseUploadAcceptedResponse } from './schemas';
 
 describe('parseSessionResponse', () => {
 	it('rejects a session payload without a refresh token', () => {
@@ -93,5 +93,29 @@ describe('parseAuditPage', () => {
 		expect(() => parseAuditPage({ items: [{ ...event, id: '7' }], next_cursor: null })).toThrow('Invalid audit log response');
 		expect(() => parseAuditPage({ items: [{ ...event, details: 'text' }], next_cursor: null })).toThrow('Invalid audit log response');
 		expect(() => parseAuditPage({ items: [{ ...event, ip: 42 }], next_cursor: null })).toThrow('Invalid audit log response');
+	});
+});
+
+describe('jobs responses', () => {
+	const zero = { identify: 0, scrape: 0, compress: 0, other: 0 };
+
+	it('parses a summary with every state and kind', () => {
+		const summary = { queued: { ...zero, scrape: 2 }, running: zero, failed: zero };
+		expect(parseJobsSummary(summary).queued.scrape).toBe(2);
+		expect(() => parseJobsSummary({ queued: zero, running: zero })).toThrow('Invalid jobs summary');
+		expect(() => parseJobsSummary({ queued: { ...zero, other: -1 }, running: zero, failed: zero })).toThrow('Invalid jobs summary');
+	});
+
+	it('parses a page of items and rejects malformed ones', () => {
+		const item = { id: 'dl:4', kind: 'scrape', state: 'failed', attempt: 3, reason: 'down', failed_at: '2026-12-15T09:00:00Z' };
+		expect(parseJobsPage({ items: [item], next_cursor: null }).items[0]).toEqual(item);
+		expect(() => parseJobsPage({ items: [{ ...item, kind: 'mine' }], next_cursor: null })).toThrow('Invalid jobs response');
+		expect(() => parseJobsPage({ items: [{ ...item, percent: '40' }], next_cursor: null })).toThrow('Invalid jobs response');
+		expect(() => parseJobsPage({ items: [item] })).toThrow('Invalid jobs response');
+	});
+
+	it('reads a cancel outcome', () => {
+		expect(parseCancelOutcome({ outcome: 'cancelling' })).toBe('cancelling');
+		expect(() => parseCancelOutcome({ outcome: 'maybe' })).toThrow('Invalid cancel response');
 	});
 });
