@@ -4,7 +4,9 @@ type Payload struct {
 	Kind      string
 	UploadID  string
 	ROMFileID string
-	Attempt   uint8
+	// ROMID names the ROM a job is about when no upload is, as for KindRescrapeROM.
+	ROMID   string
+	Attempt uint8
 }
 
 type Job struct {

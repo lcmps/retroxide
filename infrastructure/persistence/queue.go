@@ -20,8 +20,8 @@ func (repositories *Repositories) Enqueue(ctx context.Context, payload jobsdomai
 
 func enqueue(db *gorm.DB, payload jobsdomain.Payload) error {
 	if err := db.Exec(
-		"INSERT INTO job_queue (kind, upload_id, rom_file_id, attempt, available_at) VALUES (?, ?, ?, ?, ?)",
-		payload.Kind, payload.UploadID, payload.ROMFileID, payload.Attempt, sqlTimestamp(time.Now()),
+		"INSERT INTO job_queue (kind, upload_id, rom_file_id, rom_id, attempt, available_at) VALUES (?, ?, ?, ?, ?, ?)",
+		payload.Kind, payload.UploadID, payload.ROMFileID, optionalText(payload.ROMID), payload.Attempt, sqlTimestamp(time.Now()),
 	).Error; err != nil {
 		return databaseError("enqueueing job", err)
 	}
@@ -60,7 +60,7 @@ func (repositories *Repositories) Claim(ctx context.Context, now time.Time, clai
 		claimed = &jobsdomain.Job{
 			ID: strconv.FormatUint(model.ID, 10),
 			Payload: jobsdomain.Payload{
-				Kind: model.Kind, UploadID: model.UploadID, ROMFileID: model.ROMFileID, Attempt: model.Attempt,
+				Kind: model.Kind, UploadID: model.UploadID, ROMFileID: model.ROMFileID, ROMID: textOrEmpty(model.ROMID), Attempt: model.Attempt,
 			},
 		}
 		return nil
@@ -109,7 +109,7 @@ func (repositories *Repositories) DeadLetter(ctx context.Context, job jobsdomain
 			return databaseError("finding dead-letter queue job", err)
 		}
 		deadLetter := JobDeadLetterModel{
-			Kind: job.Payload.Kind, UploadID: job.Payload.UploadID, ROMFileID: job.Payload.ROMFileID,
+			Kind: job.Payload.Kind, UploadID: job.Payload.UploadID, ROMFileID: job.Payload.ROMFileID, ROMID: optionalText(job.Payload.ROMID),
 			Attempt: attempt, Reason: reason, DeadLetteredAt: sqlTimestamp(time.Now()),
 		}
 		if err := tx.Create(&deadLetter).Error; err != nil {
@@ -150,7 +150,7 @@ func (repositories *Repositories) ListDeadLetter(ctx context.Context, limit int,
 	for _, model := range models {
 		page.Item = append(page.Item, jobsdomain.DeadLetterJobRecord{
 			ID:      strconv.FormatUint(model.ID, 10),
-			Payload: jobsdomain.Payload{Kind: model.Kind, UploadID: model.UploadID, ROMFileID: model.ROMFileID, Attempt: model.Attempt},
+			Payload: jobsdomain.Payload{Kind: model.Kind, UploadID: model.UploadID, ROMFileID: model.ROMFileID, ROMID: textOrEmpty(model.ROMID), Attempt: model.Attempt},
 			Reason:  model.Reason,
 		})
 	}
@@ -171,7 +171,7 @@ func (repositories *Repositories) RetryDeadLetter(ctx context.Context, deadLette
 			}
 			return fmt.Errorf("finding dead-letter job: %w", err)
 		}
-		queued := JobQueueModel{Kind: model.Kind, UploadID: model.UploadID, ROMFileID: model.ROMFileID, Attempt: 0, AvailableAt: sqlTimestamp(time.Now())}
+		queued := JobQueueModel{Kind: model.Kind, UploadID: model.UploadID, ROMFileID: model.ROMFileID, ROMID: model.ROMID, Attempt: 0, AvailableAt: sqlTimestamp(time.Now())}
 		if err := tx.Create(&queued).Error; err != nil {
 			return fmt.Errorf("re-enqueueing dead-letter job: %w", err)
 		}

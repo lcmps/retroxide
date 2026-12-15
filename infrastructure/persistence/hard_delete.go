@@ -53,6 +53,12 @@ func (repositories *Repositories) HardDeleteROM(ctx context.Context, romID strin
 		if err := deleteJobsAndUploads(tx, tx.Model(&UploadModel{}).Where("rom_id = ?", romID), unshared); err != nil {
 			return err
 		}
+		// Jobs about the ROM itself, such as fetching its metadata again, go with it.
+		for _, model := range []any{&JobQueueModel{}, &JobDeadLetterModel{}} {
+			if err := tx.Where("rom_id = ?", romID).Delete(model).Error; err != nil {
+				return err
+			}
+		}
 		if err := tx.Where("rom_id = ?", romID).Delete(&LibraryItemModel{}).Error; err != nil {
 			return err
 		}

@@ -73,7 +73,7 @@ func (repositories *Repositories) ListQueueItems(ctx context.Context, state jobs
 		next := strconv.FormatUint(models[limit-1].ID, 10)
 		page.NextCursor = &next
 	}
-	uploads := make([]string, 0, len(models))
+	subjects := make([]jobSubject, 0, len(models))
 	for _, model := range models {
 		item := jobsdomain.Item{
 			ID: "q:" + strconv.FormatUint(model.ID, 10), Kind: jobsdomain.KindOf(model.Kind), State: state,
@@ -83,9 +83,9 @@ func (repositories *Repositories) ListQueueItems(ctx context.Context, state jobs
 			item.EnqueuedAt = &at
 		}
 		page.Items = append(page.Items, item)
-		uploads = append(uploads, model.UploadID)
+		subjects = append(subjects, jobSubject{uploadID: model.UploadID, romID: textOrEmpty(model.ROMID)})
 	}
-	return page, repositories.describeUploadItems(ctx, page.Items, uploads)
+	return page, repositories.describeUploadItems(ctx, page.Items, subjects)
 }
 
 // ListDeadLetterItems lists queue jobs that failed for good, of the kinds filter selects, newest
@@ -113,7 +113,7 @@ func (repositories *Repositories) ListDeadLetterItems(ctx context.Context, filte
 		next := strconv.FormatUint(models[limit-1].ID, 10)
 		page.NextCursor = &next
 	}
-	uploads := make([]string, 0, len(models))
+	subjects := make([]jobSubject, 0, len(models))
 	for _, model := range models {
 		item := jobsdomain.Item{
 			ID: "dl:" + strconv.FormatUint(model.ID, 10), Kind: jobsdomain.KindOf(model.Kind), State: jobsdomain.StateFailed,
@@ -123,23 +123,40 @@ func (repositories *Repositories) ListDeadLetterItems(ctx context.Context, filte
 			item.FailedAt = &at
 		}
 		page.Items = append(page.Items, item)
-		uploads = append(uploads, model.UploadID)
+		subjects = append(subjects, jobSubject{uploadID: model.UploadID, romID: textOrEmpty(model.ROMID)})
 	}
-	return page, repositories.describeUploadItems(ctx, page.Items, uploads)
+	return page, repositories.describeUploadItems(ctx, page.Items, subjects)
 }
 
-// describeUploadItems fills in each item's upload: its filename, uploader and ROM. uploads[i]
-// is items[i]'s upload ID; an upload or ROM since deleted leaves those details empty.
-func (repositories *Repositories) describeUploadItems(ctx context.Context, items []jobsdomain.Item, uploads []string) error {
-	if len(uploads) == 0 {
+// jobSubject is what a queue job is about: an upload, or (for jobs such as fetching a ROM's
+// metadata again) a ROM.
+type jobSubject struct {
+	uploadID, romID string
+}
+
+// describeUploadItems fills in what each item is about: its upload's filename, uploader and ROM,
+// or, for a job about a ROM, that ROM and its owner. subjects[i] is items[i]'s; an upload or ROM
+// since deleted leaves those details empty.
+func (repositories *Repositories) describeUploadItems(ctx context.Context, items []jobsdomain.Item, subjects []jobSubject) error {
+	if len(subjects) == 0 {
 		return nil
 	}
+	uploads := make([]string, 0, len(subjects))
+	romIDs := make([]string, 0, len(subjects))
+	for _, subject := range subjects {
+		if subject.romID != "" {
+			romIDs = append(romIDs, subject.romID)
+		} else {
+			uploads = append(uploads, subject.uploadID)
+		}
+	}
 	var models []UploadModel
-	if err := repositories.DB.WithContext(ctx).Where("id IN ?", uploads).Find(&models).Error; err != nil {
-		return databaseError("describing jobs' uploads", err)
+	if len(uploads) > 0 {
+		if err := repositories.DB.WithContext(ctx).Where("id IN ?", uploads).Find(&models).Error; err != nil {
+			return databaseError("describing jobs' uploads", err)
+		}
 	}
 	byID := make(map[string]UploadModel, len(models))
-	romIDs := make([]string, 0, len(models))
 	for _, model := range models {
 		byID[model.ID] = model
 		if model.ROMID != nil {
@@ -150,8 +167,15 @@ func (repositories *Repositories) describeUploadItems(ctx context.Context, items
 	if err != nil {
 		return err
 	}
-	for index, uploadID := range uploads {
-		upload, ok := byID[uploadID]
+	for index, subject := range subjects {
+		if subject.romID != "" {
+			if rom, ok := roms[subject.romID]; ok {
+				items[index].ROMID, items[index].ROMTitle, items[index].Platform = rom.ID, rom.Title, rom.Platform
+				items[index].UploaderID = rom.UploaderID
+			}
+			continue
+		}
+		upload, ok := byID[subject.uploadID]
 		if !ok {
 			continue
 		}
