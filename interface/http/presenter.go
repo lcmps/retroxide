@@ -52,7 +52,7 @@ func PresentError(err error, requestID string) (int, ErrorResponse) {
 
 func httpStatusForError(code fault.Code) int {
 	switch code {
-	case fault.CodeValidation:
+	case fault.CodeValidation, fault.CodeTooMany:
 		return http.StatusBadRequest
 	case fault.CodeUnauthorized:
 		return http.StatusUnauthorized

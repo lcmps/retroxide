@@ -27,6 +27,7 @@ const ACTION_LABELS: Record<string, string> = {
 	'rom.discs_reordered': 'Discs reordered',
 	'rom.disc_removed': 'Disc removed',
 	'rom.compress_requested': 'Compression requested',
+	'rom.rescrape_requested': 'Metadata fetch requested',
 	'share.created': 'Share link created',
 	'share.redeemed': 'Share link redeemed',
 	'bios.uploaded': 'BIOS uploaded',

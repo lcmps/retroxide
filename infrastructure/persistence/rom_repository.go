@@ -127,6 +127,15 @@ func (repositories *Repositories) CountROMs(ctx context.Context, filter rom.ROMF
 
 // filteredROMs selects the ROMs, joined to their files, that filter's uploader, platform and
 // search match.
+// ListROMIDs returns up to limit IDs of ROMs matching filter, by title and then ID.
+func (repositories *Repositories) ListROMIDs(ctx context.Context, filter rom.ROMFilter, limit int) ([]string, error) {
+	var ids []string
+	if err := repositories.filteredROMs(ctx, filter).Order("r.title ASC, r.id ASC").Limit(limit).Pluck("r.id", &ids).Error; err != nil {
+		return nil, databaseError("listing selected roms", err)
+	}
+	return ids, nil
+}
+
 func (repositories *Repositories) filteredROMs(ctx context.Context, filter rom.ROMFilter) *gorm.DB {
 	query := repositories.DB.WithContext(ctx).
 		Table("rom AS r").

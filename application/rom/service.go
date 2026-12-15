@@ -425,18 +425,31 @@ func (service *Service) RequestCompression(ctx context.Context, requester identi
 			return ROMDetailDTO{}, fault.Validation("no disc of this title can be compressed")
 		}
 	}
+	if err := service.requestCompressionOf(ctx, requester, *rom, requested); err != nil {
+		return ROMDetailDTO{}, err
+	}
+	service.wakeCompressorIfSet()
+	return service.detailFrom(ctx, requester, *rom, subjects)
+}
+
+// requestCompressionOf asks for discs of rom to be compressed and records the request. The
+// caller wakes the compressor, once however many ROMs it asks for.
+func (service *Service) requestCompressionOf(ctx context.Context, requester identity.Requester, rom romdomain.ROM, requested []discSubject) error {
 	numbers := make([]int, 0, len(requested))
 	for _, subject := range requested {
 		if err := service.discs.RequestCompression(ctx, subject.file); err != nil {
-			return ROMDetailDTO{}, err
+			return err
 		}
 		numbers = append(numbers, subject.disc.Number)
 	}
 	service.record(ctx, requester, auditdomain.ActionROMCompressRequested, rom.ID, rom.Identity.Title, map[string]any{"discs": numbers})
+	return nil
+}
+
+func (service *Service) wakeCompressorIfSet() {
 	if service.wakeCompressor != nil {
 		service.wakeCompressor()
 	}
-	return service.detailFrom(ctx, requester, *rom, subjects)
 }
 
 // DownloadFilename returns the name an accessible ROM downloads as in format (empty for the
@@ -500,6 +513,22 @@ func (service *Service) ScrapeUpload(ctx context.Context, uploadID string) error
 		return err
 	}
 	// The background job has no requester, so the detail it gets back is unsigned and unused.
+	if _, err := service.scrape(ctx, identity.Requester{}, rom); err != nil && !fault.IsCode(err, fault.CodeNotFound) {
+		return err
+	}
+	return nil
+}
+
+// ScrapeROM fetches metadata again for a ROM, on behalf of the background job a bulk request
+// queued. As for ScrapeUpload, a ROM deleted since or finding no match is not an error.
+func (service *Service) ScrapeROM(ctx context.Context, romID string) error {
+	if service.scraper == nil {
+		return nil
+	}
+	rom, err := service.repository.FindROMByID(ctx, romID)
+	if err != nil || rom == nil {
+		return err
+	}
 	if _, err := service.scrape(ctx, identity.Requester{}, rom); err != nil && !fault.IsCode(err, fault.CodeNotFound) {
 		return err
 	}

@@ -366,3 +366,24 @@ func TestBackfillThumbnailsMakesEachMissingThumbnailOnce(t *testing.T) {
 		t.Fatalf("unscalable cover: %d scalings, thumbnail %v; want one attempt and the cover itself", failing.calls, path)
 	}
 }
+
+func TestRescrapeOfDeletedROM(t *testing.T) {
+	repository, storage := scrapeFixture(t, romdomain.ROMIdentity{Title: "smw", Platform: "snes", IdentifiedBy: romdomain.IdentifiedByFilename})
+	scraper := &fakeScraper{result: &ScrapeResult{Source: "hasheous", Title: "Super Mario World"}}
+	service := NewService(repository, storage, romTestAudit{}, scraper)
+	ctx := context.Background()
+	if err := service.ScrapeROM(ctx, "rom-1"); err != nil || repository.roms["rom-1"].Identity.Title != "Super Mario World" {
+		t.Fatalf("ScrapeROM = %v, title %q", err, repository.roms["rom-1"].Identity.Title)
+	}
+	if err := service.ScrapeROM(ctx, "rom-gone"); err != nil {
+		t.Errorf("ScrapeROM of a deleted ROM = %v, want nil", err)
+	}
+	scraper.result = nil
+	if err := service.ScrapeROM(ctx, "rom-1"); err != nil {
+		t.Errorf("ScrapeROM with no match = %v, want nil", err)
+	}
+	scraper.err = fault.UpstreamUnavailable("down", nil)
+	if err := service.ScrapeROM(ctx, "rom-1"); !fault.IsCode(err, fault.CodeUpstreamUnavailable) {
+		t.Errorf("ScrapeROM with upstream down = %v, want an error so the job retries", err)
+	}
+}

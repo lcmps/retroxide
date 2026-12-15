@@ -122,6 +122,7 @@ type JobQueueModel struct {
 	Kind        string  `gorm:"column:kind;not null;size:64"`
 	UploadID    string  `gorm:"column:upload_id;not null;size:64"`
 	ROMFileID   string  `gorm:"column:rom_file_id;not null;size:67"`
+	ROMID       *string `gorm:"column:rom_id;size:64"`
 	Attempt     uint8   `gorm:"column:attempt;not null"`
 	CreatedAt   string  `gorm:"column:created_at;not null;default:CURRENT_TIMESTAMP;autoCreateTime:false"`
 	ClaimedAt   *string `gorm:"column:claimed_at"`
@@ -131,13 +132,14 @@ type JobQueueModel struct {
 func (JobQueueModel) TableName() string { return "job_queue" }
 
 type JobDeadLetterModel struct {
-	ID             uint64 `gorm:"column:id;primaryKey;autoIncrement"`
-	Kind           string `gorm:"column:kind;not null;size:64"`
-	UploadID       string `gorm:"column:upload_id;not null;size:64"`
-	ROMFileID      string `gorm:"column:rom_file_id;not null;size:67"`
-	Attempt        uint8  `gorm:"column:attempt;not null"`
-	Reason         string `gorm:"column:reason;not null;type:text"`
-	DeadLetteredAt string `gorm:"column:dead_lettered_at;not null;default:CURRENT_TIMESTAMP;autoCreateTime:false"`
+	ID             uint64  `gorm:"column:id;primaryKey;autoIncrement"`
+	Kind           string  `gorm:"column:kind;not null;size:64"`
+	UploadID       string  `gorm:"column:upload_id;not null;size:64"`
+	ROMFileID      string  `gorm:"column:rom_file_id;not null;size:67"`
+	ROMID          *string `gorm:"column:rom_id;size:64"`
+	Attempt        uint8   `gorm:"column:attempt;not null"`
+	Reason         string  `gorm:"column:reason;not null;type:text"`
+	DeadLetteredAt string  `gorm:"column:dead_lettered_at;not null;default:CURRENT_TIMESTAMP;autoCreateTime:false"`
 }
 
 func (JobDeadLetterModel) TableName() string { return "job_dead_letter" }

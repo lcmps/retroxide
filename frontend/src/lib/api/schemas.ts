@@ -1,4 +1,4 @@
-import type { AuditEvent, AuditPage, CancelOutcome, JobItem, JobKind, JobsPage, JobState, JobsSummary, RomListResponse, SessionResponse, UploadAcceptedResponse } from './types';
+import type { AuditEvent, BulkPreview, BulkResult, BulkSkipCode, AuditPage, CancelOutcome, JobItem, JobKind, JobsPage, JobState, JobsSummary, RomListResponse, SessionResponse, UploadAcceptedResponse } from './types';
 
 function asRecord(value: unknown): Record<string, unknown> | null {
 	return value && typeof value === 'object' && !Array.isArray(value)
@@ -141,4 +141,43 @@ export function parseCount(value: unknown): number {
 	const count = asRecord(value)?.count;
 	if (typeof count !== 'number' || !Number.isInteger(count) || count < 0) throw new Error('Invalid count response');
 	return count;
+}
+
+const BULK_SKIP_CODES: readonly BulkSkipCode[] = ['not_found', 'not_compressible', 'already_requested', 'not_in_library', 'failed'];
+
+function isCount(value: unknown): value is number {
+	return typeof value === 'number' && Number.isInteger(value) && value >= 0;
+}
+
+export function parseBulkResult(value: unknown): BulkResult {
+	const payload = asRecord(value);
+	if (!payload || !isCount(payload.done) || !Array.isArray(payload.skipped)) throw new Error('Invalid bulk response');
+	const skipped = payload.skipped.map((entry) => {
+		const item = asRecord(entry);
+		if (!item || typeof item.id !== 'string' || !(BULK_SKIP_CODES as readonly unknown[]).includes(item.code)) {
+			throw new Error('Invalid bulk response');
+		}
+		return { id: item.id, code: item.code as BulkSkipCode };
+	});
+	return { done: payload.done, skipped };
+}
+
+export function parseBulkPreview(value: unknown): BulkPreview {
+	const payload = asRecord(value);
+	if (!payload || ![payload.roms, payload.discs, payload.bytes, payload.compressible, payload.skipped].every(isCount)) {
+		throw new Error('Invalid bulk preview');
+	}
+	return {
+		roms: payload.roms as number,
+		discs: payload.discs as number,
+		bytes: payload.bytes as number,
+		compressible: payload.compressible as number,
+		skipped: payload.skipped as number
+	};
+}
+
+export function parseBulkDownloadToken(value: unknown): string {
+	const token = asRecord(value)?.token;
+	if (typeof token !== 'string' || token === '') throw new Error('Invalid download token');
+	return token;
 }

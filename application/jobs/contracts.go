@@ -29,6 +29,11 @@ type FilenameCompleter interface {
 	CompleteWithFilename(context.Context, string, string) error
 }
 
+// ROMScraper fetches metadata for a ROM again, for a job that names the ROM.
+type ROMScraper interface {
+	ScrapeROM(ctx context.Context, romID string) error
+}
+
 // UploadScraper fetches metadata for the ROM an upload created.
 type UploadScraper interface {
 	ScrapeUpload(ctx context.Context, uploadID string) error

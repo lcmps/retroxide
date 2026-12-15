@@ -15,7 +15,12 @@
 	import { platforms } from '#lib/platforms/catalog.svelte.js';
 	import { RomPager } from '#lib/roms/pager.svelte.js';
 	import { applySortToParams, sortFromParams, type RomSort } from '#lib/roms/sort.js';
-	import { onMount } from 'svelte';
+	import ActionButton from '#lib/components/ActionButton.svelte';
+	import BulkConfirm from '#lib/components/library/BulkConfirm.svelte';
+	import SelectionBar, { type SelectionBarAction } from '#lib/components/library/SelectionBar.svelte';
+	import { LibrarySelection } from '#lib/library/selection.svelte.js';
+	import type { BulkResult } from '#lib/api/types.js';
+	import { onMount, untrack } from 'svelte';
 
 	/** Wait for typing to pause before searching the server. */
 	const SEARCH_DEBOUNCE_MS = 250;
@@ -72,6 +77,45 @@
 
 
 	/** Keeps the order in the URL, beside the search and platform, so it survives reloads and links. */
+	const selection = new LibrarySelection();
+	let confirmAction = $state<SelectionBarAction>('download');
+	let confirmOpen = $state(false);
+	const selectedCount = $derived(selection.count(pager.total));
+	const romSelection = $derived(selection.toSelection({ search: searchQuery, platform: selectedPlatform }));
+	const order = $derived(pager.items.map((rom) => rom.rom_id));
+
+	// A selection belongs to the search it was made in; another search starts afresh.
+	$effect(() => {
+		void searchQuery;
+		void selectedPlatform;
+		untrack(() => selection.clear());
+	});
+
+	function pick(event: MouseEvent, index: number): void {
+		selection.toggle(order, index, event.shiftKey);
+	}
+
+	function openConfirm(action: SelectionBarAction): void {
+		confirmAction = action;
+		confirmOpen = true;
+	}
+
+	/** Deleted ROMs leave the grid; with everything matching selected, the server chose them. */
+	function finished(action: SelectionBarAction, result: BulkResult): void {
+		if (action !== 'delete' || result.done === 0) return;
+		if (selection.allMatching) {
+			void pager.reset({ platform: selectedPlatform || undefined, q: searchQuery || undefined, sort: sort?.field, order: sort?.order });
+		} else {
+			const skipped = new Set(result.skipped.map((item) => item.id));
+			pager.remove([...selection.ids].filter((id) => !skipped.has(id)));
+		}
+		selection.clear();
+	}
+
+	function leaveOnEscape(event: KeyboardEvent): void {
+		if (event.key === 'Escape' && selection.active && !confirmOpen) selection.exit();
+	}
+
 	function changeSort(next: RomSort): void {
 		const params = applySortToParams(page.url.searchParams, next);
 		void goto(params.size > 0 ? `/library?${params.toString()}` : '/library', {
@@ -96,13 +140,20 @@
 	<title>{pageTitle} · Retroxide</title>
 </svelte:head>
 
+<svelte:window onkeydown={leaveOnEscape} />
+
 <section class="page-shell stack" aria-labelledby="library-title" style="--layout-gap: 2.75rem">
 	<div class="library-heading">
 		<div class="library-heading__title">
 			<h1 id="library-title">{pageTitle}</h1>
 			{#if countLabel && pager.items.length > 0}<p class="library-count" aria-live="polite">{countLabel}</p>{/if}
 		</div>
-		<LibrarySort {sort} onchange={changeSort} />
+		<div class="library-heading__tools">
+			{#if !selection.active && pager.items.length > 0}
+				<ActionButton type="button" variant="secondary" onclick={() => selection.enter()}>{t('library.bulk.select', 'Select')}</ActionButton>
+			{/if}
+			<LibrarySort {sort} onchange={changeSort} />
+		</div>
 	</div>
 
 	{#if selectedPlatform}
@@ -123,38 +174,64 @@
 		</p>
 	{:else}
 		<ul class="rom-gallery" aria-label={t('library.roms.title', 'ROM Catalog')} aria-busy={pager.loading}>
-			{#each pager.items as rom (rom.rom_id)}
+			{#each pager.items as rom, index (rom.rom_id)}
 				{@const badge = platformBadge(rom.platform)}
 				{@const discs = rom.disc_count > 1 ? t('library.discCount', '{count} discs', { count: rom.disc_count }) : ''}
+				{@const label = [rom.title, rom.platform_name, discs].filter(Boolean).join(", ")}
+				{#snippet face()}
+					<div class="rom-cover" aria-hidden="true">
+						<RomCover romId={rom.rom_id} coverArtUrl={rom.cover_art_url} coverThumbUrl={rom.cover_thumb_url} />
+						{#if badge}<div class="rom-platform">{badge}</div>{/if}
+						{#if discs}<div class="rom-discs">{discs}</div>{/if}
+						{#if selection.active}<div class="rom-check" class:rom-check--on={selection.has(rom.rom_id)}></div>{/if}
+					</div>
+					<Tooltip.Root>
+						<Tooltip.Trigger>
+							{#snippet child({ props })}
+								<span {...props}>{rom.title}</span>
+							{/snippet}
+						</Tooltip.Trigger>
+						<Tooltip.Portal>
+							<Tooltip.Content class="rom-tooltip" sideOffset={6}>
+								<p class="rom-tooltip__title">{rom.title}</p>
+								<p class="rom-tooltip__platform">{rom.platform_name}</p>
+								{#if discs}<p class="rom-tooltip__platform">{discs}</p>{/if}
+							</Tooltip.Content>
+						</Tooltip.Portal>
+					</Tooltip.Root>
+				{/snippet}
 				<li>
-					<!-- The cover is hidden from screen readers, so the link names the platform the badge shows. -->
-					<a class="rom-tile" href={resolve("/rom/[rom_id]", { rom_id: rom.rom_id })} aria-label={[rom.title, rom.platform_name, discs].filter(Boolean).join(", ")}>
-						<div class="rom-cover" aria-hidden="true">
-							<RomCover romId={rom.rom_id} coverArtUrl={rom.cover_art_url} coverThumbUrl={rom.cover_thumb_url} />
-							{#if badge}<div class="rom-platform">{badge}</div>{/if}
-							{#if discs}<div class="rom-discs">{discs}</div>{/if}
-						</div>
-						<Tooltip.Root>
-							<Tooltip.Trigger>
-								{#snippet child({ props })}
-									<span {...props}>{rom.title}</span>
-								{/snippet}
-							</Tooltip.Trigger>
-							<Tooltip.Portal>
-								<Tooltip.Content class="rom-tooltip" sideOffset={6}>
-									<p class="rom-tooltip__title">{rom.title}</p>
-									<p class="rom-tooltip__platform">{rom.platform_name}</p>
-									{#if discs}<p class="rom-tooltip__platform">{discs}</p>{/if}
-								</Tooltip.Content>
-							</Tooltip.Portal>
-						</Tooltip.Root>
-					</a>
+					{#if selection.active}
+						<!-- In selection mode a cover is picked, not opened; shift picks a range. -->
+						<button type="button" class="rom-tile rom-tile--pick" aria-label={label} aria-pressed={selection.has(rom.rom_id)} onclick={(event) => pick(event, index)}>
+							{@render face()}
+						</button>
+					{:else}
+						<!-- The cover is hidden from screen readers, so the link names the platform the badge shows. -->
+						<a class="rom-tile" href={resolve("/rom/[rom_id]", { rom_id: rom.rom_id })} aria-label={label}>
+							{@render face()}
+						</a>
+					{/if}
 				</li>
 			{/each}
 		</ul>
 		{#if !pager.exhausted && !pager.error}
 			<LoadMoreSentinel onvisible={() => void pager.loadMore()} key={pager.items.length} />
 		{/if}
+	{/if}
+
+	{#if selection.active}
+		<SelectionBar
+			count={selectedCount}
+			total={pager.total}
+			allMatching={selection.allMatching}
+			busy={confirmOpen}
+			onselectall={() => selection.selectAllMatching()}
+			onclear={() => selection.clear()}
+			ondone={() => selection.exit()}
+			onaction={openConfirm}
+		/>
+		<BulkConfirm bind:open={confirmOpen} action={confirmAction} count={selectedCount} selection={romSelection} onfinished={finished} />
 	{/if}
 
   {#if loadErrorMessage}
@@ -176,6 +253,13 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: 0.75rem 1.5rem;
+	}
+
+	.library-heading__tools {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.75rem;
 	}
 
 	.library-heading__title {
@@ -280,6 +364,55 @@
 	.rom-tile:focus-visible .rom-cover {
 		outline: 2px solid var(--pixel-focus);
 		outline-offset: 3px;
+	}
+
+	.rom-tile--pick {
+		padding: 0;
+		border: 0;
+		background: none;
+		font: inherit;
+		font-size: 0.5rem;
+		text-align: left;
+		cursor: pointer;
+	}
+
+	/* Drawn inside the cover: the tiles' content-visibility clips anything outside them. */
+	.rom-tile--pick[aria-pressed='true'] .rom-cover::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		border: 3px solid var(--pixel-focus);
+		border-radius: inherit;
+		pointer-events: none;
+	}
+
+	/* A box in the cover's top-left corner (the disc count has the right), ticked when picked. */
+	.rom-check {
+		position: absolute;
+		top: 0.4rem;
+		left: 0.4rem;
+		width: 1.1rem;
+		height: 1.1rem;
+		border: 2px solid var(--pixel-text);
+		border-radius: 0.2rem;
+		background: rgb(0 0 0 / 55%);
+	}
+
+	.rom-check--on {
+		border-color: var(--pixel-focus);
+		background: var(--pixel-focus);
+	}
+
+	.rom-check--on::after {
+		content: '';
+		position: absolute;
+		left: 0.28rem;
+		top: 0.05rem;
+		width: 0.3rem;
+		height: 0.6rem;
+		border: solid var(--pixel-bg, #000);
+		border-width: 0 2px 2px 0;
+		transform: rotate(45deg);
 	}
 
 	.rom-tile span {

@@ -453,3 +453,31 @@ export type JobsSummary = Record<JobState, Record<JobKind, number>>;
 
 /** What cancelling did: stopped before it ran, stopping now, or too late. */
 export type CancelOutcome = 'cancelled' | 'cancelling' | 'completed';
+
+/** ROMs a bulk action applies to: picked ones, or every ROM a library search matches less some. */
+export type RomSelection =
+  | { rom_ids: string[] }
+  | { filter: { search?: string; platform?: string }; exclude?: string[] };
+
+/** What the library can do to many ROMs at once. */
+export type BulkAction = 'delete' | 'compress' | 'rescrape';
+
+/** Why a bulk action left a ROM out. */
+export type BulkSkipCode = 'not_found' | 'not_compressible' | 'already_requested' | 'not_in_library' | 'failed';
+
+export type BulkResult = {
+  done: number;
+  skipped: { id: string; code: BulkSkipCode }[];
+};
+
+/** What a selection covers, for confirming an action on it. */
+export type BulkPreview = {
+  roms: number;
+  discs: number;
+  /** The stored size; a zip can differ. */
+  bytes: number;
+  /** Discs that can be compressed and are not already waiting to be. */
+  compressible: number;
+  /** Selected ROMs that are gone or not the requester's. */
+  skipped: number;
+};

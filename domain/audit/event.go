@@ -48,6 +48,7 @@ const (
 	ActionROMDiscsReordered    = "rom.discs_reordered"
 	ActionROMDiscRemoved       = "rom.disc_removed"
 	ActionROMCompressRequested = "rom.compress_requested"
+	ActionROMRescrapeRequested = "rom.rescrape_requested"
 
 	ActionShareCreated  = "share.created"
 	ActionShareRedeemed = "share.redeemed"

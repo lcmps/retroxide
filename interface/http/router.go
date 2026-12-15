@@ -55,6 +55,8 @@ type Dependencies struct {
 	Users         users.API
 	Audit         audit.API
 	Jobs          jobs.API
+	Bulk          rom.BulkAPI
+	BulkDownloads BulkDownloads
 	Authenticator Authenticator
 	DownloadLinks DownloadLinks
 	ImageLinks    ImageLinks
