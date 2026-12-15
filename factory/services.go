@@ -89,7 +89,7 @@ func NewServices(settings config.Config, repositories *persistence.Repositories,
 	// Authenticated requests read the user's role and token version from a short cache; the
 	// services that change users clear it, so a logout or role change still applies at once.
 	authenticator := auth.NewAuthenticator(tokens, repositories, repositories).WithUserCache(authenticatedUserCacheTTL)
-	sessions := auth.NewSessionService(repositories, hasher, tokens, repositories).WithUserChangeListener(authenticator)
+	sessions := auth.NewSessionService(repositories, hasher, tokens, repositories).WithUserChangeListener(authenticator).WithAudit(recorder)
 	discService := discs.NewService(repositories, storage, hashadapter.New(), discimage.NewImages(hashadapter.New()), discimage.NewCompressor())
 	discsUploaded := make(chan struct{}, 1)
 	wakeCompressor := func() {
@@ -121,8 +121,8 @@ func NewServices(settings config.Config, repositories *persistence.Repositories,
 		Libraries:     libraries.NewService(repositories, repositories),
 		Sessions:      sessions,
 		Metrics:       registry,
-		Users:         users.NewService(repositories, hasher, sessions).WithUserChangeListener(authenticator),
-		Clients:       auth.NewClientService(repositories),
+		Users:         users.NewService(repositories, hasher, sessions).WithUserChangeListener(authenticator).WithAudit(recorder),
+		Clients:       auth.NewClientService(repositories).WithAudit(recorder),
 		Authenticator: authenticator,
 		Identifier:    persistence.NewIdentifier(repositories.DB).WithDiscs(discService),
 		Share:         share.NewService(repositories, storage),

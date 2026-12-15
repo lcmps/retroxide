@@ -6,6 +6,8 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"github.com/lcmps/retroxide/application/audit"
+	auditdomain "github.com/lcmps/retroxide/domain/audit"
 
 	"github.com/lcmps/retroxide/application/fault"
 	authdomain "github.com/lcmps/retroxide/domain/auth"
@@ -15,10 +17,18 @@ import (
 // ClientService manages long-lived API client tokens owned by administrators.
 type ClientService struct {
 	clients ClientRepository
+	audit   audit.Recorder
 }
 
 func NewClientService(clients ClientRepository) *ClientService {
-	return &ClientService{clients: clients}
+	return &ClientService{clients: clients, audit: audit.Nop}
+}
+
+// WithAudit records created and revoked client tokens with recorder; the tokens themselves are
+// never recorded.
+func (service *ClientService) WithAudit(recorder audit.Recorder) *ClientService {
+	service.audit = audit.OrNop(recorder)
+	return service
 }
 
 func (service *ClientService) List(ctx context.Context, requester identity.Requester) (ClientListResponse, error) {
@@ -59,6 +69,9 @@ func (service *ClientService) Create(ctx context.Context, requester identity.Req
 	if err := service.clients.SaveClient(ctx, client); err != nil {
 		return CreateClientResponse{}, err
 	}
+	service.audit.Record(ctx, audit.By(requester, auditdomain.Event{
+		Action: auditdomain.ActionClientCreated, TargetType: auditdomain.TargetClient, TargetID: client.ID, TargetName: client.Name,
+	}))
 	return CreateClientResponse{ID: client.ID, Name: client.Name, Token: token}, nil
 }
 
@@ -66,5 +79,11 @@ func (service *ClientService) Revoke(ctx context.Context, requester identity.Req
 	if !requester.IsAdmin() {
 		return fault.Forbidden()
 	}
-	return service.clients.DeleteClient(ctx, clientID)
+	if err := service.clients.DeleteClient(ctx, clientID); err != nil {
+		return err
+	}
+	service.audit.Record(ctx, audit.By(requester, auditdomain.Event{
+		Action: auditdomain.ActionClientRevoked, TargetType: auditdomain.TargetClient, TargetID: clientID,
+	}))
+	return nil
 }
