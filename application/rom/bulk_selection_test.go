@@ -89,3 +89,12 @@ func TestSelectionDropsDuplicatesAndExclusions(t *testing.T) {
 		}
 	}
 }
+
+func TestClientTokensCannotSelect(t *testing.T) {
+	service := NewBulkService(nil, &fakeSelections{ids: []string{"a"}})
+	for _, requester := range []identity.Requester{{UserID: "client-1", Role: identity.RoleClient}, {}} {
+		if _, err := service.Resolve(context.Background(), requester, Selection{ROMIDs: []string{"a"}}); !fault.IsCode(err, fault.CodeForbidden) {
+			t.Errorf("%+v: err = %v, want forbidden", requester, err)
+		}
+	}
+}

@@ -152,6 +152,8 @@ var publicRoutes = map[string]map[string]struct{}{
 	},
 	http.MethodPost: {
 		"/api/v1/session": {}, "/api/v1/session/refresh": {},
+		// Authorized by the signed token in the form instead of a bearer token.
+		bulkDownloadPath: {},
 	},
 }
 

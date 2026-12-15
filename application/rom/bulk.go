@@ -49,6 +49,19 @@ type BulkService struct {
 	wake       func()
 }
 
+// BulkAPI is what the HTTP layer needs of BulkService.
+type BulkAPI interface {
+	Preview(ctx context.Context, requester identity.Requester, selection Selection) (BulkPreviewDTO, error)
+	Delete(ctx context.Context, requester identity.Requester, selection Selection) (BulkResultDTO, error)
+	Compress(ctx context.Context, requester identity.Requester, selection Selection) (BulkResultDTO, error)
+	Rescrape(ctx context.Context, requester identity.Requester, selection Selection) (BulkResultDTO, error)
+	AddToLibrary(ctx context.Context, requester identity.Requester, libraryID string, selection Selection) (BulkResultDTO, error)
+	RemoveFromLibrary(ctx context.Context, requester identity.Requester, libraryID string, selection Selection) (BulkResultDTO, error)
+	Download(ctx context.Context, requester identity.Requester, selection Selection) (DownloadOutput, error)
+}
+
+var _ BulkAPI = (*BulkService)(nil)
+
 func NewBulkService(roms *Service, selections SelectionRepository) *BulkService {
 	return &BulkService{roms: roms, selections: selections}
 }
@@ -57,6 +70,10 @@ func NewBulkService(roms *Service, selections SelectionRepository) *BulkService 
 // ROMs. A filter matches only what the requester's library listing would show; IDs are returned
 // as given, and each action checks access to them one by one.
 func (service *BulkService) Resolve(ctx context.Context, requester identity.Requester, selection Selection) ([]string, error) {
+	// Client tokens can read every ROM, which must not extend to changing many at once.
+	if requester.Role == identity.RoleClient || requester.UserID == "" {
+		return nil, fault.Forbidden()
+	}
 	if (selection.Filter == nil) == (len(selection.ROMIDs) == 0) {
 		return nil, fault.Validation("select either ROM IDs or a filter")
 	}

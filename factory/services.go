@@ -49,6 +49,7 @@ func NewScraper(settings config.Config) *scraper.Client {
 type Services struct {
 	Uploads       *uploads.UploadService
 	ROMs          *rom.Service
+	Bulk          *rom.BulkService
 	Libraries     *libraries.Service
 	Sessions      *auth.SessionService
 	Clients       *auth.ClientService
@@ -136,5 +137,6 @@ func NewServices(settings config.Config, repositories *persistence.Repositories,
 		services.Uploads.WithBIOS(biosList, repositories)
 		services.Identifier.WithBIOS(biosList)
 	}
+	services.Bulk = rom.NewBulkService(services.ROMs, repositories).WithLibraries(services.Libraries).WithRescrapes(repositories, queue.Notify)
 	return services
 }
