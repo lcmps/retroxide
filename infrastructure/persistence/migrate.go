@@ -181,6 +181,11 @@ CREATE TABLE webhook_delivery (id INTEGER PRIMARY KEY AUTOINCREMENT, endpoint_id
 CREATE INDEX idx_webhook_delivery_due ON webhook_delivery (status, next_at);
 CREATE INDEX idx_webhook_delivery_endpoint ON webhook_delivery (endpoint_id, id);
 CREATE INDEX idx_webhook_delivery_created_at ON webhook_delivery (created_at);`},
+	{32, "add_storage_volumes", `CREATE TABLE storage_volume (id TEXT PRIMARY KEY, name TEXT NOT NULL, path TEXT NOT NULL, position INTEGER NOT NULL, state TEXT NOT NULL, reserve_bytes INTEGER NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+INSERT INTO storage_volume (id, name, path, position, state, reserve_bytes, created_at, updated_at) VALUES ('main', 'Main', '', 0, 'active', 0, strftime('%Y-%m-%d %H:%M:%S', 'now'), strftime('%Y-%m-%d %H:%M:%S', 'now'));
+CREATE TABLE storage_object (storage_key TEXT PRIMARY KEY, volume_id TEXT NOT NULL, size INTEGER NOT NULL, pending_delete INTEGER NOT NULL DEFAULT 0, placed_at TEXT NOT NULL);
+CREATE INDEX idx_storage_object_volume ON storage_object (volume_id, storage_key);
+CREATE TABLE storage_sample (day TEXT NOT NULL, volume_id TEXT NOT NULL, total_bytes INTEGER NOT NULL, free_bytes INTEGER NOT NULL, rom_bytes INTEGER NOT NULL, image_bytes INTEGER NOT NULL, other_bytes INTEGER NOT NULL, PRIMARY KEY (day, volume_id));`},
 }
 
 var mysqlMigrations = []migration{
@@ -303,6 +308,10 @@ ALTER TABLE job_dead_letter ADD COLUMN rom_id VARCHAR(64) NULL;
 CREATE INDEX idx_job_queue_rom_id ON job_queue (rom_id);`},
 	{31, "add_webhooks", `CREATE TABLE webhook_endpoint (id VARCHAR(64) PRIMARY KEY, name VARCHAR(255) NOT NULL, format VARCHAR(16) NOT NULL, url_host VARCHAR(255) NOT NULL, secret BLOB NOT NULL, events TEXT NOT NULL, enabled TINYINT(1) NOT NULL, created_by VARCHAR(64) NULL, created_at DATETIME NOT NULL, updated_at DATETIME NOT NULL);
 CREATE TABLE webhook_delivery (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, endpoint_id VARCHAR(64) NOT NULL, event_action VARCHAR(64) NOT NULL, payload MEDIUMTEXT NOT NULL, attempt TINYINT UNSIGNED NOT NULL, status VARCHAR(16) NOT NULL, next_at DATETIME NOT NULL, claimed_at DATETIME NULL, last_status SMALLINT NULL, last_error TEXT NULL, created_at DATETIME NOT NULL, delivered_at DATETIME NULL, KEY idx_webhook_delivery_due (status, next_at), KEY idx_webhook_delivery_endpoint (endpoint_id, id), KEY idx_webhook_delivery_created_at (created_at));`},
+	{32, "add_storage_volumes", `CREATE TABLE storage_volume (id VARCHAR(64) PRIMARY KEY, name VARCHAR(255) NOT NULL, path TEXT NOT NULL, position INT NOT NULL, state VARCHAR(16) NOT NULL, reserve_bytes BIGINT NOT NULL, created_at DATETIME NOT NULL, updated_at DATETIME NOT NULL);
+INSERT INTO storage_volume (id, name, path, position, state, reserve_bytes, created_at, updated_at) VALUES ('main', 'Main', '', 0, 'active', 0, UTC_TIMESTAMP(), UTC_TIMESTAMP());
+CREATE TABLE storage_object (storage_key VARCHAR(67) PRIMARY KEY, volume_id VARCHAR(64) NOT NULL, size BIGINT NOT NULL, pending_delete TINYINT(1) NOT NULL DEFAULT 0, placed_at DATETIME NOT NULL, KEY idx_storage_object_volume (volume_id, storage_key));
+CREATE TABLE storage_sample (day CHAR(10) NOT NULL, volume_id VARCHAR(64) NOT NULL, total_bytes BIGINT NOT NULL, free_bytes BIGINT NOT NULL, rom_bytes BIGINT NOT NULL, image_bytes BIGINT NOT NULL, other_bytes BIGINT NOT NULL, PRIMARY KEY (day, volume_id));`},
 }
 
 func RunMigrations(ctx context.Context, db *gorm.DB) error {

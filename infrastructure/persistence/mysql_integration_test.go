@@ -667,3 +667,29 @@ func TestMySQLWebhookEndpoints(t *testing.T) {
 	}
 	exerciseWebhookDeliveries(t, ctx, NewRepositories(db))
 }
+
+func TestMySQLStorageVolumes(t *testing.T) {
+	mysqlURL := os.Getenv("RETROXIDE_TEST_MYSQL_URL")
+	if mysqlURL == "" {
+		t.Skip("RETROXIDE_TEST_MYSQL_URL is not set")
+	}
+	ctx := context.Background()
+	db, err := OpenDatabase(ctx, "mysql", "", mysqlURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sqlDB, err := db.DB()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sqlDB.Close()
+	for _, table := range []string{"storage_object", "storage_sample"} {
+		if err := db.Exec("DELETE FROM " + table).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := db.Exec("DELETE FROM storage_volume WHERE id <> 'main'").Error; err != nil {
+		t.Fatal(err)
+	}
+	exerciseStorageVolumes(t, ctx, NewRepositories(db), fmt.Sprintf("sv%d", time.Now().UnixNano()))
+}

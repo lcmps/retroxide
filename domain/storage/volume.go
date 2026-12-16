@@ -75,3 +75,28 @@ func (health Health) Room(reserve int64) int64 {
 	}
 	return max(health.Free-reserve, 0)
 }
+
+// Sample is one day's measurement of a volume, kept for the usage history.
+type Sample struct {
+	Day      string // YYYY-MM-DD, in UTC
+	VolumeID string
+	Total    int64
+	Free     int64
+	ROM      int64
+	Image    int64
+	Other    int64
+}
+
+// PlatformUsage is how much the ROM files of one platform take.
+type PlatformUsage struct {
+	Platform string
+	Bytes    int64
+	Files    int64
+}
+
+// Kinds of stored file, by what references them.
+const (
+	KindROM   = "rom"
+	KindImage = "image"
+	KindOther = "other"
+)
