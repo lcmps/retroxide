@@ -62,6 +62,7 @@ type Dependencies struct {
 	Webhooks      notifications.API
 	Storage       appstorage.API
 	DATs          appdat.AdminAPI
+	DATCollection appdat.CollectionAPI
 	BulkDownloads BulkDownloads
 	Authenticator Authenticator
 	DownloadLinks DownloadLinks

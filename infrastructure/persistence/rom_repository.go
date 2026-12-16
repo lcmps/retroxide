@@ -150,6 +150,18 @@ func (repositories *Repositories) filteredROMs(ctx context.Context, filter rom.R
 	if filter.Search != nil && strings.TrimSpace(*filter.Search) != "" {
 		query = searchROMs(query, strings.TrimSpace(*filter.Search))
 	}
+	if filter.Verification != nil {
+		// Any disc of the ROM: a title with one mismatched disc is found among mismatches.
+		discs := "EXISTS (SELECT 1 FROM rom_disc AS vd JOIN rom_file AS vf ON vf.id = vd.rom_file_id WHERE vd.rom_id = r.id AND "
+		switch *filter.Verification {
+		case "pending":
+			query = query.Where(discs + "vf.dat_status IS NULL)")
+		case "flagged":
+			query = query.Where(discs + "vf.dat_flags IS NOT NULL AND vf.dat_flags <> '')")
+		default:
+			query = query.Where(discs+"vf.dat_status = ?)", *filter.Verification)
+		}
+	}
 	return query
 }
 
@@ -256,18 +268,19 @@ func escapeLike(value string) string {
 func scanROMsWithFiles(query *gorm.DB, operation string) ([]romdomain.ROMWithFile, error) {
 	var rows []struct {
 		ROMModel
-		SHA256    string `gorm:"column:sha256"`
-		DiscCount int    `gorm:"column:disc_count"`
+		SHA256    string  `gorm:"column:sha256"`
+		DiscCount int     `gorm:"column:disc_count"`
+		DATStatus *string `gorm:"column:dat_status"`
 	}
 	err := query.
-		Select("r.id, r.rom_file_id, r.uploader_id, r.title, r.platform, r.region, r.version, r.identified_by, r.confidence, r.cover_art_path, r.cover_thumb_path, r.publisher, r.release_year, r.genre, r.disc_group, f.sha256, (SELECT COUNT(*) FROM rom_disc d WHERE d.rom_id = r.id) AS disc_count").
+		Select("r.id, r.rom_file_id, r.uploader_id, r.title, r.platform, r.region, r.version, r.identified_by, r.confidence, r.cover_art_path, r.cover_thumb_path, r.publisher, r.release_year, r.genre, r.disc_group, f.sha256, f.dat_status, (SELECT COUNT(*) FROM rom_disc d WHERE d.rom_id = r.id) AS disc_count").
 		Scan(&rows).Error
 	if err != nil {
 		return nil, databaseError(operation, err)
 	}
 	result := make([]romdomain.ROMWithFile, 0, len(rows))
 	for _, row := range rows {
-		result = append(result, romdomain.ROMWithFile{ROM: romEntity(row.ROMModel), SHA256: row.SHA256, DiscCount: row.DiscCount})
+		result = append(result, romdomain.ROMWithFile{ROM: romEntity(row.ROMModel), SHA256: row.SHA256, DiscCount: row.DiscCount, DATStatus: deref(row.DATStatus)})
 	}
 	return result, nil
 }

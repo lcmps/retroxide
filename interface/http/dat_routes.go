@@ -17,18 +17,66 @@ import (
 const maxDATUpload = 128 << 20
 
 type datHandler struct {
-	dats appdat.AdminAPI
+	dats       appdat.AdminAPI
+	collection appdat.CollectionAPI
 }
 
-// registerDATRoutes mounts DAT administration, for administrators only. Requests from anyone
-// else are refused before their body is read.
-func registerDATRoutes(api *gin.RouterGroup, service appdat.AdminAPI) {
-	handler := datHandler{dats: service}
-	group := api.Group("/dat", requireService(service != nil), adminOnly)
-	group.GET("", handler.list)
-	group.POST("", handler.upload)
-	group.POST("/refresh", handler.refresh)
-	group.DELETE("/:id", handler.remove)
+// registerDATRoutes mounts completeness, for everyone signed in, and DAT administration, for
+// administrators only. Client tokens are refused all of them, and requests from anyone else
+// are refused before their body is read.
+func registerDATRoutes(api *gin.RouterGroup, service appdat.AdminAPI, collection appdat.CollectionAPI) {
+	handler := datHandler{dats: service, collection: collection}
+	group := api.Group("/dat", refuseClients)
+	group.GET("/completeness", requireService(collection != nil), handler.completeness)
+	group.GET("/missing", requireService(collection != nil), handler.missing)
+	admin := group.Group("", requireService(service != nil), adminOnly)
+	admin.GET("", handler.list)
+	admin.POST("", handler.upload)
+	admin.POST("/refresh", handler.refresh)
+	admin.DELETE("/:id", handler.remove)
+}
+
+// completenessQuery reads region, include (flags, comma separated), and for the missing list
+// platform, q, limit and cursor.
+func completenessQuery(c *gin.Context) (appdat.CompletenessQuery, error) {
+	query := appdat.CompletenessQuery{
+		Platform: c.Query("platform"), Region: c.Query("region"), Search: c.Query("q"), Cursor: c.Query("cursor"),
+	}
+	if raw := c.Query("include"); raw != "" {
+		query.Include = strings.Split(raw, ",")
+	}
+	if raw := c.Query("limit"); raw != "" {
+		limit, err := strconv.Atoi(raw)
+		if err != nil || limit < 1 {
+			return query, fault.Validation("limit must be from 1 to 200")
+		}
+		query.Limit = limit
+	}
+	return query, nil
+}
+
+type completenessResponse struct {
+	Items []appdat.PlatformCompleteness `json:"items"`
+}
+
+func (handler datHandler) completeness(c *gin.Context) {
+	query, err := completenessQuery(c)
+	if err != nil {
+		writeError(c, err)
+		return
+	}
+	items, err := handler.collection.Completeness(c.Request.Context(), requesterFromContext(c), query)
+	respondJSON(c, http.StatusOK, completenessResponse{Items: items}, err)
+}
+
+func (handler datHandler) missing(c *gin.Context) {
+	query, err := completenessQuery(c)
+	if err != nil {
+		writeError(c, err)
+		return
+	}
+	page, err := handler.collection.Missing(c.Request.Context(), requesterFromContext(c), query)
+	respondJSON(c, http.StatusOK, page, err)
 }
 
 func (handler datHandler) list(c *gin.Context) {

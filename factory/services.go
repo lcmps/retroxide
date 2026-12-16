@@ -102,6 +102,8 @@ type Services struct {
 	Verifier    *appdat.Verifier
 	DATImporter *appdat.Importer
 	DATAdmin    *appdat.Admin
+	// DATCollection tells how much of each DAT the library holds.
+	DATCollection *appdat.Collection
 }
 
 // imageLinkWindow is how long the signed image URLs in API responses stay the same (and so
@@ -179,7 +181,7 @@ func NewServices(settings config.Config, repositories *persistence.Repositories,
 				AllowedExtensions: settings.AllowedUploadExtensions,
 			},
 		).WithSessions(repositories, pool, hashadapter.New()).WithDiscAssembly(discService, wakeCompressor, settings.CompressDiscs),
-		ROMs:          rom.NewService(repositories, pool, uploadAudit, metrics.NewCountingScraper(scraperClient, registry)).WithThumbnails(imaging.NewThumbnailer()).WithDiscs(discService, wakeCompressor).WithImageLinks(imageLinks).WithAudit(recorder),
+		ROMs:          rom.NewService(repositories, pool, uploadAudit, metrics.NewCountingScraper(scraperClient, registry)).WithThumbnails(imaging.NewThumbnailer()).WithDiscs(discService, wakeCompressor).WithImageLinks(imageLinks).WithAudit(recorder).WithVerifications(repositories),
 		Libraries:     libraries.NewService(repositories, repositories),
 		Sessions:      sessions,
 		Metrics:       registry,
@@ -210,6 +212,7 @@ func NewServices(settings config.Config, repositories *persistence.Repositories,
 	services.Verifier = verifier
 	services.DATImporter = importer
 	services.DATAdmin = appdat.NewAdmin(repositories, datFiles, importer).WithAudit(recorder)
+	services.DATCollection = appdat.NewCollection(repositories, repositories)
 	services.StorageAdmin = appstorage.NewAdmin(repositories, pool, services.StorageUsage, services.Drainer).WithAudit(recorder)
 	if settings.DBDriver == "sqlite" {
 		// No volume may hold, or be held in, the database's folder.
