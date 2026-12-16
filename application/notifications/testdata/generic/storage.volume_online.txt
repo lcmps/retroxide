@@ -1,0 +1,26 @@
+POST https://hooks.example.com/in
+Content-Type: application/json
+User-Agent: Retroxide-Webhook/1
+X-Retroxide-Delivery: 42
+X-Retroxide-Event: storage.volume_online
+X-Retroxide-Signature: sha256=634104b29a3b8f1ff83565ed9088bda23fa591ff7d2f7e6837d4f7cf2749e623
+X-Retroxide-Timestamp: 1797413400
+
+{
+  "actor": {
+    "kind": "system"
+  },
+  "at": "2026-12-16T09:30:00Z",
+  "details": {
+    "name": "NAS"
+  },
+  "event": "storage.volume_online",
+  "id": "42",
+  "target": {
+    "id": "vol_1",
+    "name": "NAS",
+    "type": "storage"
+  },
+  "text": "The storage \"NAS\" is back online.",
+  "title": "Storage back online"
+}

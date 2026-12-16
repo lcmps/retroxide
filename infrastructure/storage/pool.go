@@ -835,3 +835,24 @@ func (pool *Pool) MeasureVolume(ctx context.Context, volumeID string, classify f
 	}
 	return measurement, err
 }
+
+// InspectFolder describes a folder offered as a new volume.
+func (pool *Pool) InspectFolder(folder string) storagedomain.FolderInfo { return InspectFolder(folder) }
+
+// MarkFolder marks folder as the volume with volumeID.
+func (pool *Pool) MarkFolder(folder, volumeID string) error { return WriteMarker(folder, volumeID) }
+
+// SameDevice reports whether two folders are on the same filesystem.
+func (pool *Pool) SameDevice(first, second string) bool { return SameDevice(first, second) }
+
+// errFound stops a walk at the first file.
+var errFound = errors.New("found")
+
+// HasStoredFiles reports whether a volume holds any stored file.
+func (pool *Pool) HasStoredFiles(ctx context.Context, volumeID string) (bool, error) {
+	err := pool.WalkVolume(ctx, volumeID, func(StoredKey) error { return errFound })
+	if errors.Is(err, errFound) {
+		return true, nil
+	}
+	return false, err
+}

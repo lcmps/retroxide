@@ -1,0 +1,9 @@
+POST https://hooks.example.com/in
+Authorization: Bearer tok_123
+Content-Type: text/plain; charset=utf-8
+Priority: 3
+Tags: package
+Title: Storage drained
+User-Agent: Retroxide-Webhook/1
+
+Every file was moved off the storage "NAS"; it can now be removed.

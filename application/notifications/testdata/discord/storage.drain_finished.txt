@@ -1,0 +1,27 @@
+POST https://hooks.example.com/in
+Content-Type: application/json
+User-Agent: Retroxide-Webhook/1
+
+{
+  "embeds": [
+    {
+      "color": 4161497,
+      "description": "Every file was moved off the storage \"NAS\"; it can now be removed.",
+      "fields": [
+        {
+          "inline": true,
+          "name": "Files moved",
+          "value": "12"
+        },
+        {
+          "inline": true,
+          "name": "Size",
+          "value": "3 GB"
+        }
+      ],
+      "timestamp": "2026-12-16T09:30:00Z",
+      "title": "Storage drained"
+    }
+  ],
+  "username": "Retroxide"
+}

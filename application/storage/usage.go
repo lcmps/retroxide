@@ -84,7 +84,10 @@ type VolumeUsage struct {
 	Measured bool   `json:"measured"`
 	Total    int64  `json:"total_bytes"`
 	Free     int64  `json:"free_bytes"`
-	Reserve  int64  `json:"reserve_bytes"`
+	// Reserve is the free space the volume keeps, as set; the main volume also keeps
+	// SystemReserve for the database and logs.
+	Reserve       int64 `json:"reserve_bytes"`
+	SystemReserve int64 `json:"system_reserve_bytes"`
 	// Room is the free space new files may take, beyond the reserve.
 	Room int64 `json:"room_bytes"`
 	// ROM, Image and Other split the used space: the library's ROM files, its images, and
@@ -192,7 +195,8 @@ func (usage *Usage) volumeUsage(status storagedomain.VolumeStatus) VolumeUsage {
 	view := VolumeUsage{
 		ID: volume.ID, Name: volume.Name, Path: status.Root, Main: volume.Main(), Position: volume.Position,
 		State: string(volume.State), Online: health.Online, Reason: health.Reason, Measured: health.Measured,
-		Total: health.Total, Free: health.Free, Reserve: volume.EffectiveReserve(), Room: status.Room(),
+		Total: health.Total, Free: health.Free, Reserve: volume.Reserve, SystemReserve: volume.EffectiveReserve() - volume.Reserve,
+		Room: status.Room(),
 	}
 	usage.mu.Lock()
 	measurement, measured := usage.measurements[volume.ID]

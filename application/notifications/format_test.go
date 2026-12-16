@@ -41,6 +41,12 @@ func sampleEvents() map[string]auditdomain.Event {
 		"disc.compression_failed": rom(auditdomain.ActionDiscCompressionFailed, map[string]any{"reason": "chdman exited with status 1"}),
 		"storage.low_space": {At: formatAt, ActorKind: auditdomain.ActorSystem, Action: auditdomain.ActionStorageLowSpace, TargetType: auditdomain.TargetStorage,
 			Details: map[string]any{"free_bytes": float64(5 << 30), "threshold_bytes": float64(10 << 30)}},
+		"storage.volume_offline": {At: formatAt, ActorKind: auditdomain.ActorSystem, Action: auditdomain.ActionStorageVolumeOffline, TargetType: auditdomain.TargetStorage,
+			TargetID: "vol_1", TargetName: "NAS", Details: map[string]any{"name": "NAS", "reason": "no_marker"}},
+		"storage.volume_online": {At: formatAt, ActorKind: auditdomain.ActorSystem, Action: auditdomain.ActionStorageVolumeOnline, TargetType: auditdomain.TargetStorage,
+			TargetID: "vol_1", TargetName: "NAS", Details: map[string]any{"name": "NAS"}},
+		"storage.drain_finished": {At: formatAt, ActorKind: auditdomain.ActorSystem, Action: auditdomain.ActionStorageDrainFinished, TargetType: auditdomain.TargetStorage,
+			TargetID: "vol_1", TargetName: "NAS", Details: map[string]any{"name": "NAS", "files": float64(12), "bytes": float64(3 << 30)}},
 		"auth.login_failed": {At: formatAt, ActorKind: auditdomain.ActorAnonymous, Action: auditdomain.ActionLoginFailed, Details: map[string]any{"identifier": "admin"}},
 	}
 }

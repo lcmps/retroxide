@@ -92,6 +92,8 @@ type Services struct {
 	Storage      *storage.Pool
 	Drainer      *storage.Drainer
 	StorageUsage *appstorage.Usage
+	// StorageAdmin lets administrators see the storage and manage its volumes.
+	StorageAdmin *appstorage.Admin
 }
 
 // imageLinkWindow is how long the signed image URLs in API responses stay the same (and so
@@ -183,6 +185,11 @@ func NewServices(settings config.Config, repositories *persistence.Repositories,
 		}
 		return volumes
 	})
+	services.StorageAdmin = appstorage.NewAdmin(repositories, pool, services.StorageUsage, services.Drainer).WithAudit(recorder)
+	if settings.DBDriver == "sqlite" {
+		// No volume may hold, or be held in, the database's folder.
+		services.StorageAdmin.Protecting(filepath.Dir(settings.SQLitePath))
+	}
 	services.Bulk = rom.NewBulkService(services.ROMs, repositories).WithLibraries(services.Libraries).WithRescrapes(repositories, queue.Notify)
 	return services
 }

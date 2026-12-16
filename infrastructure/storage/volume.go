@@ -125,3 +125,46 @@ func SameDevice(first, second string) bool {
 	b, okB := deviceID(second)
 	return okA && okB && a == b
 }
+
+// freshDiskEntries are what a newly formatted disk or share may already hold; a folder holding
+// only these counts as empty.
+var freshDiskEntries = map[string]bool{
+	"lost+found": true, "System Volume Information": true, "$RECYCLE.BIN": true,
+	".Trashes": true, ".Trash-1000": true, ".DS_Store": true, ".Spotlight-V100": true, ".fseventsd": true,
+	"@eaDir": true, "#recycle": true, ".snapshot": true, ".snapshots": true,
+}
+
+// InspectFolder describes a folder offered as a new volume.
+func InspectFolder(folder string) storagedomain.FolderInfo {
+	var info storagedomain.FolderInfo
+	stat, err := os.Stat(folder)
+	if err != nil {
+		return info
+	}
+	info.Exists, info.Folder = true, stat.IsDir()
+	if !info.Folder {
+		return info
+	}
+	switch marker, err := ReadMarker(folder); {
+	case err == nil:
+		info.Marker = marker
+	case !errors.Is(err, ErrNoMarker):
+		info.UnreadableMarker = true
+	}
+	entries, err := os.ReadDir(folder)
+	if err == nil {
+		info.Empty = true
+		for _, entry := range entries {
+			if !freshDiskEntries[entry.Name()] && entry.Name() != MarkerName {
+				info.Empty = false
+				break
+			}
+		}
+	}
+	probe := filepath.Join(folder, probeName)
+	if os.WriteFile(probe, nil, 0o600) == nil {
+		_ = os.Remove(probe)
+		info.Writable = true
+	}
+	return info
+}

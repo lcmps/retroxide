@@ -53,6 +53,9 @@ func Forbidden() *Error                { return &Error{Code: CodeForbidden, Mess
 func NotFound() *Error                 { return &Error{Code: CodeNotFound, Message: "not found"} }
 func Conflict() *Error                 { return &Error{Code: CodeConflict, Message: "conflict"} }
 
+// ConflictBecause reports a request the current state does not allow, with why.
+func ConflictBecause(message string) *Error { return &Error{Code: CodeConflict, Message: message} }
+
 // NotCancellable reports work that cannot be stopped, with why.
 func NotCancellable(message string) *Error { return &Error{Code: CodeNotCancellable, Message: message} }
 

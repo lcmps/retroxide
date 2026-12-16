@@ -163,3 +163,15 @@ type Measurement struct {
 	Files             int64
 	MeasuredAt        time.Time
 }
+
+// FolderInfo is what a folder offered as a new volume holds.
+type FolderInfo struct {
+	Exists, Folder, Writable bool
+	// Marker is the id of the volume the folder is marked as, or empty; UnreadableMarker is set
+	// when a marker is there but cannot be read.
+	Marker           string
+	UnreadableMarker bool
+	// Empty is set when the folder holds nothing but what a fresh disk carries (lost+found and
+	// the like).
+	Empty bool
+}

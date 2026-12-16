@@ -97,10 +97,10 @@ func TestSnapshot(t *testing.T) {
 	}
 	main, nas, usb := snapshot.Volumes[0], snapshot.Volumes[1], snapshot.Volumes[2]
 	if !main.Main || main.Path != "/srv/storage" || main.ROM != 300<<20 || main.Image != 10<<20 || main.Other != 90<<20 ||
-		main.Reserve != storagedomain.MainSystemReserve || main.Room != (600<<20)-storagedomain.MainSystemReserve || main.MeasuredAt == nil {
+		main.Reserve != 0 || main.SystemReserve != storagedomain.MainSystemReserve || main.Room != (600<<20)-storagedomain.MainSystemReserve || main.MeasuredAt == nil {
 		t.Fatalf("main = %+v", main)
 	}
-	if nas.Other != 0 || nas.Room != 80 || nas.State != "draining" || nas.Drain == nil || nas.Drain.Moved != 3 || nas.Drain.LeftBytes != 50 {
+	if nas.Other != 0 || nas.Room != 80 || nas.Reserve != 10 || nas.SystemReserve != 0 || nas.State != "draining" || nas.Drain == nil || nas.Drain.Moved != 3 || nas.Drain.LeftBytes != 50 {
 		t.Fatalf("nas = %+v (drain %+v)", nas, nas.Drain)
 	}
 	if usb.Online || usb.Reason != storagedomain.ReasonNoMarker || usb.Measured || usb.MeasuredAt != nil || usb.Room != 0 {
