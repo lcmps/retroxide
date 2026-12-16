@@ -3,6 +3,7 @@
 	import ProfileCard from '#lib/components/profile/ProfileCard.svelte';
 	import SettingsCard from '#lib/components/profile/SettingsCard.svelte';
 	import NotificationsCard from '#lib/components/notifications/NotificationsCard.svelte';
+	import StorageCard from '#lib/components/storage/StorageCard.svelte';
 	import { getProfile, getSettings } from '#lib/api/client.js';
 	import type { Profile, SettingsResponse } from '#lib/api/types.js';
 	import { getErrorMessage } from '#lib/helpers/error.js';
@@ -50,6 +51,9 @@
 				<SettingsCard {settings} onupdated={(updated) => (settings = updated)} />
 			</div>
 			{#if profile.role === 'admin'}
+				<div class="profile-wide">
+					<StorageCard />
+				</div>
 				<div class="profile-wide">
 					<NotificationsCard />
 				</div>

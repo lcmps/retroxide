@@ -9,7 +9,10 @@ export const NOTIFIABLE_EVENTS: readonly { action: string; byDefault: boolean; d
 	{ action: 'rom.scrape_no_match', byDefault: false, description: 'No metadata was found for a ROM.' },
 	{ action: 'disc.compressed', byDefault: true, description: 'A disc was compressed to CHD, with the space saved.' },
 	{ action: 'disc.compression_failed', byDefault: true, description: 'A disc could not be compressed.' },
-	{ action: 'storage.low_space', byDefault: true, description: 'Free space on the storage disk fell below the warning.' },
+	{ action: 'storage.low_space', byDefault: true, description: 'Space left for new files fell below the warning.' },
+	{ action: 'storage.volume_offline', byDefault: true, description: 'A storage went offline, such as an unmounted network share.' },
+	{ action: 'storage.volume_online', byDefault: true, description: 'A storage came back online.' },
+	{ action: 'storage.drain_finished', byDefault: false, description: 'Every file was moved off a storage being emptied.' },
 	{ action: 'auth.login_failed', byDefault: false, description: 'Someone failed to sign in.' }
 ];
 

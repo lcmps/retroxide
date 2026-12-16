@@ -5,6 +5,9 @@ import type {
   WebhookDeliveryPage,
   WebhookInput,
   WebhookTestResult,
+  StorageHistoryPoint,
+  StorageSnapshot,
+  StorageVolumeInput,
   AuditFilters,
   BulkAction,
   BulkPreview,
@@ -64,7 +67,9 @@ import {
   parseWebhook,
   parseWebhookDeliveryPage,
   parseWebhookList,
-  parseWebhookTestResult
+  parseWebhookTestResult,
+  parseStorageHistory,
+  parseStorageSnapshot
 } from './schemas';
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '/api/v1').replace(/\/$/, '');
@@ -1110,4 +1115,46 @@ export function listWebhookDeliveries(id: string, cursor?: string, limit = 20): 
 /** Sends a failed delivery again. */
 export function retryWebhookDelivery(id: number): Promise<void> {
   return requestNoContent(`/webhooks/deliveries/${id}/retry`, { method: 'POST', withAuth: true });
+}
+
+/** The storage volumes and what fills them; administrators only. */
+export function getStorage(): Promise<StorageSnapshot> {
+  return requestJson<unknown>('/storage', { withAuth: true }).then(parseStorageSnapshot);
+}
+
+/** Each volume's space on each of the last days, oldest first. */
+export function getStorageHistory(days = 90): Promise<StorageHistoryPoint[]> {
+  return requestJson<unknown>(`/storage/history?days=${days}`, { withAuth: true }).then(parseStorageHistory);
+}
+
+function sendStorage(path: string, method: string, input?: StorageVolumeInput): Promise<StorageSnapshot> {
+  return requestJson<unknown>(path, {
+    method,
+    withAuth: true,
+    ...(input ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input) } : {})
+  }).then(parseStorageSnapshot);
+}
+
+/** Adds a mounted folder as storage; it must be empty, or have been storage here before. */
+export function addStorageVolume(input: StorageVolumeInput): Promise<StorageSnapshot> {
+  return sendStorage('/storage/volumes', 'POST', input);
+}
+
+export function updateStorageVolume(id: string, input: StorageVolumeInput): Promise<StorageSnapshot> {
+  return sendStorage(`/storage/volumes/${encodeURIComponent(id)}`, 'PATCH', input);
+}
+
+/** Starts moving a volume's files onto the others. */
+export function drainStorageVolume(id: string): Promise<StorageSnapshot> {
+  return sendStorage(`/storage/volumes/${encodeURIComponent(id)}/drain`, 'POST');
+}
+
+/** Stops moving a volume's files; it takes new files again. */
+export function undrainStorageVolume(id: string): Promise<StorageSnapshot> {
+  return sendStorage(`/storage/volumes/${encodeURIComponent(id)}/undrain`, 'POST');
+}
+
+/** Removes an emptied volume; its folder and files are left as they are. */
+export function removeStorageVolume(id: string): Promise<StorageSnapshot> {
+  return sendStorage(`/storage/volumes/${encodeURIComponent(id)}`, 'DELETE');
 }

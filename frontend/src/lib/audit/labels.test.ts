@@ -13,6 +13,8 @@ const SERVER_ACTIONS = [
 	'rom.disc_removed', 'rom.compress_requested', 'rom.rescrape_requested', 'share.created', 'share.redeemed',
 	'bios.uploaded', 'bios.updated', 'bios.deleted', 'job.retried', 'job.cancelled', 'job.cleared',
 	'job.failed', 'upload.identified', 'rom.scrape_no_match', 'disc.compressed', 'disc.compression_failed', 'storage.low_space',
+	'storage.volume_offline', 'storage.volume_online', 'storage.volume_added', 'storage.volume_updated', 'storage.volume_removed',
+	'storage.drain_started', 'storage.drain_stopped', 'storage.drain_finished',
 	'webhook.created', 'webhook.updated', 'webhook.deleted', 'webhook.tested'
 ];
 
