@@ -13,12 +13,29 @@ type MetricCounts struct {
 	JobsQueued                             map[string]int64
 	// WebhooksPending counts deliveries waiting to be sent; WebhooksFailed those given up on.
 	WebhooksPending, WebhooksFailed int64
+	// DATFiles counts active DATs by source; ROMFilesByDATStatus counts files by their last check
+	// against a DAT, "pending" for those not checked yet.
+	DATFiles, ROMFilesByDATStatus map[string]int64
 }
 
 // CountForMetrics reads the library totals, a handful of aggregate queries.
 func (repositories *Repositories) CountForMetrics(ctx context.Context) (MetricCounts, error) {
 	db := repositories.DB.WithContext(ctx)
-	counts := MetricCounts{JobsQueued: map[string]int64{}}
+	counts := MetricCounts{JobsQueued: map[string]int64{}, DATFiles: map[string]int64{}, ROMFilesByDATStatus: map[string]int64{}}
+	var grouped []struct {
+		Key   *string `gorm:"column:key"`
+		Count int64   `gorm:"column:count"`
+	}
+	countBy := func(target map[string]int64, empty string) {
+		for _, row := range grouped {
+			key := empty
+			if row.Key != nil {
+				key = *row.Key
+			}
+			target[key] += row.Count
+		}
+		grouped = nil
+	}
 	var files struct {
 		Count int64 `gorm:"column:count"`
 		Bytes int64 `gorm:"column:bytes"`
@@ -49,6 +66,16 @@ func (repositories *Repositories) CountForMetrics(ctx context.Context) (MetricCo
 		},
 		func() error {
 			return db.Model(&JobQueueModel{}).Select("kind, COUNT(*) AS count").Group("kind").Scan(&queued).Error
+		},
+		func() error {
+			err := db.Model(&DATFileModel{}).Select("source AS `key`, COUNT(*) AS count").Where("state = ?", "active").Group("source").Scan(&grouped).Error
+			countBy(counts.DATFiles, "")
+			return err
+		},
+		func() error {
+			err := db.Model(&ROMFileModel{}).Select("dat_status AS `key`, COUNT(*) AS count").Group("dat_status").Scan(&grouped).Error
+			countBy(counts.ROMFilesByDATStatus, "pending")
+			return err
 		},
 		func() error {
 			pending, failed, err := repositories.CountDeliveries(ctx)

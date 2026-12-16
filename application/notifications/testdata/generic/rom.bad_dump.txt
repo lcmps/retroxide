@@ -1,0 +1,32 @@
+POST https://hooks.example.com/in
+Content-Type: application/json
+User-Agent: Retroxide-Webhook/1
+X-Retroxide-Delivery: 42
+X-Retroxide-Event: rom.bad_dump
+X-Retroxide-Signature: sha256=b6bc2c01a1e32151020631c4c872bbc2986d0c103da453190a654ee25f376a7d
+X-Retroxide-Timestamp: 1797413400
+
+{
+  "actor": {
+    "kind": "system"
+  },
+  "at": "2026-12-16T09:30:00Z",
+  "details": {
+    "dat_game": "Chrono Trigger (USA) [b]",
+    "flags": [
+      "bad"
+    ],
+    "platform": "snes",
+    "status": "verified"
+  },
+  "event": "rom.bad_dump",
+  "id": "42",
+  "link": "https://roms.example.com/rom/rom_01",
+  "target": {
+    "id": "rom_01",
+    "name": "Chrono Trigger",
+    "type": "rom"
+  },
+  "text": "Chrono Trigger is a known bad dump of \"Chrono Trigger (USA) [b]\".",
+  "title": "Bad dump"
+}

@@ -28,6 +28,18 @@ type Service struct {
 	wakeCompressor func()
 	images         ImageSigner
 	events         audit.Recorder
+	verifications  Verifications
+}
+
+// Verifications reads the last checks of files against their platform's DAT.
+type Verifications interface {
+	FileVerifications(ctx context.Context, romFileIDs []string) (map[string]FileVerification, error)
+}
+
+// WithVerifications shows each ROM's check against its platform's DAT in its details.
+func (service *Service) WithVerifications(verifications Verifications) *Service {
+	service.verifications = verifications
+	return service
 }
 
 // WithAudit records changes to ROMs with recorder. Downloads are not recorded here.
@@ -661,7 +673,46 @@ func (service *Service) detailFrom(ctx context.Context, requester identity.Reque
 			Downloads: subject.options,
 		}
 	}
+	if err := service.addVerification(ctx, &detail); err != nil {
+		return ROMDetailDTO{}, err
+	}
 	return detail, nil
+}
+
+// verificationRank orders statuses from worst to best; a disc not yet checked counts as pending.
+var verificationRank = map[string]int{"mismatch": 0, "unknown": 1, "unsupported": 2, "no_dat": 3, "pending": 4, "verified": 5}
+
+// addVerification sets each disc's check and the ROM's, which is its worst disc's.
+func (service *Service) addVerification(ctx context.Context, detail *ROMDetailDTO) error {
+	if service.verifications == nil || len(detail.Discs) == 0 {
+		return nil
+	}
+	ids := make([]string, len(detail.Discs))
+	for index, disc := range detail.Discs {
+		ids[index] = disc.ROMFileID
+	}
+	checks, err := service.verifications.FileVerifications(ctx, ids)
+	if err != nil || len(checks) == 0 {
+		return err
+	}
+	worst := FileVerification{Status: "pending", Flags: []string{}}
+	first := true
+	for index, disc := range detail.Discs {
+		check, ok := checks[disc.ROMFileID]
+		if !ok {
+			check = FileVerification{Status: "pending", Flags: []string{}}
+		} else {
+			detail.Discs[index].Verification = &check
+		}
+		if first || verificationRank[check.Status] < verificationRank[worst.Status] {
+			worst, first = check, false
+		}
+	}
+	detail.Verification = &VerificationDTO{FileVerification: worst}
+	if worst.DAT != nil {
+		detail.Verification.Tracks = worst.DAT.Tracks
+	}
+	return nil
 }
 
 // discDetail describes a disc image's tracks and compression: a CD or GD-ROM image, a DVD CHD,

@@ -500,3 +500,34 @@ func TestRunRejectsInvalidPools(t *testing.T) {
 		t.Fatal("Run() with an empty pool succeeded")
 	}
 }
+
+type verifierFunc func(ctx context.Context, romFileID string) error
+
+func (verify verifierFunc) Verify(ctx context.Context, romFileID string) error {
+	return verify(ctx, romFileID)
+}
+
+func TestWithVerificationQueuesACheckAfterIdentifying(t *testing.T) {
+	ctx := context.Background()
+	queue := &recordingEnqueuer{}
+	var verified []string
+	handlers := WithVerification(Handlers{jobsdomain.KindIdentifyROM: {Handle: func(context.Context, jobsdomain.Payload) error { return nil }}}, queue,
+		verifierFunc(func(_ context.Context, romFileID string) error {
+			verified = append(verified, romFileID)
+			return nil
+		}))
+	if err := handlers[jobsdomain.KindIdentifyROM].Handle(ctx, jobsdomain.Payload{Kind: jobsdomain.KindIdentifyROM, UploadID: "upl_1", ROMFileID: "rf_1"}); err != nil {
+		t.Fatal(err)
+	}
+	if len(queue.payloads) != 1 || queue.payloads[0].Kind != jobsdomain.KindVerifyROM || queue.payloads[0].ROMFileID != "rf_1" {
+		t.Fatalf("queued = %+v", queue.payloads)
+	}
+	if err := handlers[jobsdomain.KindVerifyROM].Handle(ctx, queue.payloads[0]); err != nil || len(verified) != 1 || verified[0] != "rf_1" {
+		t.Fatalf("verified = %v, %v", verified, err)
+	}
+	// A failed identification queues nothing.
+	failing := WithVerification(Handlers{jobsdomain.KindIdentifyROM: {Handle: func(context.Context, jobsdomain.Payload) error { return errors.New("no") }}}, queue, verifierFunc(nil))
+	if err := failing[jobsdomain.KindIdentifyROM].Handle(ctx, jobsdomain.Payload{ROMFileID: "rf_2"}); err == nil || len(queue.payloads) != 1 {
+		t.Fatalf("after a failure: %v, queued %+v", err, queue.payloads)
+	}
+}

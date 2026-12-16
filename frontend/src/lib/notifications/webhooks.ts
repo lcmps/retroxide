@@ -12,6 +12,7 @@ export const NOTIFIABLE_EVENTS: readonly { action: string; byDefault: boolean; d
 	{ action: 'storage.low_space', byDefault: true, description: 'Space left for new files fell below the warning.' },
 	{ action: 'storage.volume_offline', byDefault: true, description: 'A storage went offline, such as an unmounted network share.' },
 	{ action: 'storage.volume_online', byDefault: true, description: 'A storage came back online.' },
+	{ action: 'rom.bad_dump', byDefault: true, description: 'A ROM file was found to be a bad dump, or not to match its DAT.' },
 	{ action: 'storage.drain_finished', byDefault: false, description: 'Every file was moved off a storage being emptied.' },
 	{ action: 'auth.login_failed', byDefault: false, description: 'Someone failed to sign in.' }
 ];

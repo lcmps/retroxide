@@ -125,6 +125,42 @@ func ROMPipeline(identifier Identifier, queue Enqueuer, scraper UploadScraper) H
 	return handlers
 }
 
+// ROMVerifier checks a ROM file against its platform's DAT.
+type ROMVerifier interface {
+	Verify(ctx context.Context, romFileID string) error
+}
+
+// WithVerification makes handlers queue a check of each identified upload's file against its
+// platform's DAT, and handles those checks. Queueing the check is best-effort: a failure to
+// queue it is logged rather than failing the identification, which would queue its scrape again.
+func WithVerification(handlers Handlers, queue Enqueuer, verifier ROMVerifier) Handlers {
+	if verifier == nil {
+		return handlers
+	}
+	identify := handlers[jobsdomain.KindIdentifyROM]
+	if next := identify.Handle; next != nil {
+		identify.Handle = func(ctx context.Context, payload jobsdomain.Payload) error {
+			if err := next(ctx, payload); err != nil {
+				return err
+			}
+			if payload.ROMFileID != "" {
+				if err := queue.Enqueue(ctx, jobsdomain.Payload{Kind: jobsdomain.KindVerifyROM, UploadID: payload.UploadID, ROMFileID: payload.ROMFileID}); err != nil {
+					slog.WarnContext(ctx, "could not queue a DAT check", "rom_file_id", payload.ROMFileID, "error", err)
+				}
+			}
+			return nil
+		}
+		handlers[jobsdomain.KindIdentifyROM] = identify
+	}
+	handlers[jobsdomain.KindVerifyROM] = Handler{
+		Handle: func(ctx context.Context, payload jobsdomain.Payload) error {
+			return verifier.Verify(ctx, payload.ROMFileID)
+		},
+		RetryBase: identifyRetryBase,
+	}
+	return handlers
+}
+
 func runWorker(ctx context.Context, queue Queue, pool Pool) {
 	idleWait := minIdleWait
 	for ctx.Err() == nil {

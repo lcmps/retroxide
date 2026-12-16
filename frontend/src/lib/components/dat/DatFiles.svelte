@@ -1,0 +1,278 @@
+<script lang="ts">
+	import { onMount } from 'svelte';
+	import ActionButton from '#lib/components/ActionButton.svelte';
+	import { deleteDat, getDatFiles, refreshDats } from '#lib/api/client.js';
+	import type { DatFile, DatListing } from '#lib/api/types.js';
+	import { storageError } from '#lib/components/storage/errors.js';
+	import { useTranslate } from '#lib/i18n/helpers.js';
+	import { i18n } from '#lib/i18n/store.svelte.js';
+	import DatUpload from './DatUpload.svelte';
+
+	type Props = {
+		/** Called when a DAT finished importing or was deleted, so counts can be read again. */
+		onchanged?: () => void;
+	};
+
+	let { onchanged }: Props = $props();
+
+	const t = useTranslate(i18n);
+	/** While a DAT imports, the list is read again this often. */
+	const REFRESH_MS = 5_000;
+
+	let listing = $state<DatListing | null>(null);
+	let loading = $state(true);
+	let busy = $state(false);
+	let error = $state('');
+	let notice = $state('');
+	let confirming = $state<number | null>(null);
+
+	const working = $derived(listing?.items.some((file) => file.state === 'pending' || file.state === 'importing') ?? false);
+
+	onMount(() => {
+		void load();
+	});
+
+	$effect(() => {
+		if (!working) return;
+		const timer = setInterval(() => void load(true), REFRESH_MS);
+		return () => clearInterval(timer);
+	});
+
+	async function load(quiet = false): Promise<void> {
+		const wasWorking = working;
+		try {
+			listing = await getDatFiles();
+			if (wasWorking && !working) onchanged?.();
+		} catch (caught) {
+			if (!quiet) error = storageError(caught, 'dat.files.errors.load', 'Failed to load the DATs', t);
+		} finally {
+			loading = false;
+		}
+	}
+
+	async function act(send: () => Promise<void>, key: string, fallback: string, done: string): Promise<void> {
+		if (busy) return;
+		busy = true;
+		error = '';
+		notice = '';
+		try {
+			await send();
+			notice = done;
+			await load();
+			onchanged?.();
+		} catch (caught) {
+			error = storageError(caught, key, fallback, t);
+		} finally {
+			busy = false;
+			confirming = null;
+		}
+	}
+
+	function stateLabel(file: DatFile): string {
+		switch (file.state) {
+			case 'active':
+				return t('dat.files.state.active', 'In use');
+			case 'pending':
+				return t('dat.files.state.pending', 'Waiting to import');
+			case 'importing':
+				return t('dat.files.state.importing', 'Importing...');
+			case 'failed':
+				return t('dat.files.state.failed', 'Import failed');
+			default:
+				return file.state;
+		}
+	}
+
+	function uploaded(file: DatFile): void {
+		notice = t('dat.upload.done', 'The DAT for {platform} is being imported.', { platform: file.platform_name });
+		void load();
+	}
+</script>
+
+<section class="card stack" aria-labelledby="dat-files-title">
+	<header class="card__header">
+		<h2 id="dat-files-title">{t('dat.files.title', 'DAT files')}</h2>
+		<p class="card__subtitle">
+			{listing?.download === false
+				? t('dat.files.subtitleOffline', "DATs are not downloaded (RETROXIDE_DAT_DOWNLOAD is off): upload one for each platform to check its ROMs.")
+				: t('dat.files.subtitle', "Each platform's ROMs are checked against libretro's DAT, unless you upload a No-Intro or Redump DAT to use instead.")}
+		</p>
+	</header>
+
+	{#if loading}
+		<p class="state" role="status">{t('dat.files.loading', 'Loading...')}</p>
+	{:else if listing}
+		{#if listing.items.length > 0}
+			<div class="table-scroll">
+				<table>
+					<thead>
+						<tr>
+							<th scope="col">{t('dat.files.platform', 'Platform')}</th>
+							<th scope="col">{t('dat.files.dat', 'DAT')}</th>
+							<th scope="col">{t('dat.files.games', 'Games')}</th>
+							<th scope="col">{t('dat.files.state', 'State')}</th>
+							<th scope="col"><span class="visually-hidden">{t('dat.files.actions', 'Actions')}</span></th>
+						</tr>
+					</thead>
+					<tbody>
+						{#each listing.items as file (file.id)}
+							<tr>
+								<td>{file.platform_name}</td>
+								<td>
+									<span class="source">{file.source === 'upload' ? t('dat.files.uploaded', 'Uploaded') : 'libretro'}</span>
+									{file.name}{#if file.version}<span class="muted"> · {file.version}</span>{/if}
+								</td>
+								<td>{file.games.toLocaleString()}</td>
+								<td>
+									<span class:failed={file.state === 'failed'}>{stateLabel(file)}</span>
+									{#if file.error}<span class="reason">{file.error}</span>{/if}
+								</td>
+								<td class="actions">
+									{#if file.source === 'upload' || file.state === 'failed'}
+										{#if confirming === file.id}
+											<ActionButton type="button" variant="danger" disabled={busy} onclick={() => void act(() => deleteDat(file.id), 'dat.files.errors.delete', 'Failed to delete the DAT', t('dat.files.deleted', 'DAT deleted.'))}>
+												{t('dat.files.confirmDelete', 'Delete')}
+											</ActionButton>
+											<ActionButton type="button" variant="secondary" disabled={busy} onclick={() => (confirming = null)}>{t('common.actions.cancel', 'Cancel')}</ActionButton>
+										{:else}
+											<ActionButton
+												type="button"
+												variant="secondary"
+												disabled={busy}
+												title={file.state === 'active' && listing.download ? t('dat.files.deleteHint', "Delete it; the platform goes back to libretro's DAT") : undefined}
+												onclick={() => (confirming = file.id)}
+											>
+												{t('dat.files.delete', 'Delete...')}
+											</ActionButton>
+										{/if}
+									{/if}
+								</td>
+							</tr>
+						{/each}
+					</tbody>
+				</table>
+			</div>
+		{:else}
+			<p class="state">{t('dat.files.none', 'No DAT has been imported yet.')}</p>
+		{/if}
+
+		{#if listing.missing.length > 0}
+			<div class="stack missing">
+				<h3>{t('dat.files.missingTitle', 'Platforms without a DAT')}</h3>
+				<ul>
+					{#each listing.missing as entry (entry.platform)}
+						<li>
+							{entry.platform_name}
+							<span class="muted">
+								{entry.libretro && listing.download ? t('dat.files.missingLibretro', 'downloading from libretro') : t('dat.files.missingUpload', 'upload one to check its ROMs')}
+							</span>
+						</li>
+					{/each}
+				</ul>
+			</div>
+		{/if}
+
+		<div class="tools">
+			<DatUpload onuploaded={uploaded} />
+			{#if listing.download}
+				<ActionButton type="button" variant="secondary" disabled={busy} aria-busy={busy} onclick={() => void act(refreshDats, 'dat.files.errors.refresh', 'Failed to check for updates', t('dat.files.refreshing', 'Checking libretro for newer DATs; they import in the background.'))}>
+					{t('dat.files.refresh', 'Check for updates')}
+				</ActionButton>
+			{/if}
+		</div>
+	{/if}
+
+	{#if notice}<p class="notice" role="status">{notice}</p>{/if}
+	{#if error}<p class="error" role="alert">{error}</p>{/if}
+</section>
+
+<style>
+	.table-scroll {
+		overflow-x: auto;
+	}
+
+	table {
+		width: 100%;
+		border-collapse: collapse;
+		font-size: 0.55rem;
+	}
+
+	th,
+	td {
+		padding: 0.5rem 0.6rem;
+		border-bottom: 1px solid var(--pixel-divider-subtle, var(--pixel-border));
+		text-align: left;
+		vertical-align: top;
+	}
+
+	th {
+		color: var(--pixel-muted);
+		font-weight: normal;
+	}
+
+	.source {
+		display: inline-block;
+		margin-inline-end: 0.4rem;
+		padding: 0.15rem 0.35rem;
+		border-radius: 0.3rem;
+		background: var(--pixel-field);
+		font-size: 0.5rem;
+	}
+
+	.muted,
+	.state {
+		color: var(--pixel-muted);
+	}
+
+	.failed,
+	.error {
+		color: var(--pixel-danger-text);
+	}
+
+	.reason {
+		display: block;
+		margin-top: 0.3rem;
+		color: var(--pixel-muted);
+		overflow-wrap: anywhere;
+	}
+
+	.actions {
+		white-space: nowrap;
+	}
+
+	.missing h3 {
+		margin: 0;
+		font-size: 0.6rem;
+	}
+
+	.missing ul {
+		margin: 0;
+		padding-inline-start: 1rem;
+		font-size: 0.55rem;
+		line-height: 1.8;
+	}
+
+	.tools {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: end;
+		justify-content: space-between;
+		gap: 1rem;
+	}
+
+	.state,
+	.notice,
+	.error {
+		margin: 0;
+		font-size: 0.55rem;
+	}
+
+	.visually-hidden {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip: rect(0, 0, 0, 0);
+		white-space: nowrap;
+	}
+</style>

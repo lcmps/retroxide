@@ -1,0 +1,321 @@
+package dat
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"log/slog"
+	"path"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/lcmps/retroxide/application/audit"
+	"github.com/lcmps/retroxide/application/rom"
+	auditdomain "github.com/lcmps/retroxide/domain/audit"
+	datdomain "github.com/lcmps/retroxide/domain/dat"
+	romdomain "github.com/lcmps/retroxide/domain/rom"
+)
+
+// VerifyPageSize is how many files VerifyPlatform loads at a time.
+const VerifyPageSize = 200
+
+// Storage opens stored files, to hash a file without its header.
+type Storage interface {
+	Open(ctx context.Context, storagePath string) (rom.StoredContent, error)
+}
+
+// unsupportedExtensions are formats stored compressed, whose hash is not the dump's.
+var unsupportedExtensions = map[string]bool{".cso": true, ".rvz": true, ".pbp": true, ".wbfs": true, ".zip": true, ".7z": true}
+
+// Verifier checks ROM files against their platform's active DAT and stores what it found.
+type Verifier struct {
+	repository Repository
+	storage    Storage
+	events     audit.Recorder
+	// missing is told of a platform without a DAT, so one can be fetched.
+	missing func(ctx context.Context, platform string)
+	now     func() time.Time
+	logger  *slog.Logger
+}
+
+func NewVerifier(repository Repository, storage Storage, logger *slog.Logger) *Verifier {
+	if logger == nil {
+		logger = slog.Default()
+	}
+	return &Verifier{repository: repository, storage: storage, now: time.Now, logger: logger}
+}
+
+// WithAudit records a ROM file found to be a bad dump.
+func (verifier *Verifier) WithAudit(recorder audit.Recorder) *Verifier {
+	verifier.events = recorder
+	return verifier
+}
+
+// OnMissingDAT calls missing when a file's platform has no DAT.
+func (verifier *Verifier) OnMissingDAT(missing func(ctx context.Context, platform string)) *Verifier {
+	verifier.missing = missing
+	return verifier
+}
+
+// Verify checks one ROM file. A file without a ROM, such as a BIOS, is left alone.
+func (verifier *Verifier) Verify(ctx context.Context, romFileID string) error {
+	file, err := verifier.repository.VerifiableFile(ctx, romFileID)
+	if err != nil || file == nil {
+		return err
+	}
+	result := Verification{ROMFileID: file.ID, At: verifier.now()}
+	active, err := verifier.repository.ActiveDAT(ctx, file.Platform)
+	if err != nil {
+		return err
+	}
+	switch {
+	case active == nil:
+		result.Status = datdomain.StatusNoDAT
+		if verifier.missing != nil {
+			verifier.missing(ctx, file.Platform)
+		}
+	case unsupported(file):
+		result.Status, result.DATFileID = datdomain.StatusUnsupported, active.ID
+	default:
+		result.DATFileID = active.ID
+		if err := verifier.headerless(ctx, file, &result); err != nil {
+			return err
+		}
+		if len(file.Tracks) > 0 {
+			err = verifier.matchDisc(ctx, *active, file, &result)
+		} else {
+			err = verifier.matchFile(ctx, active.ID, file, &result)
+		}
+		if err != nil {
+			return err
+		}
+	}
+	if err := verifier.repository.SaveVerification(ctx, result); err != nil {
+		return err
+	}
+	verifier.reportBadDump(ctx, file, result)
+	return nil
+}
+
+// VerifyPlatform checks every ROM file of platform, a page at a time, until done or ctx ends.
+// A file that cannot be checked is logged and skipped.
+func (verifier *Verifier) VerifyPlatform(ctx context.Context, platform string) (int, error) {
+	verified, after := 0, ""
+	for {
+		ids, err := verifier.repository.ROMFilesForPlatform(ctx, platform, after, VerifyPageSize)
+		if err != nil || len(ids) == 0 {
+			return verified, err
+		}
+		for _, id := range ids {
+			if err := ctx.Err(); err != nil {
+				return verified, err
+			}
+			if err := verifier.Verify(ctx, id); err != nil {
+				if ctx.Err() != nil {
+					return verified, ctx.Err()
+				}
+				verifier.logger.WarnContext(ctx, "could not verify a ROM file", "rom_file_id", id, "error", err)
+				continue
+			}
+			verified++
+		}
+		after = ids[len(ids)-1]
+	}
+}
+
+func unsupported(file *VerifiableFile) bool {
+	if file.Format != string(romdomain.FormatFile) && file.Format != string(romdomain.FormatPending) && file.Format != "" {
+		return false
+	}
+	return unsupportedExtensions[strings.ToLower(path.Ext(file.Filename))]
+}
+
+// headerless hashes a file of a header platform without its header, once. A file without a
+// header stores its own hashes, so it is not read again.
+func (verifier *Verifier) headerless(ctx context.Context, file *VerifiableFile, result *Verification) error {
+	if !romdomain.HasHeaderRules(file.Platform) || len(file.Tracks) > 0 || file.HeaderlessSHA1 != "" || verifier.storage == nil {
+		return nil
+	}
+	content, err := verifier.storage.Open(ctx, file.StoragePath)
+	if err != nil {
+		return fmt.Errorf("opening the file to hash it without its header: %w", err)
+	}
+	defer content.Close()
+	hash, err := romdomain.HeaderlessDigest(file.Platform, io.Reader(content), content.Size)
+	if err != nil {
+		return err
+	}
+	if hash.Skipped == 0 {
+		hash.SHA1, hash.CRC32 = file.SHA1, file.CRC32
+	}
+	file.HeaderlessSHA1, file.HeaderlessCRC32 = hash.SHA1, hash.CRC32
+	result.HeaderlessSHA1, result.HeaderlessCRC32 = hash.SHA1, hash.CRC32
+	return nil
+}
+
+// matchFile matches a cartridge, or a disc image kept as one file, by its hashes: SHA-1, then
+// SHA-1 without its header, then CRC32 and size, with and without the header.
+func (verifier *Verifier) matchFile(ctx context.Context, datID int64, file *VerifiableFile, result *Verification) error {
+	matches, err := verifier.repository.FindEntriesBySHA1(ctx, datID, []string{file.SHA1})
+	if err == nil && len(matches) == 0 && file.HeaderlessSHA1 != "" && file.HeaderlessSHA1 != file.SHA1 {
+		matches, err = verifier.repository.FindEntriesBySHA1(ctx, datID, []string{file.HeaderlessSHA1})
+	}
+	if err == nil && len(matches) == 0 {
+		matches, err = verifier.repository.FindEntriesByCRC(ctx, datID, file.CRC32, file.Size)
+	}
+	if header := int64(romdomain.HeaderLength(file.Platform)); err == nil && len(matches) == 0 && header > 0 &&
+		file.HeaderlessCRC32 != "" && file.HeaderlessSHA1 != file.SHA1 {
+		matches, err = verifier.repository.FindEntriesByCRC(ctx, datID, file.HeaderlessCRC32, file.Size-header)
+	}
+	if err != nil {
+		return err
+	}
+	if len(matches) == 0 {
+		result.Status = datdomain.StatusUnknown
+		return nil
+	}
+	best := pick(matches)
+	result.Status, result.Game, result.Flags = datdomain.StatusVerified, best.GameName, flagsOf(best)
+	return nil
+}
+
+// matchDisc matches a disc's tracks. A DAT listing only first tracks is matched by the first
+// data track; one listing every track must match them all, with no track left over.
+func (verifier *Verifier) matchDisc(ctx context.Context, active File, file *VerifiableFile, result *Verification) error {
+	result.Status = datdomain.StatusUnknown
+	if active.Tracks == datdomain.TracksFirst {
+		first := file.Tracks[0]
+		for _, track := range file.Tracks {
+			if !strings.EqualFold(track.Mode, "AUDIO") {
+				first = track
+				break
+			}
+		}
+		matches, err := verifier.repository.FindEntriesBySHA1(ctx, active.ID, []string{first.SHA1})
+		if err != nil || len(matches) == 0 {
+			return err
+		}
+		best := pick(matches)
+		result.Status, result.Game, result.Flags = datdomain.StatusVerified, best.GameName, flagsOf(best)
+		return nil
+	}
+
+	hashes := make([]string, len(file.Tracks))
+	for index, track := range file.Tracks {
+		hashes[index] = track.SHA1
+	}
+	matches, err := verifier.repository.FindEntriesBySHA1(ctx, active.ID, hashes)
+	if err != nil || len(matches) == 0 {
+		return err
+	}
+	// Each game some track matched: verified when its files are exactly the tracks.
+	type candidate struct {
+		match   Match
+		matched int
+		whole   bool
+		bad     bool
+	}
+	var candidates []candidate
+	seen := map[int64]bool{}
+	for _, match := range matches {
+		if seen[match.GameID] {
+			continue
+		}
+		seen[match.GameID] = true
+		entries, err := verifier.repository.GameEntries(ctx, match.GameID)
+		if err != nil {
+			return err
+		}
+		current := candidate{match: match}
+		total := 0
+		for _, entry := range entries {
+			if datdomain.IsSheet(entry.Name) {
+				continue
+			}
+			total++
+			if slices.Contains(hashes, entry.SHA1) {
+				current.matched++
+				current.bad = current.bad || entry.Bad
+			}
+		}
+		current.whole = current.matched == total && total == len(file.Tracks)
+		candidates = append(candidates, current)
+	}
+	slices.SortStableFunc(candidates, func(a, b candidate) int {
+		switch {
+		case a.whole != b.whole:
+			if a.whole {
+				return -1
+			}
+			return 1
+		case a.matched != b.matched:
+			return b.matched - a.matched
+		}
+		return compareMatches(a.match, b.match)
+	})
+	best := candidates[0]
+	result.Game, result.Flags = best.match.GameName, slices.Clone(best.match.GameFlags)
+	if best.bad && !slices.Contains(result.Flags, datdomain.FlagBad) {
+		result.Flags = append(result.Flags, datdomain.FlagBad)
+		slices.Sort(result.Flags)
+	}
+	if best.whole {
+		result.Status = datdomain.StatusVerified
+	} else {
+		result.Status = datdomain.StatusMismatch
+	}
+	return nil
+}
+
+// pick chooses among games sharing a hash: one without flags, then the shortest name, then by
+// name, so the same file always gets the same game.
+func pick(matches []Match) Match {
+	return slices.MinFunc(matches, compareMatches)
+}
+
+func compareMatches(a, b Match) int {
+	switch {
+	case (len(a.GameFlags) == 0) != (len(b.GameFlags) == 0):
+		if len(a.GameFlags) == 0 {
+			return -1
+		}
+		return 1
+	case len(a.GameName) != len(b.GameName):
+		return len(a.GameName) - len(b.GameName)
+	}
+	return strings.Compare(a.GameName, b.GameName)
+}
+
+func flagsOf(match Match) []datdomain.Flag {
+	flags := slices.Clone(match.GameFlags)
+	if match.Entry.Bad && !slices.Contains(flags, datdomain.FlagBad) {
+		flags = append(flags, datdomain.FlagBad)
+		slices.Sort(flags)
+	}
+	return flags
+}
+
+func isBadDump(status datdomain.Status, flags []datdomain.Flag) bool {
+	return status == datdomain.StatusMismatch || (status == datdomain.StatusVerified && slices.Contains(flags, datdomain.FlagBad))
+}
+
+// reportBadDump records rom.bad_dump when a file becomes a bad dump, or a different one; never
+// again for the same result, so checking a file again stays quiet.
+func (verifier *Verifier) reportBadDump(ctx context.Context, file *VerifiableFile, result Verification) {
+	if verifier.events == nil || !isBadDump(result.Status, result.Flags) {
+		return
+	}
+	if isBadDump(file.Status, file.Flags) && file.Status == result.Status && file.Game == result.Game {
+		return
+	}
+	flags := make([]string, len(result.Flags))
+	for index, flag := range result.Flags {
+		flags[index] = string(flag)
+	}
+	verifier.events.Record(ctx, auditdomain.Event{
+		ActorKind: auditdomain.ActorSystem, Action: auditdomain.ActionROMBadDump,
+		TargetType: auditdomain.TargetROM, TargetID: file.ROMID, TargetName: file.ROMTitle,
+		Details: map[string]any{"status": string(result.Status), "dat_game": result.Game, "flags": flags, "rom_file_id": file.ID, "platform": file.Platform},
+	})
+}

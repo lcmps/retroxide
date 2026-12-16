@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { parseAuditPage, parseBulkDownloadToken, parseBulkPreview, parseBulkResult, parseCancelOutcome, parseJobsPage, parseJobsSummary, parseRomListResponse, parseSessionResponse, parseUploadAcceptedResponse, parseWebhook, parseWebhookDeliveryPage, parseWebhookList, parseWebhookTestResult } from './schemas';
+import { parseAuditPage, parseBulkDownloadToken, parseBulkPreview, parseBulkResult, parseCancelOutcome, parseJobsPage, parseJobsSummary, parseRomListResponse, parseSessionResponse, parseUploadAcceptedResponse, parseWebhook, parseWebhookDeliveryPage, parseWebhookList, parseWebhookTestResult, parseCompleteness, parseDatListing, parseMissingPage } from './schemas';
 
 describe('parseSessionResponse', () => {
 	it('rejects a session payload without a refresh token', () => {
@@ -161,5 +161,38 @@ describe('webhook parsers', () => {
 		expect(() => parseWebhookDeliveryPage({ items: [{ id: '3' }], next_cursor: null })).toThrow();
 		expect(parseWebhookTestResult({ ok: false, status: 404, error: '404 Not Found' }).status).toBe(404);
 		expect(() => parseWebhookTestResult({ status: 200 })).toThrow();
+	});
+});
+
+describe('DAT responses', () => {
+	const dat = { name: 'Sony - PlayStation', version: '1', source: 'libretro', tracks: 'first' };
+
+	it('reads a ROM listing with its verification, ignoring an unknown status', () => {
+		const base = { rom_id: 'r', title: 'T', platform: 'gb', sha256: 'x' };
+		const parsed = parseRomListResponse({ item: [{ ...base, verification: 'mismatch' }, { ...base, rom_id: 's', verification: 'odd' }], next_cursor: null });
+		expect(parsed.item.map((rom) => rom.verification)).toEqual(['mismatch', null]);
+	});
+
+	it('reads completeness and the missing list', () => {
+		expect(parseCompleteness({ items: [{ platform: 'psx', platform_name: 'PlayStation', owned: 1, total: 2, dat }] })[0].dat.tracks).toBe('first');
+		expect(() => parseCompleteness({ items: [{ platform: 'psx', owned: -1, total: 2, dat }] })).toThrow();
+		const page = parseMissingPage({
+			platform: 'psx', dat, next_cursor: null,
+			items: [{ title: 'Beta', discs: 2, missing_discs: [2], games: [{ name: 'Beta (Disc 2)', regions: ['USA'], flags: ['prototype', 'newflag'], disc: 2 }] }]
+		});
+		expect(page.items[0]).toEqual({ title: 'Beta', discs: 2, missing_discs: [2], games: [{ name: 'Beta (Disc 2)', regions: ['USA'], flags: ['prototype'], disc: 2 }] });
+		expect(() => parseMissingPage({ platform: 'psx', dat, items: [] })).toThrow();
+	});
+
+	it('reads the DAT list', () => {
+		const listing = parseDatListing({
+			items: [{ id: 1, platform: 'nes', platform_name: '', source: 'upload', kind: 'other', name: 'NES', version: '', state: 'failed', error: 'cut short', games: 0, entries: 0, tracks: 'all', imported_at: null, updated_at: 'x' }],
+			missing: [{ platform: 'switch', platform_name: 'Switch', libretro: false }],
+			download: false
+		});
+		expect(listing.items[0].platform_name).toBe('nes');
+		expect(listing.items[0].error).toBe('cut short');
+		expect(listing.missing[0].libretro).toBe(false);
+		expect(() => parseDatListing({ items: [], missing: [] })).toThrow();
 	});
 });

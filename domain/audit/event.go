@@ -82,6 +82,14 @@ const (
 	ActionStorageDrainStarted  = "storage.drain_started"
 	ActionStorageDrainStopped  = "storage.drain_stopped"
 
+	// ActionDATImported, ActionDATImportFailed and ActionDATDeleted record DATs of known good
+	// dumps coming and going. ActionROMBadDump records a ROM file found to be a bad dump, or not
+	// to match the game it partly matches.
+	ActionDATImported     = "dat.imported"
+	ActionDATImportFailed = "dat.import_failed"
+	ActionDATDeleted      = "dat.deleted"
+	ActionROMBadDump      = "rom.bad_dump"
+
 	ActionWebhookCreated = "webhook.created"
 	ActionWebhookUpdated = "webhook.updated"
 	ActionWebhookDeleted = "webhook.deleted"
@@ -100,6 +108,7 @@ const (
 	TargetUpload   = "upload"
 	TargetStorage  = "storage"
 	TargetWebhook  = "webhook"
+	TargetDAT      = "dat"
 )
 
 const (

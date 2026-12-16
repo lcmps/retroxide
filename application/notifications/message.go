@@ -139,6 +139,25 @@ func describe(event auditdomain.Event, publicURL string) message {
 		if bytes, ok := number(details, "bytes"); ok {
 			msg.Fields = append(msg.Fields, field{"Size", humanBytes(bytes)})
 		}
+	case auditdomain.ActionROMBadDump:
+		msg.Title, msg.Tags, msg.Priority = "Bad dump", []string{"warning"}, PriorityHigh
+		game := text(details, "dat_game")
+		if text(details, "status") == "mismatch" {
+			msg.Text = name + " does not match its DAT"
+			if game != "" {
+				msg.Text += ": some of its files differ from " + strconv.Quote(game)
+			}
+			msg.Text += "."
+		} else {
+			msg.Text = name + " is a known bad dump"
+			if game != "" {
+				msg.Text += " of " + strconv.Quote(game)
+			}
+			msg.Text += "."
+		}
+		if game != "" {
+			msg.Fields = append(msg.Fields, field{"DAT game", game})
+		}
 	case auditdomain.ActionLoginFailed:
 		msg.Title, msg.Tags = "Failed sign-in", []string{"lock"}
 		msg.Text = "A sign-in failed."

@@ -61,6 +61,14 @@ type ROMFileModel struct {
 	// CompressFailedReason says why the last compression failed; nil when it has not failed.
 	CompressFailedReason *string `gorm:"column:compress_failed_reason;type:text"`
 	CompressFailedAt     *string `gorm:"column:compress_failed_at"`
+	// The last check against the platform's DAT; DATStatus is nil until the file is checked.
+	DATStatus       *string `gorm:"column:dat_status;size:16;index:idx_rom_file_dat_status"`
+	DATGame         *string `gorm:"column:dat_game;size:255"`
+	DATFlags        *string `gorm:"column:dat_flags;size:255"`
+	DATFileID       *int64  `gorm:"column:dat_file_id"`
+	VerifiedAt      *string `gorm:"column:verified_at"`
+	HeaderlessSHA1  *string `gorm:"column:headerless_sha1;size:40"`
+	HeaderlessCRC32 *string `gorm:"column:headerless_crc32;size:8"`
 }
 
 func (ROMFileModel) TableName() string { return "rom_file" }
@@ -314,6 +322,54 @@ type StorageSampleModel struct {
 }
 
 func (StorageSampleModel) TableName() string { return "storage_sample" }
+
+type DATFileModel struct {
+	ID         int64   `gorm:"column:id;primaryKey;autoIncrement"`
+	Platform   string  `gorm:"column:platform;not null;size:64;index:idx_dat_file_platform_state,priority:1"`
+	Source     string  `gorm:"column:source;not null;size:16"`
+	Kind       string  `gorm:"column:kind;not null;size:16"`
+	Name       string  `gorm:"column:name;not null;size:255"`
+	Version    string  `gorm:"column:version;not null;size:255"`
+	SHA256     string  `gorm:"column:sha256;not null;size:64"`
+	State      string  `gorm:"column:state;not null;size:16;index:idx_dat_file_platform_state,priority:2"`
+	Error      *string `gorm:"column:error;type:text"`
+	Games      int     `gorm:"column:games;not null"`
+	Entries    int     `gorm:"column:entries;not null"`
+	Tracks     string  `gorm:"column:tracks;not null;size:8"`
+	CreatedBy  *string `gorm:"column:created_by;size:64"`
+	ImportedAt *string `gorm:"column:imported_at"`
+	UpdatedAt  string  `gorm:"column:updated_at;not null"`
+}
+
+func (DATFileModel) TableName() string { return "dat_file" }
+
+type DATGameModel struct {
+	ID         int64   `gorm:"column:id;primaryKey;autoIncrement"`
+	DATFileID  int64   `gorm:"column:dat_file_id;not null;uniqueIndex:idx_dat_game_name,priority:1;index:idx_dat_game_title,priority:1"`
+	Name       string  `gorm:"column:name;not null;size:255;uniqueIndex:idx_dat_game_name,priority:2"`
+	TitleKey   string  `gorm:"column:title_key;not null;size:255;index:idx_dat_game_title,priority:2"`
+	ParentName *string `gorm:"column:parent_name;size:255"`
+	// Regions are stored between commas (",USA,Europe,") so one can be found with LIKE.
+	Regions string `gorm:"column:regions;not null;size:255"`
+	Flags   string `gorm:"column:flags;not null;size:255"`
+	Disc    *int   `gorm:"column:disc"`
+}
+
+func (DATGameModel) TableName() string { return "dat_game" }
+
+type DATEntryModel struct {
+	ID        int64  `gorm:"column:id;primaryKey;autoIncrement"`
+	DATGameID int64  `gorm:"column:dat_game_id;not null;index:idx_dat_entry_game"`
+	DATFileID int64  `gorm:"column:dat_file_id;not null;index:idx_dat_entry_sha1,priority:1;index:idx_dat_entry_crc,priority:1"`
+	ROMName   string `gorm:"column:rom_name;not null;size:255"`
+	Size      int64  `gorm:"column:size;not null;index:idx_dat_entry_crc,priority:3"`
+	CRC32     string `gorm:"column:crc32;not null;size:8;index:idx_dat_entry_crc,priority:2"`
+	MD5       string `gorm:"column:md5;not null;size:32"`
+	SHA1      string `gorm:"column:sha1;not null;size:40;index:idx_dat_entry_sha1,priority:2"`
+	Bad       bool   `gorm:"column:bad;not null"`
+}
+
+func (DATEntryModel) TableName() string { return "dat_entry" }
 
 type SchemaMigrationModel struct {
 	Version   uint64 `gorm:"column:version;primaryKey"`

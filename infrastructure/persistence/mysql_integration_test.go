@@ -693,3 +693,21 @@ func TestMySQLStorageVolumes(t *testing.T) {
 	}
 	exerciseStorageVolumes(t, ctx, NewRepositories(db), fmt.Sprintf("sv%d", time.Now().UnixNano()))
 }
+
+func TestMySQLDATRepository(t *testing.T) {
+	mysqlURL := os.Getenv("RETROXIDE_TEST_MYSQL_URL")
+	if mysqlURL == "" {
+		t.Skip("RETROXIDE_TEST_MYSQL_URL is not set")
+	}
+	ctx := context.Background()
+	db, err := OpenDatabase(ctx, "mysql", "", mysqlURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sqlDB, err := db.DB()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sqlDB.Close()
+	exerciseDATRepository(t, ctx, NewRepositories(db), fmt.Sprintf("d%d", time.Now().UnixNano()%1_000_000_000))
+}
