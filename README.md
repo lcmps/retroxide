@@ -118,6 +118,8 @@ The **Audit log** (in the user menu, for administrators) records who did what, f
 - compression requests
 - share links created and redeemed
 - BIOS files added, relabelled and deleted
+- webhooks added, changed, deleted and tested
+- what the server does by itself, recorded as **Retroxide**: uploads identified, jobs that failed for good, metadata fetches that found nothing, discs compressed (with the space saved) or not, and free disk space falling low
 
 Downloads are not recorded. Nothing secret is stored:
 - a failed sign-in keeps only the email or username that was tried
@@ -141,6 +143,43 @@ What can be done:
 - Identifying can't be cancelled: it is part of the upload, which would otherwise be left processing forever. Identify and metadata jobs already running finish within a few minutes.
 
 A compression that fails now keeps its reason, which the ROM page shows next to the **Compress** button. Asking to compress again clears it. A red badge on the user menu counts the failures. Retries, cancels and clears are recorded in the audit log. Monitoring gets two more gauges, `retroxide_compressions_queued` and `retroxide_compressions_failed`. The API is under `/api/v1/jobs`, for administrators only.
+
+**Notifications:** administrators can have Retroxide tell them what it does by itself, under **Notifications** on the Profile & settings page. Each webhook has a name, a format, an address and the events it wants. Four formats are offered:
+- **JSON (signed):** any address that takes a JSON `POST`, such as a home-automation hook or a script. Each request is signed (see below).
+- **Discord:** paste a channel's webhook URL (Server Settings → Integrations → Webhooks). Messages arrive as an embed.
+- **ntfy:** the topic's address, such as `https://ntfy.sh/my-topic`, and an access token if the topic is protected.
+- **Gotify:** the server's address and an application token.
+
+| Event | When | Ticked for a new webhook |
+|---|---|---|
+| `upload.identified` | an upload became a ROM: title, platform, confidence | yes |
+| `upload.duplicate` | an upload was a ROM already in the library | yes |
+| `job.failed` | identifying a file or fetching its metadata failed for good | yes |
+| `rom.scrape_no_match` | a metadata fetch found nothing | no |
+| `disc.compressed` | a disc was compressed to CHD: bytes before, after and saved | yes |
+| `disc.compression_failed` | a compression failed, with why | yes |
+| `storage.low_space` | free space fell below `RETROXIDE_LOW_SPACE_WARNING` | yes |
+| `auth.login_failed` | someone failed to sign in | no |
+
+Free space is checked every 10 minutes against `RETROXIDE_LOW_SPACE_WARNING` (default `10GB`; `0` turns it off). It is reported once as it falls below, then again only after recovering past 110% of the warning, or after a day still below it. Set `RETROXIDE_PUBLIC_URL` to the address people open Retroxide at (such as `https://roms.example.com`) and messages link to the ROM page they are about; without it they carry no links. Messages are written in English.
+
+A JSON webhook receives `{id, event, at, actor, target, details, title, text, link}` with the headers `X-Retroxide-Event`, `X-Retroxide-Delivery` (the same for every attempt at one delivery), `X-Retroxide-Timestamp` (Unix seconds) and `X-Retroxide-Signature: sha256=<hex>`. The signature is HMAC-SHA256, keyed with the webhook's signing secret, over the timestamp, a dot, and the raw body. The secret is shown once, when the webhook is added or given a new one. To check a request, for example in Python:
+
+```python
+import hashlib, hmac, time
+
+def verify(secret: str, headers, body: bytes) -> bool:
+    timestamp = headers["X-Retroxide-Timestamp"]
+    expected = "sha256=" + hmac.new(secret.encode(), timestamp.encode() + b"." + body, hashlib.sha256).hexdigest()
+    fresh = abs(time.time() - int(timestamp)) < 300  # refuse replays
+    return fresh and hmac.compare_digest(expected, headers["X-Retroxide-Signature"])
+```
+
+Sending never holds up the action that caused the event: the event is queued, and a sender beside the background workers sends it, at most four at a time and one at a time per webhook, so each receives its events in order. Redirects are not followed and count as failures. A failed attempt is retried after 1, 2, 4, … minutes (up to 6 hours apart, or when the receiver's `Retry-After` says), 8 attempts in all, after which the delivery shows as failed and can be retried by hand. **Send test** sends a test at once and shows how it went. Each webhook lists its recent deliveries, which are kept for 14 days. Private and LAN addresses are allowed, as only administrators can add webhooks.
+
+Webhook addresses and tokens are stored encrypted with a key derived from `RETROXIDE_JWT_SECRET`; only the address's host is shown or logged. If that secret changes, the stored addresses can no longer be read: those webhooks are marked **Needs re-entering**, stop sending, and work again once their address (and token) is entered again. Monitoring gains `retroxide_webhook_deliveries_pending`, `retroxide_webhook_deliveries_failed` and `retroxide_webhook_deliveries_total{format,result}`.
+
+The API, for administrators only, is under `/api/v1/webhooks`: `GET` lists them and `POST` adds one (`name`, `format` — `generic`, `discord`, `ntfy` or `gotify` — `url`, optional `token`, `events` and `enabled`), returning `signing_secret` once for JSON webhooks. `PATCH /api/v1/webhooks/{id}` changes the fields given (a missing `url` or `token` keeps the stored one; `"token": ""` removes it), `DELETE` removes a webhook with its history, and `POST /api/v1/webhooks/{id}/rotate-secret` and `/test` do what their names say. `GET /api/v1/webhooks/{id}/deliveries` lists deliveries (`limit`, `cursor`), and `POST /api/v1/webhooks/deliveries/{id}/retry` sends a failed one again.
 
 The Library page can be sorted by title, release date, publisher, or genre with the buttons beside its title: each click cycles that order through ascending, descending, and back to the default (the order ROMs were added). ROMs without a value for the chosen field are listed last either way, and the order is kept in the page URL with the search and platform filter. Genres are scraped from libretro's genre databases (not every system has one) and can be edited on the ROM page. The API takes the same order as `sort` (`title`, `release`, `publisher`, or `genre`) and `order` (`asc` or `desc`) on `GET /api/v1/rom`; each order is paged through indexes, so large libraries sort as quickly as they list. The first page (requested without a `cursor`) also carries `total`, the number of ROMs matching the filters over every page; the Library page shows it under its title. The header's search box and platform filter work from any page and open the Library with that filter.
 
