@@ -81,6 +81,7 @@ func assembleApplication(ctx context.Context, settings config.Config, logger *sl
 			chores.Go(func() { runDiscCompression(ctx, logger, services.Discs, services.DiscsUploaded) })
 			watcher := appstorage.NewSpaceWatcher(settings.LowSpaceWarningBytes, storage.FreeSpace, services.Audit)
 			chores.Go(func() { watcher.Run(ctx) })
+			chores.Go(func() { services.WebhookSender.Run(ctx) })
 			tasks := []maintenanceTask{
 				indexPendingFiles(services.Discs),
 				expireUploadSessions(services.Uploads),
@@ -89,6 +90,7 @@ func assembleApplication(ctx context.Context, settings config.Config, logger *sl
 				backfillThumbnails(services.ROMs),
 				optimizeDatabase(repositories),
 				pruneAudit(repositories, settings.AuditRetentionDays),
+				pruneWebhookDeliveries(repositories),
 			}
 			if services.BIOSList != nil {
 				tasks = append(tasks, refreshBIOSList(services.BIOSList, services.BIOS))

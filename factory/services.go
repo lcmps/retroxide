@@ -4,6 +4,7 @@ import (
 	"context"
 	"github.com/lcmps/retroxide/application/discs"
 	"github.com/lcmps/retroxide/application/notifications"
+	"github.com/lcmps/retroxide/infrastructure/crypto"
 	"github.com/lcmps/retroxide/infrastructure/discimage"
 	"github.com/lcmps/retroxide/infrastructure/imaging"
 	"github.com/lcmps/retroxide/infrastructure/metrics"
@@ -73,6 +74,9 @@ type Services struct {
 	Audit audit.Recorder
 	// Dispatcher queues webhook deliveries of the events endpoints subscribe to.
 	Dispatcher *notifications.Dispatcher
+	// WebhookSender sends the deliveries the dispatcher queues; Sealer keeps their secrets.
+	WebhookSender *notifications.Sender
+	Sealer        *crypto.Sealer
 	// JobSubjects names what a failed job was about, for its event.
 	JobSubjects jobs.JobSubjects
 	AuditLog    *audit.Service
@@ -93,6 +97,15 @@ func NewServices(settings config.Config, repositories *persistence.Repositories,
 	}, storage.FreeSpace)
 	// Every audited action goes through one recorder, which completes the event and keeps it.
 	dispatcher := notifications.NewDispatcher(repositories, repositories, logger)
+	// Webhook addresses and tokens are sealed with a key derived from the JWT secret, which is
+	// always at least 32 characters, so the sealer cannot fail to be made.
+	sealer, err := crypto.NewSealer(settings.JWTSecret)
+	if err != nil {
+		panic(err)
+	}
+	sender := notifications.NewSender(repositories, repositories, sealer, notifications.Formatter{PublicURL: settings.PublicURL}, logger).
+		OnAttempt(registry.CountWebhookDelivery)
+	dispatcher.OnQueued(sender.Wake)
 	recorder := audit.Fanout(logger, repositories, audit.NewStoreRecorder(repositories, logger), dispatcher)
 	uploadAudit := metrics.NewCountingAudit(observability.NewAuditLogger(logger).WithRecorder(recorder), registry)
 	// Authenticated requests read the user's role and token version from a short cache; the
@@ -116,6 +129,8 @@ func NewServices(settings config.Config, repositories *persistence.Repositories,
 		Audit:         recorder,
 		JobSubjects:   repositories,
 		Dispatcher:    dispatcher,
+		WebhookSender: sender,
+		Sealer:        sealer,
 		AuditLog:      audit.NewService(repositories),
 		Jobs:          jobs.NewAdmin(repositories, discService, wakeCompressor).WithAudit(recorder),
 		ImageLinks:    imageLinks,
