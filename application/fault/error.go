@@ -25,6 +25,7 @@ const (
 	CodeUpstreamUnavailable  Code = "upstream_unavailable"
 	CodeRateLimited          Code = "rate_limited"
 	CodeInsufficientStorage  Code = "insufficient_storage"
+	CodeStorageOffline       Code = "storage_offline"
 	CodeInternal             Code = "internal_error"
 )
 
@@ -51,6 +52,9 @@ func Unauthorized() *Error             { return &Error{Code: CodeUnauthorized, M
 func Forbidden() *Error                { return &Error{Code: CodeForbidden, Message: "forbidden"} }
 func NotFound() *Error                 { return &Error{Code: CodeNotFound, Message: "not found"} }
 func Conflict() *Error                 { return &Error{Code: CodeConflict, Message: "conflict"} }
+
+// ConflictBecause reports a request the current state does not allow, with why.
+func ConflictBecause(message string) *Error { return &Error{Code: CodeConflict, Message: message} }
 
 // NotCancellable reports work that cannot be stopped, with why.
 func NotCancellable(message string) *Error { return &Error{Code: CodeNotCancellable, Message: message} }
@@ -104,6 +108,12 @@ func UpstreamUnavailable(message string, cause error) *Error {
 // InsufficientStorage reports that the server's disk cannot hold the content.
 func InsufficientStorage() *Error {
 	return &Error{Code: CodeInsufficientStorage, Message: "the server does not have enough free disk space"}
+}
+
+// StorageOffline reports content kept on a volume that cannot be reached, such as a network
+// share that is not mounted. It is not missing: it comes back with the volume.
+func StorageOffline(volume string) *Error {
+	return &Error{Code: CodeStorageOffline, Message: fmt.Sprintf("the storage %q holding this content is offline", volume)}
 }
 
 func RateLimited() *Error {

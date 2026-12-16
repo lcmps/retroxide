@@ -233,6 +233,8 @@ func TestRouterRegistersEveryMountedRustRoute(t *testing.T) {
 		"GET /api/v1/webhooks", "POST /api/v1/webhooks", "PATCH /api/v1/webhooks/:id", "DELETE /api/v1/webhooks/:id",
 		"POST /api/v1/webhooks/:id/rotate-secret", "POST /api/v1/webhooks/:id/test", "GET /api/v1/webhooks/:id/deliveries",
 		"POST /api/v1/webhooks/deliveries/:id/retry",
+		"GET /api/v1/storage", "GET /api/v1/storage/history", "POST /api/v1/storage/volumes", "PATCH /api/v1/storage/volumes/:id",
+		"DELETE /api/v1/storage/volumes/:id", "POST /api/v1/storage/volumes/:id/drain", "POST /api/v1/storage/volumes/:id/undrain",
 		"GET /api/v1/me", "PATCH /api/v1/me", "GET /api/v1/settings", "PATCH /api/v1/settings", "GET /api/v1/appearance",
 	}
 	for _, route := range want {

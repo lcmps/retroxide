@@ -158,3 +158,33 @@ func TestRegistryCachesCountsBriefly(t *testing.T) {
 		t.Fatalf("scrape after a failure ran the queries %d times:\n%s", calls, got)
 	}
 }
+
+func TestRegistryReportsStorageVolumes(t *testing.T) {
+	registry := NewRegistry(nil, nil).WithStorage(func() []StorageVolume {
+		return []StorageVolume{
+			{ID: "main", Online: true, Measured: true, Counted: true, Total: 1000, Free: 400, ROM: 500, Image: 20, Other: 80},
+			{ID: "vol_nas", Online: false},
+		}
+	})
+	var out strings.Builder
+	if err := registry.Write(context.Background(), &out); err != nil {
+		t.Fatal(err)
+	}
+	body := out.String()
+	for _, line := range []string{
+		`retroxide_storage_volume_online{volume="main"} 1`,
+		`retroxide_storage_volume_online{volume="vol_nas"} 0`,
+		`retroxide_storage_bytes{volume="main",kind="total"} 1000`,
+		`retroxide_storage_bytes{volume="main",kind="free"} 400`,
+		`retroxide_storage_bytes{volume="main",kind="rom"} 500`,
+		`retroxide_storage_bytes{volume="main",kind="image"} 20`,
+		`retroxide_storage_bytes{volume="main",kind="other"} 80`,
+	} {
+		if !strings.Contains(body, line+"\n") {
+			t.Errorf("metrics lack %q:\n%s", line, body)
+		}
+	}
+	if strings.Contains(body, `volume="vol_nas",kind`) {
+		t.Errorf("an unmeasured volume reported sizes:\n%s", body)
+	}
+}

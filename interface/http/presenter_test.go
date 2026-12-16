@@ -2,6 +2,7 @@ package http
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"regexp"
 	"testing"
@@ -31,6 +32,7 @@ func TestPresentErrorPreservesConflictAndHidesInternalDetails(t *testing.T) {
 		{name: "duplicate rom", err: fault.ROMAlreadyExists(fileID, sha256), status: 409, code: "rom_already_exists", message: "rom already exists", fileID: &fileID, sha256: &sha256},
 		{name: "internal error hides cause", err: fault.Internal(assertionError{}), status: 500, code: "internal_error", message: "internal error"},
 		{name: "not found", err: fault.NotFound(), status: 404, code: "not_found", message: "not found"},
+		{name: "storage offline", err: fmt.Errorf("opening: %w", fault.StorageOffline("NAS")), status: 503, code: "storage_offline", message: `the storage "NAS" holding this content is offline`},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

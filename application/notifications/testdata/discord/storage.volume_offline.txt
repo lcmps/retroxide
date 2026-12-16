@@ -1,0 +1,15 @@
+POST https://hooks.example.com/in
+Content-Type: application/json
+User-Agent: Retroxide-Webhook/1
+
+{
+  "embeds": [
+    {
+      "color": 14237503,
+      "description": "The storage \"NAS\" is offline (it is not mounted). Its files cannot be downloaded, and new files go elsewhere, until it is back.",
+      "timestamp": "2026-12-16T09:30:00Z",
+      "title": "Storage offline"
+    }
+  ],
+  "username": "Retroxide"
+}

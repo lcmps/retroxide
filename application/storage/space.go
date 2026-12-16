@@ -17,9 +17,9 @@ const (
 	lowSpaceRepeat = 24 * time.Hour
 )
 
-// SpaceWatcher records storage.low_space when free space falls below a threshold: once as it
-// falls, then again only after it has recovered past 110% of the threshold, or after a day
-// still below it.
+// SpaceWatcher records storage.low_space when the room left for new files, across every
+// storage volume taking them, falls below a threshold: once as it falls, then again only after
+// it has recovered past 110% of the threshold, or after a day still below it.
 type SpaceWatcher struct {
 	threshold int64
 	free      func() (int64, bool)

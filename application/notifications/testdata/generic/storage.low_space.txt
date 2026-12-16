@@ -3,7 +3,7 @@ Content-Type: application/json
 User-Agent: Retroxide-Webhook/1
 X-Retroxide-Delivery: 42
 X-Retroxide-Event: storage.low_space
-X-Retroxide-Signature: sha256=880a7b7fa47e2bcae57af513dfc9f6b3959f8b3c456e2aff4aa848fde1b38a0c
+X-Retroxide-Signature: sha256=9e8184132dfb2fbd6737ab4e5a74299649184f77b6d39ce1b5546115b2f64ffc
 X-Retroxide-Timestamp: 1797413400
 
 {
@@ -20,6 +20,6 @@ X-Retroxide-Timestamp: 1797413400
   "target": {
     "type": "storage"
   },
-  "text": "Only 5 GB is free on the storage disk (the warning is below 10 GB).",
+  "text": "Only 5 GB is left for new files in storage (the warning is below 10 GB).",
   "title": "Low disk space"
 }

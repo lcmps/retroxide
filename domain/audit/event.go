@@ -69,6 +69,18 @@ const (
 	ActionDiscCompressed        = "disc.compressed"
 	ActionDiscCompressionFailed = "disc.compression_failed"
 	ActionStorageLowSpace       = "storage.low_space"
+	// A storage volume went offline (such as a share no longer mounted) or came back.
+	ActionStorageVolumeOffline = "storage.volume_offline"
+	ActionStorageVolumeOnline  = "storage.volume_online"
+	// A drain moved every file off a volume.
+	ActionStorageDrainFinished = "storage.drain_finished"
+
+	// Done by administrators to storage volumes.
+	ActionStorageVolumeAdded   = "storage.volume_added"
+	ActionStorageVolumeUpdated = "storage.volume_updated"
+	ActionStorageVolumeRemoved = "storage.volume_removed"
+	ActionStorageDrainStarted  = "storage.drain_started"
+	ActionStorageDrainStopped  = "storage.drain_stopped"
 
 	ActionWebhookCreated = "webhook.created"
 	ActionWebhookUpdated = "webhook.updated"

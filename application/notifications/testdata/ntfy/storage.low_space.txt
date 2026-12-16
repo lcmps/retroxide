@@ -6,4 +6,4 @@ Tags: warning
 Title: Low disk space
 User-Agent: Retroxide-Webhook/1
 
-Only 5 GB is free on the storage disk (the warning is below 10 GB).
+Only 5 GB is left for new files in storage (the warning is below 10 GB).

@@ -35,6 +35,26 @@ type message struct {
 	Fields   []field
 }
 
+// offlineReasons says why a storage volume is offline, by its health reason.
+var offlineReasons = map[string]string{
+	"missing":      "its folder is missing",
+	"no_marker":    "it is not mounted",
+	"wrong_marker": "its folder holds another storage",
+	"read_only":    "it cannot be written to",
+	"error":        "it cannot be read",
+}
+
+// storageName is the name of the storage volume an event is about.
+func storageName(event auditdomain.Event) string {
+	if event.TargetName != "" {
+		return event.TargetName
+	}
+	if name, ok := event.Details["name"].(string); ok && name != "" {
+		return name
+	}
+	return "storage"
+}
+
 // describe puts event into words. publicURL, when set, is where links point.
 func describe(event auditdomain.Event, publicURL string) message {
 	details := event.Details
@@ -99,7 +119,26 @@ func describe(event auditdomain.Event, publicURL string) message {
 		msg.Title, msg.Tags, msg.Priority = "Low disk space", []string{"warning"}, PriorityHigh
 		free, _ := number(details, "free_bytes")
 		threshold, _ := number(details, "threshold_bytes")
-		msg.Text = "Only " + humanBytes(free) + " is free on the storage disk (the warning is below " + humanBytes(threshold) + ")."
+		msg.Text = "Only " + humanBytes(free) + " is left for new files in storage (the warning is below " + humanBytes(threshold) + ")."
+	case auditdomain.ActionStorageVolumeOffline:
+		msg.Title, msg.Tags, msg.Priority = "Storage offline", []string{"warning"}, PriorityHigh
+		msg.Text = "The storage " + strconv.Quote(storageName(event)) + " is offline"
+		if why := offlineReasons[text(details, "reason")]; why != "" {
+			msg.Text += " (" + why + ")"
+		}
+		msg.Text += ". Its files cannot be downloaded, and new files go elsewhere, until it is back."
+	case auditdomain.ActionStorageVolumeOnline:
+		msg.Title, msg.Tags = "Storage back online", []string{"white_check_mark"}
+		msg.Text = "The storage " + strconv.Quote(storageName(event)) + " is back online."
+	case auditdomain.ActionStorageDrainFinished:
+		msg.Title, msg.Tags = "Storage drained", []string{"package"}
+		msg.Text = "Every file was moved off the storage " + strconv.Quote(storageName(event)) + "; it can now be removed."
+		if files, ok := number(details, "files"); ok {
+			msg.Fields = append(msg.Fields, field{"Files moved", strconv.FormatInt(files, 10)})
+		}
+		if bytes, ok := number(details, "bytes"); ok {
+			msg.Fields = append(msg.Fields, field{"Size", humanBytes(bytes)})
+		}
 	case auditdomain.ActionLoginFailed:
 		msg.Title, msg.Tags = "Failed sign-in", []string{"lock"}
 		msg.Text = "A sign-in failed."

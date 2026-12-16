@@ -1,0 +1,9 @@
+POST https://hooks.example.com/in
+Authorization: Bearer tok_123
+Content-Type: text/plain; charset=utf-8
+Priority: 4
+Tags: warning
+Title: Storage offline
+User-Agent: Retroxide-Webhook/1
+
+The storage "NAS" is offline (it is not mounted). Its files cannot be downloaded, and new files go elsewhere, until it is back.

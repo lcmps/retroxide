@@ -539,3 +539,76 @@ export type WebhookTestResult = {
   status?: number;
   error?: string;
 };
+
+export type StorageVolumeState = 'active' | 'draining' | 'retired';
+
+/** How far moving a volume's files onto the others has got. */
+export type StorageDrain = {
+  moved: number;
+  moved_bytes: number;
+  left: number;
+  left_bytes: number;
+  failed: number;
+  last_error?: string;
+  /** Why the move is waiting: no_room, offline or error. */
+  paused?: string;
+  done: boolean;
+};
+
+/** One storage volume, with its space and what fills it. */
+export type StorageVolume = {
+  id: string;
+  name: string;
+  path: string;
+  main: boolean;
+  position: number;
+  state: StorageVolumeState;
+  online: boolean;
+  /** Why it is offline: missing, no_marker, wrong_marker, read_only or error. */
+  reason?: string;
+  measured: boolean;
+  total_bytes: number;
+  free_bytes: number;
+  reserve_bytes: number;
+  system_reserve_bytes: number;
+  room_bytes: number;
+  rom_bytes: number;
+  image_bytes: number;
+  other_bytes: number;
+  files: number;
+  measured_at: string | null;
+  drain: StorageDrain | null;
+};
+
+export type StoragePlatformUsage = {
+  platform: string;
+  name: string;
+  bytes: number;
+  files: number;
+};
+
+export type StorageSnapshot = {
+  volumes: StorageVolume[];
+  platforms: StoragePlatformUsage[];
+  /** Space left for new files on every volume together; null until measured. */
+  room_for_new_files: number | null;
+};
+
+/** One volume's space on one day. */
+export type StorageHistoryPoint = {
+  day: string;
+  volume_id: string;
+  total_bytes: number;
+  free_bytes: number;
+  rom_bytes: number;
+  image_bytes: number;
+  other_bytes: number;
+};
+
+/** The fields to change; missing ones are kept. */
+export type StorageVolumeInput = {
+  name?: string;
+  path?: string;
+  reserve_bytes?: number;
+  position?: number;
+};

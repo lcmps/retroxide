@@ -1,4 +1,4 @@
-import type { AuditEvent, BulkPreview, BulkResult, BulkSkipCode, AuditPage, CancelOutcome, JobItem, JobKind, JobsPage, JobState, JobsSummary, RomListResponse, SessionResponse, UploadAcceptedResponse, Webhook, WebhookDelivery, WebhookDeliveryPage, WebhookTestResult } from './types';
+import type { AuditEvent, BulkPreview, BulkResult, BulkSkipCode, AuditPage, CancelOutcome, JobItem, JobKind, JobsPage, JobState, JobsSummary, RomListResponse, SessionResponse, UploadAcceptedResponse, Webhook, WebhookDelivery, WebhookDeliveryPage, WebhookTestResult, StorageHistoryPoint, StorageSnapshot, StorageVolume } from './types';
 
 function asRecord(value: unknown): Record<string, unknown> | null {
 	return value && typeof value === 'object' && !Array.isArray(value)
@@ -246,4 +246,85 @@ export function parseWebhookTestResult(value: unknown): WebhookTestResult {
 		throw new Error('Invalid webhook test response');
 	}
 	return payload as WebhookTestResult;
+}
+
+const VOLUME_STATES = ['active', 'draining', 'retired'] as const;
+
+function isByteCount(value: unknown): value is number {
+	return typeof value === 'number' && Number.isFinite(value);
+}
+
+function parseStorageVolume(value: unknown): StorageVolume {
+	const item = asRecord(value);
+	const drain = item ? asRecord(item.drain) : null;
+	if (
+		!item ||
+		![item.id, item.name, item.path].every((field) => typeof field === 'string') ||
+		![item.main, item.online, item.measured].every((field) => typeof field === 'boolean') ||
+		!(VOLUME_STATES as readonly unknown[]).includes(item.state) ||
+		typeof item.position !== 'number' ||
+		!optionalString(item.reason) ||
+		![
+			item.total_bytes,
+			item.free_bytes,
+			item.reserve_bytes,
+			item.system_reserve_bytes,
+			item.room_bytes,
+			item.rom_bytes,
+			item.image_bytes,
+			item.other_bytes,
+			item.files
+		].every(isByteCount) ||
+		!(item.measured_at === null || typeof item.measured_at === 'string') ||
+		!(
+			item.drain === null ||
+			(drain &&
+				[drain.moved, drain.moved_bytes, drain.left, drain.left_bytes, drain.failed].every(isByteCount) &&
+				typeof drain.done === 'boolean' &&
+				optionalString(drain.paused) &&
+				optionalString(drain.last_error))
+		)
+	) {
+		throw new Error('Invalid storage response');
+	}
+	return item as StorageVolume;
+}
+
+export function parseStorageSnapshot(value: unknown): StorageSnapshot {
+	const payload = asRecord(value);
+	if (
+		!payload ||
+		!Array.isArray(payload.volumes) ||
+		!Array.isArray(payload.platforms) ||
+		!(payload.room_for_new_files === null || isByteCount(payload.room_for_new_files))
+	) {
+		throw new Error('Invalid storage response');
+	}
+	const platforms = payload.platforms.map((entry) => {
+		const item = asRecord(entry);
+		if (!item || typeof item.platform !== 'string' || typeof item.name !== 'string' || !isByteCount(item.bytes) || !isByteCount(item.files)) {
+			throw new Error('Invalid storage response');
+		}
+		return { platform: item.platform, name: item.name, bytes: item.bytes, files: item.files };
+	});
+	return { volumes: payload.volumes.map(parseStorageVolume), platforms, room_for_new_files: payload.room_for_new_files };
+}
+
+export function parseStorageHistory(value: unknown): StorageHistoryPoint[] {
+	const payload = asRecord(value);
+	if (!payload || !Array.isArray(payload.items)) {
+		throw new Error('Invalid storage history response');
+	}
+	return payload.items.map((entry) => {
+		const item = asRecord(entry);
+		if (
+			!item ||
+			typeof item.day !== 'string' ||
+			typeof item.volume_id !== 'string' ||
+			![item.total_bytes, item.free_bytes, item.rom_bytes, item.image_bytes, item.other_bytes].every(isByteCount)
+		) {
+			throw new Error('Invalid storage history response');
+		}
+		return item as StorageHistoryPoint;
+	});
 }

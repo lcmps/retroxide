@@ -1,0 +1,27 @@
+POST https://hooks.example.com/in
+Content-Type: application/json
+User-Agent: Retroxide-Webhook/1
+X-Retroxide-Delivery: 42
+X-Retroxide-Event: storage.volume_offline
+X-Retroxide-Signature: sha256=f2f4e7eea95024f9055530832bc71edc2b7f78d4b593218d9fc10292552bb870
+X-Retroxide-Timestamp: 1797413400
+
+{
+  "actor": {
+    "kind": "system"
+  },
+  "at": "2026-12-16T09:30:00Z",
+  "details": {
+    "name": "NAS",
+    "reason": "no_marker"
+  },
+  "event": "storage.volume_offline",
+  "id": "42",
+  "target": {
+    "id": "vol_1",
+    "name": "NAS",
+    "type": "storage"
+  },
+  "text": "The storage \"NAS\" is offline (it is not mounted). Its files cannot be downloaded, and new files go elsewhere, until it is back.",
+  "title": "Storage offline"
+}

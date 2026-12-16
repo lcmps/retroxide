@@ -278,6 +278,43 @@ type WebhookDeliveryModel struct {
 
 func (WebhookDeliveryModel) TableName() string { return "webhook_delivery" }
 
+type StorageVolumeModel struct {
+	ID           string `gorm:"column:id;primaryKey;size:64"`
+	Name         string `gorm:"column:name;not null;size:255"`
+	Path         string `gorm:"column:path;not null;type:text"`
+	Position     int    `gorm:"column:position;not null"`
+	State        string `gorm:"column:state;not null;size:16"`
+	ReserveBytes int64  `gorm:"column:reserve_bytes;not null"`
+	CreatedAt    string `gorm:"column:created_at;not null;autoCreateTime:false"`
+	UpdatedAt    string `gorm:"column:updated_at;not null;autoUpdateTime:false"`
+}
+
+func (StorageVolumeModel) TableName() string { return "storage_volume" }
+
+// StorageObjectModel records a stored file that is not on the main volume; a key without a row
+// is on the main volume.
+type StorageObjectModel struct {
+	Key           string `gorm:"column:storage_key;primaryKey;size:67"`
+	VolumeID      string `gorm:"column:volume_id;not null;size:64"`
+	Size          int64  `gorm:"column:size;not null"`
+	PendingDelete bool   `gorm:"column:pending_delete;not null"`
+	PlacedAt      string `gorm:"column:placed_at;not null;autoCreateTime:false"`
+}
+
+func (StorageObjectModel) TableName() string { return "storage_object" }
+
+type StorageSampleModel struct {
+	Day        string `gorm:"column:day;primaryKey;size:10"`
+	VolumeID   string `gorm:"column:volume_id;primaryKey;size:64"`
+	TotalBytes int64  `gorm:"column:total_bytes;not null"`
+	FreeBytes  int64  `gorm:"column:free_bytes;not null"`
+	ROMBytes   int64  `gorm:"column:rom_bytes;not null"`
+	ImageBytes int64  `gorm:"column:image_bytes;not null"`
+	OtherBytes int64  `gorm:"column:other_bytes;not null"`
+}
+
+func (StorageSampleModel) TableName() string { return "storage_sample" }
+
 type SchemaMigrationModel struct {
 	Version   uint64 `gorm:"column:version;primaryKey"`
 	Name      string `gorm:"column:name;not null;size:255"`

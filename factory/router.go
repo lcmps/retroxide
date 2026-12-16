@@ -37,6 +37,7 @@ func NewRouter(settings config.Config, services *Services, logger *slog.Logger) 
 		Audit:         services.AuditLog,
 		Jobs:          services.Jobs,
 		Webhooks:      services.Webhooks,
+		Storage:       services.StorageAdmin,
 		Bulk:          services.Bulk,
 		BulkDownloads: auth.NewBulkDownloadSigner(settings.JWTSecret, bulkDownloadLifetime),
 		Settings:      appsettings.NewService(config.NewSettingsStore(config.FilePath(config.ProcessLookup), config.ProcessLookup, settings)).WithAudit(services.Audit),

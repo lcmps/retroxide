@@ -77,6 +77,10 @@ const ERROR_TRANSLATIONS: Record<string, { key: string; fallback: string }> = {
 	conflict: {
 		key: 'common.errors.generic',
 		fallback: 'Something went wrong'
+	},
+	storage_offline: {
+		key: 'storage.errors.offline',
+		fallback: 'The file is on a storage that is offline. Try again once it is back.'
 	}
 };
 

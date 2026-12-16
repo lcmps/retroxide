@@ -1,0 +1,9 @@
+POST https://hooks.example.com/in
+Authorization: Bearer tok_123
+Content-Type: text/plain; charset=utf-8
+Priority: 3
+Tags: white_check_mark
+Title: Storage back online
+User-Agent: Retroxide-Webhook/1
+
+The storage "NAS" is back online.
