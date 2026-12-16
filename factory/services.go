@@ -3,6 +3,7 @@ package factory
 import (
 	"context"
 	"github.com/lcmps/retroxide/application/discs"
+	"github.com/lcmps/retroxide/application/notifications"
 	"github.com/lcmps/retroxide/infrastructure/discimage"
 	"github.com/lcmps/retroxide/infrastructure/imaging"
 	"github.com/lcmps/retroxide/infrastructure/metrics"
@@ -70,6 +71,8 @@ type Services struct {
 	Share *share.Service
 	// Audit records audited actions; AuditLog reads them back for administrators.
 	Audit audit.Recorder
+	// Dispatcher queues webhook deliveries of the events endpoints subscribe to.
+	Dispatcher *notifications.Dispatcher
 	// JobSubjects names what a failed job was about, for its event.
 	JobSubjects jobs.JobSubjects
 	AuditLog    *audit.Service
@@ -89,7 +92,8 @@ func NewServices(settings config.Config, repositories *persistence.Repositories,
 		return metrics.Counts(counts), err
 	}, storage.FreeSpace)
 	// Every audited action goes through one recorder, which completes the event and keeps it.
-	recorder := audit.Fanout(logger, repositories, audit.NewStoreRecorder(repositories, logger))
+	dispatcher := notifications.NewDispatcher(repositories, repositories, logger)
+	recorder := audit.Fanout(logger, repositories, audit.NewStoreRecorder(repositories, logger), dispatcher)
 	uploadAudit := metrics.NewCountingAudit(observability.NewAuditLogger(logger).WithRecorder(recorder), registry)
 	// Authenticated requests read the user's role and token version from a short cache; the
 	// services that change users clear it, so a logout or role change still applies at once.
@@ -111,6 +115,7 @@ func NewServices(settings config.Config, repositories *persistence.Repositories,
 	services := &Services{
 		Audit:         recorder,
 		JobSubjects:   repositories,
+		Dispatcher:    dispatcher,
 		AuditLog:      audit.NewService(repositories),
 		Jobs:          jobs.NewAdmin(repositories, discService, wakeCompressor).WithAudit(recorder),
 		ImageLinks:    imageLinks,

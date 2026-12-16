@@ -662,4 +662,8 @@ func TestMySQLWebhookEndpoints(t *testing.T) {
 		t.Fatal(err)
 	}
 	exerciseWebhookEndpoints(t, ctx, NewRepositories(db))
+	if err := db.Exec("DELETE FROM webhook_delivery").Error; err != nil {
+		t.Fatal(err)
+	}
+	exerciseWebhookDeliveries(t, ctx, NewRepositories(db))
 }
