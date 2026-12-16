@@ -94,6 +94,19 @@ func exerciseWebhookDeliveries(t *testing.T, ctx context.Context, repositories *
 		t.Fatalf("delivered = %+v", delivered.Items)
 	}
 
+	latest, err := repositories.LatestDeliveries(ctx)
+	if err != nil || len(latest) != 3 || latest["a"].Event.TargetName != "A2" || latest["c"].Status != notificationsdomain.StatusDelivered {
+		t.Fatalf("latest = %+v, %v", latest, err)
+	}
+	// A test sent at once is stored as it ended.
+	sentAt := now.Add(time.Hour)
+	if err := repositories.EnqueueDeliveries(ctx, []notificationsdomain.Delivery{{EndpointID: "d", Event: event("T"), Attempt: 1,
+		Status: notificationsdomain.StatusFailed, LastStatus: 404, LastError: "404 Not Found", NextAt: sentAt, CreatedAt: sentAt}}); err != nil {
+		t.Fatal(err)
+	}
+	if latest, _ := repositories.LatestDeliveries(ctx); latest["d"].LastStatus != 404 || latest["d"].LastError != "404 Not Found" || latest["d"].Attempt != 1 {
+		t.Fatalf("test delivery = %+v", latest["d"])
+	}
 	if retried, err := repositories.RetryDelivery(ctx, claimed[0].ID, later); !retried || err != nil {
 		t.Fatalf("retry = %v, %v", retried, err)
 	}

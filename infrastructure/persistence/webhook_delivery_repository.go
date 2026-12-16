@@ -51,11 +51,17 @@ func (repositories *Repositories) EnqueueDeliveries(ctx context.Context, deliver
 		if status == "" {
 			status = notificationsdomain.StatusPending
 		}
-		models = append(models, WebhookDeliveryModel{
+		model := WebhookDeliveryModel{
 			EndpointID: delivery.EndpointID, EventAction: event.Action, Payload: string(payload), Attempt: delivery.Attempt,
 			Status: string(status), NextAt: delivery.NextAt.UTC().Format(sqlTimestampLayout),
-			CreatedAt: delivery.CreatedAt.UTC().Format(sqlTimestampLayout),
-		})
+			CreatedAt: delivery.CreatedAt.UTC().Format(sqlTimestampLayout), LastStatus: optionalCode(delivery.LastStatus),
+			LastError: optionalText(delivery.LastError),
+		}
+		if delivery.DeliveredAt != nil {
+			deliveredAt := delivery.DeliveredAt.UTC().Format(sqlTimestampLayout)
+			model.DeliveredAt = &deliveredAt
+		}
+		models = append(models, model)
 	}
 	if err := repositories.DB.WithContext(ctx).Create(&models).Error; err != nil {
 		return databaseError("queueing webhook deliveries", err)
@@ -184,6 +190,25 @@ func (repositories *Repositories) ListDeliveries(ctx context.Context, filter not
 	}
 	page.Items = items
 	return page, nil
+}
+
+// LatestDeliveries returns each endpoint's newest delivery, by endpoint id.
+func (repositories *Repositories) LatestDeliveries(ctx context.Context) (map[string]notificationsdomain.Delivery, error) {
+	db := repositories.DB.WithContext(ctx)
+	var models []WebhookDeliveryModel
+	newest := db.Model(&WebhookDeliveryModel{}).Select("MAX(id)").Group("endpoint_id")
+	if err := db.Where("id IN (?)", newest).Find(&models).Error; err != nil {
+		return nil, databaseError("reading the latest webhook deliveries", err)
+	}
+	deliveries, err := deliveriesFromModels(models)
+	if err != nil {
+		return nil, err
+	}
+	latest := make(map[string]notificationsdomain.Delivery, len(deliveries))
+	for _, delivery := range deliveries {
+		latest[delivery.EndpointID] = delivery
+	}
+	return latest, nil
 }
 
 // DeleteDeliveriesBefore deletes deliveries created before cutoff and returns how many.

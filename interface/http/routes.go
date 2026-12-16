@@ -18,4 +18,5 @@ func registerRoutes(api *gin.RouterGroup, dependencies Dependencies, options Opt
 	registerAuditRoutes(api, dependencies.Audit)
 	registerJobsRoutes(api, dependencies.Jobs)
 	registerBulkRoutes(api, dependencies.Bulk, dependencies.BulkDownloads)
+	registerWebhookRoutes(api, dependencies.Webhooks)
 }

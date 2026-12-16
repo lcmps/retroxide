@@ -76,7 +76,9 @@ type Services struct {
 	Dispatcher *notifications.Dispatcher
 	// WebhookSender sends the deliveries the dispatcher queues; Sealer keeps their secrets.
 	WebhookSender *notifications.Sender
-	Sealer        *crypto.Sealer
+	// Webhooks lets administrators manage webhook endpoints.
+	Webhooks *notifications.Admin
+	Sealer   *crypto.Sealer
 	// JobSubjects names what a failed job was about, for its event.
 	JobSubjects jobs.JobSubjects
 	AuditLog    *audit.Service
@@ -130,6 +132,7 @@ func NewServices(settings config.Config, repositories *persistence.Repositories,
 		JobSubjects:   repositories,
 		Dispatcher:    dispatcher,
 		WebhookSender: sender,
+		Webhooks:      notifications.NewAdmin(repositories, sealer, sender, dispatcher).WithAudit(recorder),
 		Sealer:        sealer,
 		AuditLog:      audit.NewService(repositories),
 		Jobs:          jobs.NewAdmin(repositories, discService, wakeCompressor).WithAudit(recorder),

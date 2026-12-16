@@ -106,6 +106,9 @@ func describe(event auditdomain.Event, publicURL string) message {
 		if identifier := text(details, "identifier"); identifier != "" {
 			msg.Text = "A sign-in as " + identifier + " failed."
 		}
+	case TestAction:
+		msg.Title, msg.Tags = "Test notification", []string{"bell"}
+		msg.Text = "This is a test from Retroxide. If you can read it, the webhook works."
 	default:
 		msg.Title, msg.Text = event.Action, event.Action
 		if event.TargetName != "" {
@@ -122,6 +125,8 @@ func link(event auditdomain.Event, publicURL string) string {
 		return ""
 	}
 	switch {
+	case event.Action == TestAction:
+		return publicURL
 	case event.TargetType == auditdomain.TargetROM && event.TargetID != "":
 		return publicURL + "/rom/" + url.PathEscape(event.TargetID)
 	case event.Action == auditdomain.ActionJobFailed:
