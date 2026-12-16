@@ -243,6 +243,12 @@ func TestCompletenessSpeed(t *testing.T) {
 		}
 	}
 	collection := appdat.NewCollection(repositories, repositories)
+	// The query plans this guards against took tens of seconds; the race detector's slowdown
+	// gets a wider budget that still catches them.
+	budget := 200 * time.Millisecond
+	if raceDetector {
+		budget = 5 * time.Second
+	}
 	for _, requester := range []identity.Requester{datAdmin, memberA} {
 		started := time.Now()
 		results, err := collection.Completeness(ctx, requester, appdat.CompletenessQuery{})
@@ -250,15 +256,15 @@ func TestCompletenessSpeed(t *testing.T) {
 		if err != nil || len(results) != 1 || results[0].Owned != 5000 || results[0].Total != 15000 {
 			t.Fatalf("completeness = %+v, %v", results, err)
 		}
-		if elapsed > 200*time.Millisecond {
-			t.Errorf("completeness took %s, want under 200ms", elapsed)
+		if elapsed > budget {
+			t.Errorf("completeness took %s, want under %s", elapsed, budget)
 		}
 		started = time.Now()
 		if page, err := collection.Missing(ctx, requester, appdat.CompletenessQuery{Platform: "gba"}); err != nil || len(page.Items) != 50 {
 			t.Fatalf("missing = %d, %v", len(page.Items), err)
 		}
-		if elapsed := time.Since(started); elapsed > 200*time.Millisecond {
-			t.Errorf("missing list took %s, want under 200ms", elapsed)
+		if elapsed := time.Since(started); elapsed > budget {
+			t.Errorf("missing list took %s, want under %s", elapsed, budget)
 		}
 	}
 }
