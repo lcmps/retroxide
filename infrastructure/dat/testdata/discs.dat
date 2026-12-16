@@ -1,0 +1,20 @@
+clrmamepro (
+	name "Sony - PlayStation"
+	version "1.0"
+)
+game (
+	name "Gamma Saga (Europe) (Disc 1)"
+	rom ( name "Gamma Saga (Europe) (Disc 1).cue" size 300 crc 3A3B3C3D sha1 4444444444444444444444444444444444444444 )
+	rom ( name "Gamma Saga (Europe) (Disc 1) (Track 1).bin" size 1000000 crc 4A4B4C4D sha1 5555555555555555555555555555555555555555 )
+	rom ( name "Gamma Saga (Europe) (Disc 1) (Track 2).bin" size 2000000 crc 5A5B5C5D sha1 6666666666666666666666666666666666666666 )
+)
+game (
+	name "Gamma Saga (Europe) (Disc 2)"
+	serial "SLES-00001"
+	rom ( name "Gamma Saga (Europe) (Disc 2).bin" size 700 crc 6A6B6C6D sha1 9999999999999999999999999999999999999999 serial "SLES-00001" )
+)
+game (
+	name "Gamma Saga (Europe) (Disc 2)"
+	serial "SLES-00001-1"
+	rom ( name "Gamma Saga (Europe) (Disc 2).bin" size 700 crc 6A6B6C6D sha1 9999999999999999999999999999999999999999 serial "SLES-00001-1" )
+)
