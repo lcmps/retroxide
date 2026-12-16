@@ -71,7 +71,7 @@ var notifiable = []struct {
 	{auditdomain.ActionStorageLowSpace, true},
 	{auditdomain.ActionStorageVolumeOffline, true},
 	{auditdomain.ActionStorageVolumeOnline, true},
-	{auditdomain.ActionStorageDrainFinished, true},
+	{auditdomain.ActionStorageDrainFinished, false},
 	{auditdomain.ActionLoginFailed, false},
 }
 
