@@ -1,0 +1,26 @@
+POST https://hooks.example.com/in
+Content-Type: application/json
+User-Agent: Retroxide-Webhook/1
+X-Retroxide-Delivery: 42
+X-Retroxide-Event: upload.duplicate
+X-Retroxide-Signature: sha256=1dc5370db879a5a538ae540233c861b89d4b00504859198fdfae5c9013bffce9
+X-Retroxide-Timestamp: 1797413400
+
+{
+  "actor": {
+    "kind": "user",
+    "name": "player@example.com"
+  },
+  "at": "2026-12-16T09:30:00Z",
+  "details": {
+    "sha256_prefix": "ab12cd34"
+  },
+  "event": "upload.duplicate",
+  "id": "42",
+  "target": {
+    "id": "rf_1",
+    "type": "rom_file"
+  },
+  "text": "player@example.com uploaded a file already in the library, so it was not added again.",
+  "title": "Duplicate upload"
+}

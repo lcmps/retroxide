@@ -1,0 +1,22 @@
+POST https://hooks.example.com/in
+Content-Type: application/json
+User-Agent: Retroxide-Webhook/1
+X-Retroxide-Delivery: 42
+X-Retroxide-Event: auth.login_failed
+X-Retroxide-Signature: sha256=26165ed571091a2f25b7c9dcce5e7345d20036afe64923ad4b4fdd761cc0e64f
+X-Retroxide-Timestamp: 1797413400
+
+{
+  "actor": {
+    "kind": "anonymous"
+  },
+  "at": "2026-12-16T09:30:00Z",
+  "details": {
+    "identifier": "admin"
+  },
+  "event": "auth.login_failed",
+  "id": "42",
+  "link": "https://roms.example.com/audit?action=auth.login_failed",
+  "text": "A sign-in as admin failed.",
+  "title": "Failed sign-in"
+}

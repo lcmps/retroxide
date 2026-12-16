@@ -1,0 +1,10 @@
+POST https://hooks.example.com/in
+Authorization: Bearer tok_123
+Click: https://roms.example.com/rom/rom_01
+Content-Type: text/plain; charset=utf-8
+Priority: 2
+Tags: mag
+Title: No metadata found
+User-Agent: Retroxide-Webhook/1
+
+No metadata was found for Chrono Trigger.

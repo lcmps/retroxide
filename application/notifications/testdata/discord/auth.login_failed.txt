@@ -1,0 +1,16 @@
+POST https://hooks.example.com/in
+Content-Type: application/json
+User-Agent: Retroxide-Webhook/1
+
+{
+  "embeds": [
+    {
+      "color": 4161497,
+      "description": "A sign-in as admin failed.",
+      "timestamp": "2026-12-16T09:30:00Z",
+      "title": "Failed sign-in",
+      "url": "https://roms.example.com/audit?action=auth.login_failed"
+    }
+  ],
+  "username": "Retroxide"
+}

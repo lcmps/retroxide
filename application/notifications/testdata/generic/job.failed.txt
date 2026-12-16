@@ -1,0 +1,29 @@
+POST https://hooks.example.com/in
+Content-Type: application/json
+User-Agent: Retroxide-Webhook/1
+X-Retroxide-Delivery: 42
+X-Retroxide-Event: job.failed
+X-Retroxide-Signature: sha256=e60e640a4d60f8f770eb5cd246acab378d03a0b14496e3087d34b20160ef5a3f
+X-Retroxide-Timestamp: 1797413400
+
+{
+  "actor": {
+    "kind": "system"
+  },
+  "at": "2026-12-16T09:30:00Z",
+  "details": {
+    "attempts": 3,
+    "kind": "scrape",
+    "reason": "scraper answered 503"
+  },
+  "event": "job.failed",
+  "id": "42",
+  "link": "https://roms.example.com/rom/rom_01",
+  "target": {
+    "id": "rom_01",
+    "name": "Chrono Trigger",
+    "type": "rom"
+  },
+  "text": "Could not fetch metadata for Chrono Trigger after retrying: scraper answered 503",
+  "title": "Job failed"
+}

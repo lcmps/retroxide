@@ -1,0 +1,10 @@
+POST https://hooks.example.com/in/message
+Content-Type: application/json
+User-Agent: Retroxide-Webhook/1
+X-Gotify-Key: tok_123
+
+{
+  "message": "Only 5 GB is free on the storage disk (the warning is below 10 GB).",
+  "priority": 8,
+  "title": "Low disk space"
+}

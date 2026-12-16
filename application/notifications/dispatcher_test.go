@@ -89,7 +89,9 @@ func TestDispatcherCachesEndpointsUntilReloaded(t *testing.T) {
 	dispatcher := NewDispatcher(endpoints, queue, nil)
 	now := time.Date(2026, 12, 16, 9, 0, 0, 0, time.UTC)
 	dispatcher.now = func() time.Time { return now }
-	record := func() { dispatcher.Record(context.Background(), auditdomain.Event{Action: auditdomain.ActionJobFailed}) }
+	record := func() {
+		dispatcher.Record(context.Background(), auditdomain.Event{Action: auditdomain.ActionJobFailed})
+	}
 	record()
 	record()
 	if endpoints.reads != 1 {
