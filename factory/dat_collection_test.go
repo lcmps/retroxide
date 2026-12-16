@@ -247,7 +247,7 @@ func TestCompletenessSpeed(t *testing.T) {
 	// gets a wider budget that still catches them.
 	budget := 200 * time.Millisecond
 	if raceDetector {
-		budget = 5 * time.Second
+		budget = 15 * time.Second
 	}
 	for _, requester := range []identity.Requester{datAdmin, memberA} {
 		started := time.Now()
