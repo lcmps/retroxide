@@ -162,6 +162,9 @@ type Measurement struct {
 	ROM, Image, Other int64
 	Files             int64
 	MeasuredAt        time.Time
+	// Changes is how many files had been stored on, or removed from, the volume when the walk
+	// began.
+	Changes uint64
 }
 
 // FolderInfo is what a folder offered as a new volume holds.

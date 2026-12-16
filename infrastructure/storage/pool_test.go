@@ -507,3 +507,29 @@ func TestPoolSweepsStagedOnEveryVolume(t *testing.T) {
 		t.Fatalf("SweepStaged() = %d, %v; want 2", removed, err)
 	}
 }
+
+// Storing and removing a file counts as a change of the volume it is on, and a measurement
+// remembers the count it was taken at.
+func TestPoolCountsChanges(t *testing.T) {
+	ctx := context.Background()
+	pool := NewPool(t.TempDir(), nil, nil)
+	content := []byte("counted")
+	sum := sha256.Sum256(content)
+	key, err := pool.Write(ctx, hex.EncodeToString(sum[:]), content)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if changes := pool.Changes(storagedomain.MainVolumeID); changes != 1 {
+		t.Fatalf("changes after a write = %d, want 1", changes)
+	}
+	measurement, err := pool.MeasureVolume(ctx, storagedomain.MainVolumeID, func(context.Context, []string) (map[string]string, error) { return nil, nil })
+	if err != nil || measurement.Changes != 1 || measurement.Files != 1 {
+		t.Fatalf("measurement = %+v, %v", measurement, err)
+	}
+	if err := pool.Delete(ctx, key); err != nil {
+		t.Fatal(err)
+	}
+	if changes := pool.Changes(storagedomain.MainVolumeID); changes != 2 {
+		t.Fatalf("changes after a delete = %d, want 2", changes)
+	}
+}

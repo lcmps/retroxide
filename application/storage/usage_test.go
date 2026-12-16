@@ -13,14 +13,18 @@ type fakeUsagePool struct {
 	measurements map[string]storagedomain.Measurement
 	measured     []string
 	room         int64
+	changes      map[string]uint64
 }
 
 func (pool *fakeUsagePool) Volumes() []storagedomain.VolumeStatus { return pool.statuses }
 func (pool *fakeUsagePool) RoomForNewFiles() (int64, bool)        { return pool.room, true }
 func (pool *fakeUsagePool) MeasureVolume(ctx context.Context, volumeID string, classify func(context.Context, []string) (map[string]string, error)) (storagedomain.Measurement, error) {
 	pool.measured = append(pool.measured, volumeID)
-	return pool.measurements[volumeID], nil
+	measurement := pool.measurements[volumeID]
+	measurement.Changes = pool.changes[volumeID]
+	return measurement, nil
 }
+func (pool *fakeUsagePool) Changes(volumeID string) uint64 { return pool.changes[volumeID] }
 
 type fakeUsageRepository struct {
 	samples   []storagedomain.Sample
@@ -120,6 +124,29 @@ func TestSnapshot(t *testing.T) {
 	*clock = clock.Add(usageStaleAfter + time.Minute)
 	if _, err := usage.Snapshot(ctx); err != nil || len(pool.measured) != 4 {
 		t.Fatalf("stale measurements were not redone: %v, %v", pool.measured, err)
+	}
+}
+
+// A volume whose files changed since it was walked is walked again sooner, though not at once.
+func TestSnapshotRemeasuresChangedVolumes(t *testing.T) {
+	usage, pool, _, clock := usageFixture()
+	ctx := context.Background()
+	pool.changes = map[string]uint64{}
+	if _, err := usage.Snapshot(ctx); err != nil || len(pool.measured) != 2 {
+		t.Fatalf("first snapshot measured %v, %v", pool.measured, err)
+	}
+	pool.changes["vol_nas"] = 1
+	*clock = clock.Add(usageRecheckAfter / 2)
+	if _, err := usage.Snapshot(ctx); err != nil || len(pool.measured) != 2 {
+		t.Fatalf("measured again within a minute of the last walk: %v, %v", pool.measured, err)
+	}
+	*clock = clock.Add(usageRecheckAfter)
+	if _, err := usage.Snapshot(ctx); err != nil || len(pool.measured) != 4 {
+		t.Fatalf("a changed volume was not measured again: %v, %v", pool.measured, err)
+	}
+	*clock = clock.Add(2 * usageRecheckAfter)
+	if _, err := usage.Snapshot(ctx); err != nil || len(pool.measured) != 4 {
+		t.Fatalf("measured again with nothing changed: %v, %v", pool.measured, err)
 	}
 }
 

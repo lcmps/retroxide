@@ -16,6 +16,9 @@ const (
 	// usageStaleAfter is how old a volume's measurement may be before a snapshot measures it
 	// again, in the background.
 	usageStaleAfter = 15 * time.Minute
+	// usageRecheckAfter is how old a measurement of a volume whose files changed since may be
+	// before a snapshot measures it again.
+	usageRecheckAfter = time.Minute
 	// measureTimeout bounds one background measurement of every volume.
 	measureTimeout = 30 * time.Minute
 )
@@ -25,6 +28,8 @@ type UsagePool interface {
 	Volumes() []storagedomain.VolumeStatus
 	RoomForNewFiles() (int64, bool)
 	MeasureVolume(ctx context.Context, volumeID string, classify func(context.Context, []string) (map[string]string, error)) (storagedomain.Measurement, error)
+	// Changes counts the files stored on, or removed from, a volume.
+	Changes(volumeID string) uint64
 }
 
 // UsageRepository classifies stored files and keeps the daily samples.
@@ -157,6 +162,9 @@ func (usage *Usage) Snapshot(ctx context.Context) (SnapshotDTO, error) {
 		case !ok:
 			unmeasured = append(unmeasured, status.Volume.ID)
 		case usage.now().Sub(measurement.MeasuredAt) > usageStaleAfter:
+			stale = true
+		case usage.pool.Changes(status.Volume.ID) != measurement.Changes && usage.now().Sub(measurement.MeasuredAt) > usageRecheckAfter:
+			// Files came or went since the walk: walk again, though not more than once a minute.
 			stale = true
 		}
 	}

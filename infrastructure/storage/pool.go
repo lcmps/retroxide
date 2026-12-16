@@ -65,6 +65,10 @@ type Pool struct {
 	moving sync.Mutex
 	// afterMoveStep, set by tests, is called after each step of a move and may stop it there.
 	afterMoveStep func(step string) error
+
+	changesMu sync.Mutex
+	// changes counts, by volume, the files stored on or removed from it.
+	changes map[string]uint64
 }
 
 // NewPool returns a pool holding only the main volume at mainRoot until Load reads the others.
@@ -73,7 +77,7 @@ func NewPool(mainRoot string, placements Placements, logger *slog.Logger) *Pool 
 	if logger == nil {
 		logger = slog.Default()
 	}
-	pool := &Pool{mainRoot: filepath.Clean(mainRoot), placements: placements, logger: logger, now: time.Now}
+	pool := &Pool{mainRoot: filepath.Clean(mainRoot), placements: placements, logger: logger, now: time.Now, changes: map[string]uint64{}}
 	main := pool.newMember(storagedomain.Volume{ID: storagedomain.MainVolumeID, Name: "Main", State: storagedomain.StateActive})
 	main.health = CheckVolume(main.root, main.volume.ID, pool.now())
 	pool.members, pool.byID = []*member{main}, map[string]*member{main.volume.ID: main}
@@ -399,8 +403,24 @@ func (pool *Pool) Locate(ctx context.Context, key string) (string, error) {
 	return current.volume.ID, nil
 }
 
+// changed notes that a file was stored on, or removed from, a volume.
+func (pool *Pool) changed(volumeID string) {
+	pool.changesMu.Lock()
+	defer pool.changesMu.Unlock()
+	pool.changes[volumeID]++
+}
+
+// Changes counts the files stored on, or removed from, a volume since the server started, so a
+// measurement of it can tell whether it is out of date.
+func (pool *Pool) Changes(volumeID string) uint64 {
+	pool.changesMu.Lock()
+	defer pool.changesMu.Unlock()
+	return pool.changes[volumeID]
+}
+
 // record notes that key was just committed on current.
 func (pool *Pool) record(ctx context.Context, key string, current *member, size int64) error {
+	pool.changed(current.volume.ID)
 	if !pool.extras() {
 		return nil
 	}
@@ -508,6 +528,7 @@ func (pool *Pool) LocalPath(storagePath string) (string, error) {
 // volume is back.
 func (pool *Pool) Delete(ctx context.Context, storagePath string) error {
 	if !isKey(storagePath) || !pool.extras() {
+		pool.changed(storagedomain.MainVolumeID)
 		return pool.Main().Delete(ctx, storagePath)
 	}
 	current, err := pool.locate(ctx, storagePath)
@@ -525,6 +546,7 @@ func (pool *Pool) Delete(ctx context.Context, storagePath string) error {
 		pool.markFailed(ctx, current, err)
 		return err
 	}
+	pool.changed(current.volume.ID)
 	if current.volume.Main() {
 		return nil
 	}
@@ -546,6 +568,7 @@ func (pool *Pool) DeleteFrom(ctx context.Context, volumeID, key string) error {
 	if err := current.files.Delete(ctx, key); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
+	pool.changed(volumeID)
 	if !pool.extras() {
 		return nil
 	}
@@ -574,6 +597,7 @@ func (pool *Pool) DeleteDuplicate(ctx context.Context, volumeID, key string) (bo
 	if err := current.files.Delete(ctx, key); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return false, err
 	}
+	pool.changed(volumeID)
 	return true, nil
 }
 
@@ -795,7 +819,8 @@ const measureBatch = 500
 // MeasureVolume walks a volume and adds up its stored files by kind, as classify says each one
 // is kept for.
 func (pool *Pool) MeasureVolume(ctx context.Context, volumeID string, classify func(context.Context, []string) (map[string]string, error)) (storagedomain.Measurement, error) {
-	measurement := storagedomain.Measurement{MeasuredAt: pool.now()}
+	// Read first, so a change made during the walk leaves the measurement out of date.
+	measurement := storagedomain.Measurement{MeasuredAt: pool.now(), Changes: pool.Changes(volumeID)}
 	var batch []StoredKey
 	flush := func() error {
 		if len(batch) == 0 {

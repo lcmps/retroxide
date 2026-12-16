@@ -80,6 +80,7 @@ func (pool *Pool) MoveKey(ctx context.Context, key, fromID string) (int64, error
 			return 0, err
 		}
 	}
+	pool.changed(target.volume.ID)
 	if err := pool.step(moveStepRecorded); err != nil {
 		return 0, err
 	}
@@ -87,6 +88,7 @@ func (pool *Pool) MoveKey(ctx context.Context, key, fromID string) (int64, error
 		// The copy is recorded; the leftover is removed by the sweep as a second copy.
 		pool.logger.WarnContext(ctx, "could not remove a moved file from its old volume", "volume", fromID, "error", err)
 	}
+	pool.changed(fromID)
 	return info.Size(), nil
 }
 
