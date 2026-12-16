@@ -1,0 +1,23 @@
+POST https://hooks.example.com/in
+Content-Type: application/json
+User-Agent: Retroxide-Webhook/1
+
+{
+  "embeds": [
+    {
+      "color": 14237503,
+      "description": "Chrono Trigger is a known bad dump of \"Chrono Trigger (USA) [b]\".",
+      "fields": [
+        {
+          "inline": true,
+          "name": "DAT game",
+          "value": "Chrono Trigger (USA) [b]"
+        }
+      ],
+      "timestamp": "2026-12-16T09:30:00Z",
+      "title": "Bad dump",
+      "url": "https://roms.example.com/rom/rom_01"
+    }
+  ],
+  "username": "Retroxide"
+}
