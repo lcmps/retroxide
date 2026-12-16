@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -89,9 +90,11 @@ func TestEndpointSecretsNeverLeave(t *testing.T) {
 	}
 	responses = append(responses, listed)
 	deliveries, err := fixture.admin.Deliveries(ctx, webhookAdmin, created.ID, 10, nil)
-	if err != nil || len(deliveries.Items) != 1 || deliveries.Items[0].Event != notifications.TestAction {
+	if err != nil || len(deliveries.Items) != 1 || deliveries.Items[0].Event != notifications.TestAction || deliveries.Items[0].Status != "delivered" ||
+		deliveries.Items[0].Attempt != 1 || deliveries.Items[0].LastError != "" {
 		t.Fatalf("deliveries = %+v, %v", deliveries, err)
 	}
+
 	responses = append(responses, deliveries)
 	// The new token goes out with the next test.
 	fixture.admin = notifications.NewAdmin(fixture.repositories, mustSealer(t), notifications.NewSender(fixture.repositories, fixture.repositories, mustSealer(t), notifications.Formatter{}, nil), nil)
@@ -256,5 +259,28 @@ func TestRetryingAFailedDelivery(t *testing.T) {
 	}
 	if err := fixture.admin.RetryDelivery(ctx, webhookAdmin, page.Items[0].ID); !fault.IsCode(err, fault.CodeNotFound) {
 		t.Errorf("retrying a pending delivery: %v", err)
+	}
+}
+
+// A test carries the id of its place in the history, as any delivery does, so receivers that
+// drop repeated ids still see each test.
+func TestWebhookTestsCarryTheirDeliveryID(t *testing.T) {
+	var sent []string
+	server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, request *http.Request) {
+		sent = append(sent, request.Header.Get("X-Retroxide-Delivery"))
+	}))
+	defer server.Close()
+	fixture := newAdminFixture(t, strings.Repeat("k", 32))
+	ctx := context.Background()
+	created, err := fixture.admin.Create(ctx, webhookAdmin, notifications.EndpointInput{Name: text("Hook"), Format: text("generic"), URL: text(server.URL)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result, err := fixture.admin.Test(ctx, webhookAdmin, created.ID); err != nil || !result.OK {
+		t.Fatalf("test = %+v, %v", result, err)
+	}
+	page, _ := fixture.admin.Deliveries(ctx, webhookAdmin, created.ID, 10, nil)
+	if len(page.Items) != 1 || len(sent) != 1 || sent[0] != fmt.Sprint(page.Items[0].ID) || sent[0] == "0" {
+		t.Fatalf("sent %v for deliveries %+v", sent, page.Items)
 	}
 }

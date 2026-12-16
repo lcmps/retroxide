@@ -69,6 +69,22 @@ func (repositories *Repositories) EnqueueDeliveries(ctx context.Context, deliver
 	return nil
 }
 
+// InsertDelivery stores one delivery as it is and returns its id.
+func (repositories *Repositories) InsertDelivery(ctx context.Context, delivery notificationsdomain.Delivery) (uint64, error) {
+	var id uint64
+	err := repositories.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		scoped := &Repositories{DB: tx}
+		if err := scoped.EnqueueDeliveries(ctx, []notificationsdomain.Delivery{delivery}); err != nil {
+			return err
+		}
+		return tx.Model(&WebhookDeliveryModel{}).Select("MAX(id)").Where("endpoint_id = ?", delivery.EndpointID).Scan(&id).Error
+	})
+	if err != nil {
+		return 0, databaseError("storing a webhook delivery", err)
+	}
+	return id, nil
+}
+
 // ClaimDeliveries claims up to limit deliveries due at now, oldest first. Only an endpoint's
 // oldest pending delivery can be claimed, and none while another of its deliveries is claimed,
 // so each endpoint gets its events one at a time and in order.

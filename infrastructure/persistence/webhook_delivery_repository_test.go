@@ -107,6 +107,10 @@ func exerciseWebhookDeliveries(t *testing.T, ctx context.Context, repositories *
 	if latest, _ := repositories.LatestDeliveries(ctx); latest["d"].LastStatus != 404 || latest["d"].LastError != "404 Not Found" || latest["d"].Attempt != 1 {
 		t.Fatalf("test delivery = %+v", latest["d"])
 	}
+	inserted, err := repositories.InsertDelivery(ctx, notificationsdomain.Delivery{EndpointID: "d", Event: event("T2"), Status: notificationsdomain.StatusFailed, NextAt: sentAt, CreatedAt: sentAt})
+	if latest, _ := repositories.LatestDeliveries(ctx); err != nil || latest["d"].ID != inserted || latest["d"].Event.TargetName != "T2" {
+		t.Fatalf("inserted %d, %v; latest %+v", inserted, err, latest["d"])
+	}
 	if retried, err := repositories.RetryDelivery(ctx, claimed[0].ID, later); !retried || err != nil {
 		t.Fatalf("retry = %v, %v", retried, err)
 	}

@@ -42,6 +42,9 @@ type AdminStore interface {
 	ListDeliveries(ctx context.Context, filter notificationsdomain.DeliveryFilter, limit int, cursor *string) (notificationsdomain.DeliveryPage, error)
 	LatestDeliveries(ctx context.Context) (map[string]notificationsdomain.Delivery, error)
 	RetryDelivery(ctx context.Context, id uint64, now time.Time) (bool, error)
+	InsertDelivery(ctx context.Context, delivery notificationsdomain.Delivery) (uint64, error)
+	MarkDelivered(ctx context.Context, id uint64, attempt uint8, code int, at time.Time) error
+	MarkFailed(ctx context.Context, id uint64, attempt uint8, code int, reason string) error
 }
 
 // Sealer seals and opens endpoint secrets.
@@ -309,20 +312,25 @@ func (admin *Admin) Test(ctx context.Context, requester identity.Requester, endp
 	now := admin.now().UTC()
 	event := auditdomain.Event{At: now, ActorKind: auditdomain.ActorUser, ActorID: requester.UserID, Action: TestAction,
 		TargetType: auditdomain.TargetWebhook, TargetID: endpoint.ID, TargetName: endpoint.Name}
-	delivery := notificationsdomain.Delivery{EndpointID: endpoint.ID, Event: event, Attempt: 1, NextAt: now, CreatedAt: now}
+	// The test is stored first, so the request carries its real id. It is stored as failed, which
+	// the sender never claims, and settled once sent.
+	delivery := notificationsdomain.Delivery{EndpointID: endpoint.ID, Event: event, Status: notificationsdomain.StatusFailed,
+		LastError: "sending", NextAt: now, CreatedAt: now}
+	if delivery.ID, err = admin.store.InsertDelivery(ctx, delivery); err != nil {
+		return TestResultDTO{}, err
+	}
 	var outcome Outcome
 	if secrets, readable := admin.open(*endpoint); readable {
 		outcome = admin.sender.Send(ctx, *endpoint, secrets, delivery)
 	} else {
 		outcome = Outcome{Reason: ReasonSecretsUnreadable}
 	}
-	delivery.LastStatus, delivery.LastError = outcome.Code, outcome.Reason
 	if outcome.OK() {
-		delivery.Status, delivery.DeliveredAt = notificationsdomain.StatusDelivered, &now
+		err = admin.store.MarkDelivered(ctx, delivery.ID, 1, outcome.Code, admin.now())
 	} else {
-		delivery.Status = notificationsdomain.StatusFailed
+		err = admin.store.MarkFailed(ctx, delivery.ID, 1, outcome.Code, outcome.Reason)
 	}
-	if err := admin.store.EnqueueDeliveries(ctx, []notificationsdomain.Delivery{delivery}); err != nil {
+	if err != nil {
 		return TestResultDTO{}, err
 	}
 	admin.record(ctx, requester, auditdomain.ActionWebhookTested, *endpoint, map[string]any{"ok": outcome.OK(), "status": outcome.Code})
