@@ -550,6 +550,10 @@ func (filesystem *Filesystem) Adopt(ctx context.Context, path, contentAddress st
 type StoredKey struct {
 	Key      string
 	Modified time.Time
+	// Size is the file's size in bytes.
+	Size int64
+	// Volume is the id of the volume holding it, when walked through a Pool.
+	Volume string
 }
 
 // WalkKeys calls visit with every file stored under a storage key, a subfolder at a time.
@@ -582,12 +586,27 @@ func (filesystem *Filesystem) WalkKeys(ctx context.Context, visit func(StoredKey
 			if err != nil {
 				continue // removed meanwhile
 			}
-			if err := visit(StoredKey{Key: key, Modified: info.ModTime()}); err != nil {
+			if err := visit(StoredKey{Key: key, Modified: info.ModTime(), Size: info.Size()}); err != nil {
 				return err
 			}
 		}
 	}
 	return nil
+}
+
+// exists reports whether a file is stored under key.
+func (filesystem *Filesystem) exists(key string) bool {
+	_, err := os.Stat(filesystem.pathForKey(key))
+	return err == nil
+}
+
+// size returns the size of the file stored under key, or 0.
+func (filesystem *Filesystem) size(key string) int64 {
+	info, err := os.Stat(filesystem.pathForKey(key))
+	if err != nil {
+		return 0
+	}
+	return info.Size()
 }
 
 func keyFor(contentAddress string) string {

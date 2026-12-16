@@ -25,6 +25,7 @@ const (
 	CodeUpstreamUnavailable  Code = "upstream_unavailable"
 	CodeRateLimited          Code = "rate_limited"
 	CodeInsufficientStorage  Code = "insufficient_storage"
+	CodeStorageOffline       Code = "storage_offline"
 	CodeInternal             Code = "internal_error"
 )
 
@@ -104,6 +105,12 @@ func UpstreamUnavailable(message string, cause error) *Error {
 // InsufficientStorage reports that the server's disk cannot hold the content.
 func InsufficientStorage() *Error {
 	return &Error{Code: CodeInsufficientStorage, Message: "the server does not have enough free disk space"}
+}
+
+// StorageOffline reports content kept on a volume that cannot be reached, such as a network
+// share that is not mounted. It is not missing: it comes back with the volume.
+func StorageOffline(volume string) *Error {
+	return &Error{Code: CodeStorageOffline, Message: fmt.Sprintf("the storage %q holding this content is offline", volume)}
 }
 
 func RateLimited() *Error {

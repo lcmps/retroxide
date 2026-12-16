@@ -77,15 +77,9 @@ func (repositories *Repositories) PlaceObject(ctx context.Context, key, volumeID
 	return nil
 }
 
-// ObjectPlacement is where a stored file is, as recorded.
-type ObjectPlacement struct {
-	VolumeID      string
-	PendingDelete bool
-}
-
 // FindObjectVolume returns where key is recorded to be, or nil when it has no row (and so is on
 // the main volume).
-func (repositories *Repositories) FindObjectVolume(ctx context.Context, key string) (*ObjectPlacement, error) {
+func (repositories *Repositories) FindObjectVolume(ctx context.Context, key string) (*storagedomain.Placement, error) {
 	var model StorageObjectModel
 	err := repositories.DB.WithContext(ctx).Where("storage_key = ?", key).Take(&model).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -94,7 +88,7 @@ func (repositories *Repositories) FindObjectVolume(ctx context.Context, key stri
 	if err != nil {
 		return nil, databaseError("finding stored file", err)
 	}
-	return &ObjectPlacement{VolumeID: model.VolumeID, PendingDelete: model.PendingDelete}, nil
+	return &storagedomain.Placement{VolumeID: model.VolumeID, PendingDelete: model.PendingDelete}, nil
 }
 
 // DeleteObject forgets key's placement.
@@ -129,23 +123,17 @@ func (repositories *Repositories) PendingDeletes(ctx context.Context, volumeID s
 	return keys, nil
 }
 
-// StoredObject is a file recorded on a volume other than the main one.
-type StoredObject struct {
-	Key  string
-	Size int64
-}
-
 // ObjectsOnVolume returns up to limit files recorded on volumeID with keys after afterKey, in
 // key order, leaving out those waiting to be deleted.
-func (repositories *Repositories) ObjectsOnVolume(ctx context.Context, volumeID, afterKey string, limit int) ([]StoredObject, error) {
+func (repositories *Repositories) ObjectsOnVolume(ctx context.Context, volumeID, afterKey string, limit int) ([]storagedomain.Object, error) {
 	var models []StorageObjectModel
 	if err := repositories.DB.WithContext(ctx).Where("volume_id = ? AND storage_key > ? AND pending_delete = ?", volumeID, afterKey, false).
 		Order("storage_key ASC").Limit(limit).Find(&models).Error; err != nil {
 		return nil, databaseError("listing stored files", err)
 	}
-	objects := make([]StoredObject, len(models))
+	objects := make([]storagedomain.Object, len(models))
 	for index, model := range models {
-		objects[index] = StoredObject{Key: model.Key, Size: model.Size}
+		objects[index] = storagedomain.Object{Key: model.Key, Size: model.Size}
 	}
 	return objects, nil
 }
@@ -266,4 +254,21 @@ func (repositories *Repositories) PruneSamples(ctx context.Context, beforeDay st
 		return 0, databaseError("pruning storage samples", result.Error)
 	}
 	return result.RowsAffected, nil
+}
+
+// ObjectVolumes returns the recorded volume of each of keys that has a record; keys without one
+// are on the main volume.
+func (repositories *Repositories) ObjectVolumes(ctx context.Context, keys []string) (map[string]string, error) {
+	volumes := make(map[string]string)
+	for start := 0; start < len(keys); start += referenceBatchSize {
+		batch := keys[start:min(start+referenceBatchSize, len(keys))]
+		var models []StorageObjectModel
+		if err := repositories.DB.WithContext(ctx).Where("storage_key IN ?", batch).Find(&models).Error; err != nil {
+			return nil, databaseError("finding stored files", err)
+		}
+		for _, model := range models {
+			volumes[model.Key] = model.VolumeID
+		}
+	}
+	return volumes, nil
 }

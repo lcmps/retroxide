@@ -6,7 +6,7 @@ User-Agent: Retroxide-Webhook/1
   "embeds": [
     {
       "color": 14237503,
-      "description": "Only 5 GB is free on the storage disk (the warning is below 10 GB).",
+      "description": "Only 5 GB is left for new files in storage (the warning is below 10 GB).",
       "timestamp": "2026-12-16T09:30:00Z",
       "title": "Low disk space"
     }

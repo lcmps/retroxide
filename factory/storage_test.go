@@ -11,6 +11,7 @@ import (
 	"time"
 
 	romdomain "github.com/lcmps/retroxide/domain/rom"
+	storagedomain "github.com/lcmps/retroxide/domain/storage"
 	"github.com/lcmps/retroxide/infrastructure/persistence"
 	"github.com/lcmps/retroxide/infrastructure/storage"
 )
@@ -64,7 +65,7 @@ func TestPrepareStorageMovesLegacyPathsToKeys(t *testing.T) {
 	}
 
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	files := storage.New(root)
+	files := storage.NewPool(root, repositories, logger)
 	for range 2 { // a second start finds nothing left to do
 		if err := prepareStorage(ctx, logger, repositories, files); err != nil {
 			t.Fatal(err)
@@ -115,7 +116,7 @@ func TestRemoveUnreferencedFilesKeepsReferencedAndRecentFiles(t *testing.T) {
 		}
 	})
 	repositories := persistence.NewRepositories(database)
-	files := storage.New(filepath.Join(directory, "storage"))
+	files := storage.NewPool(filepath.Join(directory, "storage"), repositories, nil)
 	write := func(fill string, age time.Duration) string {
 		key, err := files.Write(ctx, strings.Repeat(fill, 64), []byte(fill))
 		if err != nil {
@@ -155,5 +156,128 @@ func TestRemoveUnreferencedFilesKeepsReferencedAndRecentFiles(t *testing.T) {
 	}
 	if _, err := os.Stat(inProgress); err != nil {
 		t.Fatal("an upload in progress was removed")
+	}
+}
+
+// TestOfflineVolumeIsNotSwept: files on a volume that cannot be reached are neither removed as
+// unreferenced nor counted as missing; deletions queued meanwhile run once it is back, and a
+// second copy of a file kept on another volume is dropped.
+func TestOfflineVolumeIsNotSwept(t *testing.T) {
+	ctx := context.Background()
+	directory := t.TempDir()
+	database, err := persistence.OpenDatabase(ctx, "sqlite", filepath.Join(directory, "db.sqlite3"), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if sqlDB, err := database.DB(); err == nil {
+			_ = sqlDB.Close()
+		}
+	})
+	repositories := persistence.NewRepositories(database)
+	mainRoot, shareRoot := filepath.Join(directory, "storage"), filepath.Join(directory, "share")
+	if err := os.MkdirAll(shareRoot, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := storage.WriteMarker(shareRoot, "vol_share"); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	// The main volume keeps everything free, so new files go to the share.
+	if err := repositories.SaveVolumes(ctx,
+		storagedomain.Volume{ID: storagedomain.MainVolumeID, Name: "Main", State: storagedomain.StateActive, Reserve: 1 << 62, CreatedAt: now, UpdatedAt: now},
+		storagedomain.Volume{ID: "vol_share", Name: "NAS", Path: shareRoot, Position: 1, State: storagedomain.StateActive, CreatedAt: now, UpdatedAt: now},
+	); err != nil {
+		t.Fatal(err)
+	}
+	pool := storage.NewPool(mainRoot, repositories, nil)
+	if err := pool.Load(ctx); err != nil {
+		t.Fatal(err)
+	}
+	age := func(root, key string) {
+		modified := time.Now().Add(-2 * time.Hour)
+		if err := os.Chtimes(filepath.Join(root, filepath.FromSlash(key)), modified, modified); err != nil {
+			t.Fatal(err)
+		}
+	}
+	kept, err := pool.Write(ctx, strings.Repeat("a", 64), []byte("a"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	orphan, err := pool.Write(ctx, strings.Repeat("b", 64), []byte("b"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	doomed, err := pool.Write(ctx, strings.Repeat("c", 64), []byte("c"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []string{kept, orphan, doomed} {
+		age(shareRoot, key)
+	}
+	hash, _ := romdomain.NewROMHash(strings.Repeat("a", 64), strings.Repeat("2", 40), strings.Repeat("3", 32), "deadbeef")
+	if _, err := repositories.UpsertROMFile(ctx, romdomain.ROMFile{ID: "rf", Hash: hash, Size: 1, StoragePath: kept}); err != nil {
+		t.Fatal(err)
+	}
+	// A second copy of the kept file on the main volume, as a crash mid-move leaves.
+	if _, err := storage.New(mainRoot).Write(ctx, strings.Repeat("a", 64), []byte("a")); err != nil {
+		t.Fatal(err)
+	}
+	age(mainRoot, kept)
+
+	// The share comes unmounted.
+	marker := filepath.Join(shareRoot, storage.MarkerName)
+	if err := os.Rename(marker, marker+".away"); err != nil {
+		t.Fatal(err)
+	}
+	pool.CheckHealth(ctx)
+	if err := pool.Delete(ctx, doomed); err != nil {
+		t.Fatal(err)
+	}
+	removed, err := removeUnreferencedFiles(ctx, repositories, pool, time.Now().Add(-unreferencedGrace))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Only the main volume was walked; its copy of the kept file is the recorded copy's twin,
+	// but the recorded copy cannot be read, so it stays.
+	if removed != 0 {
+		t.Fatalf("removed %d files while the share was offline, want 0", removed)
+	}
+	for _, key := range []string{kept, orphan, doomed} {
+		if _, err := os.Stat(filepath.Join(shareRoot, filepath.FromSlash(key))); err != nil {
+			t.Fatalf("%s left the offline share: %v", key, err)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(mainRoot, filepath.FromSlash(kept))); err != nil {
+		t.Fatal("the only readable copy was removed")
+	}
+
+	// Mounted again.
+	if err := os.Rename(marker+".away", marker); err != nil {
+		t.Fatal(err)
+	}
+	pool.CheckHealth(ctx)
+	if deleted, err := deletePendingFiles(ctx, repositories, pool); err != nil || deleted != 1 {
+		t.Fatalf("deletePendingFiles() = %d, %v; want 1", deleted, err)
+	}
+	removed, err = removeUnreferencedFiles(ctx, repositories, pool, time.Now().Add(-unreferencedGrace))
+	if err != nil || removed != 2 {
+		t.Fatalf("removeUnreferencedFiles() = %d, %v; want the orphan and the second copy", removed, err)
+	}
+	if _, err := os.Stat(filepath.Join(shareRoot, filepath.FromSlash(kept))); err != nil {
+		t.Fatal("the recorded copy was removed")
+	}
+	for root, key := range map[string]string{mainRoot: kept} {
+		if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(key))); !os.IsNotExist(err) {
+			t.Fatal("the second copy on the main volume was kept")
+		}
+	}
+	for _, key := range []string{orphan, doomed} {
+		if _, err := os.Stat(filepath.Join(shareRoot, filepath.FromSlash(key))); !os.IsNotExist(err) {
+			t.Fatalf("%s should be gone", key)
+		}
+	}
+	if content, err := pool.Read(ctx, kept); err != nil || string(content) != "a" {
+		t.Fatalf("Read(kept) = %q, %v", content, err)
 	}
 }

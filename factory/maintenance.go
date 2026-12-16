@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"time"
 
+	storagedomain "github.com/lcmps/retroxide/domain/storage"
 	"github.com/lcmps/retroxide/infrastructure/persistence"
 	"github.com/lcmps/retroxide/infrastructure/storage"
 )
@@ -125,8 +126,13 @@ func expireUploadSessions(uploads sessionExpirer) maintenanceTask {
 // sweepUnreferencedFiles returns a task removing stored files that no ROM or image references
 // any more, such as a cover and its thumbnail after the cover was replaced, or a file whose
 // deletion failed after its ROM was deleted.
-func sweepUnreferencedFiles(repositories *persistence.Repositories, files *storage.Filesystem) maintenanceTask {
+func sweepUnreferencedFiles(repositories *persistence.Repositories, files *storage.Pool) maintenanceTask {
 	return func(ctx context.Context, logger *slog.Logger) {
+		if deleted, err := deletePendingFiles(ctx, repositories, files); err != nil {
+			logger.Warn("could not delete files queued while their volume was offline", "error", err, "deleted", deleted)
+		} else if deleted > 0 {
+			logger.Info("deleted files queued while their volume was offline", "files", deleted)
+		}
 		removed, err := removeUnreferencedFiles(ctx, repositories, files, time.Now().Add(-unreferencedGrace))
 		if err != nil {
 			logger.Warn("could not sweep unreferenced files", "error", err, "removed", removed)
@@ -139,21 +145,43 @@ func sweepUnreferencedFiles(repositories *persistence.Repositories, files *stora
 }
 
 // removeUnreferencedFiles removes stored files last written before cutoff that nothing
-// references, checking references a batch at a time, and returns how many it removed.
-func removeUnreferencedFiles(ctx context.Context, repositories *persistence.Repositories, files *storage.Filesystem, cutoff time.Time) (int, error) {
+// references, and second copies of files kept on another volume, checking a batch at a time,
+// and returns how many it removed. Only online volumes are walked: a volume that cannot be
+// reached is never taken for one whose files are gone.
+func removeUnreferencedFiles(ctx context.Context, repositories *persistence.Repositories, files *storage.Pool, cutoff time.Time) (int, error) {
 	removed := 0
-	var batch []string
+	var batch []storage.StoredKey
 	flush := func() error {
 		if len(batch) == 0 {
 			return nil
 		}
-		referenced, err := repositories.ReferencedStoragePaths(ctx, batch)
+		keys := make([]string, len(batch))
+		for index, stored := range batch {
+			keys[index] = stored.Key
+		}
+		referenced, err := repositories.ReferencedStoragePaths(ctx, keys)
 		if err != nil {
 			return err
 		}
-		for _, key := range batch {
-			if !referenced[key] && files.Delete(ctx, key) == nil {
-				removed++
+		recorded, err := repositories.ObjectVolumes(ctx, keys)
+		if err != nil {
+			return err
+		}
+		for _, stored := range batch {
+			if !referenced[stored.Key] {
+				if files.DeleteFrom(ctx, stored.Volume, stored.Key) == nil {
+					removed++
+				}
+				continue
+			}
+			home := recorded[stored.Key]
+			if home == "" {
+				home = storagedomain.MainVolumeID
+			}
+			if home != stored.Volume {
+				if dropped, err := files.DeleteDuplicate(ctx, stored.Volume, stored.Key); err == nil && dropped {
+					removed++
+				}
 			}
 		}
 		batch = batch[:0]
@@ -163,7 +191,7 @@ func removeUnreferencedFiles(ctx context.Context, repositories *persistence.Repo
 		if stored.Modified.After(cutoff) {
 			return nil
 		}
-		batch = append(batch, stored.Key)
+		batch = append(batch, stored)
 		if len(batch) < relocateBatchSize {
 			return nil
 		}
@@ -173,6 +201,36 @@ func removeUnreferencedFiles(ctx context.Context, repositories *persistence.Repo
 		err = flush()
 	}
 	return removed, err
+}
+
+// pendingDeleteBatch is how many queued deletions are read at a time.
+const pendingDeleteBatch = 200
+
+// deletePendingFiles deletes the files whose deletion waited for their volume to come back
+// online, and returns how many it deleted.
+func deletePendingFiles(ctx context.Context, repositories *persistence.Repositories, files *storage.Pool) (int, error) {
+	deleted := 0
+	for _, status := range files.Volumes() {
+		if !status.Health.Online || status.Volume.Main() {
+			continue
+		}
+		for ctx.Err() == nil {
+			keys, err := repositories.PendingDeletes(ctx, status.Volume.ID, pendingDeleteBatch)
+			if err != nil {
+				return deleted, err
+			}
+			for _, key := range keys {
+				if err := files.DeleteFrom(ctx, status.Volume.ID, key); err != nil {
+					return deleted, err
+				}
+				deleted++
+			}
+			if len(keys) < pendingDeleteBatch {
+				break
+			}
+		}
+	}
+	return deleted, ctx.Err()
 }
 
 // biosListRefresher downloads a newer list of known BIOS files.

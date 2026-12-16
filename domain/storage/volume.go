@@ -100,3 +100,16 @@ const (
 	KindImage = "image"
 	KindOther = "other"
 )
+
+// Placement is where a stored file is recorded to be.
+type Placement struct {
+	VolumeID string
+	// PendingDelete marks a file to delete once its volume is back online.
+	PendingDelete bool
+}
+
+// Object is a stored file recorded on a volume other than the main one.
+type Object struct {
+	Key  string
+	Size int64
+}

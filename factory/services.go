@@ -92,7 +92,7 @@ type Services struct {
 // cacheable by the browser); a URL stays valid for one window after the one it was signed in.
 const imageLinkWindow = 24 * time.Hour
 
-func NewServices(settings config.Config, repositories *persistence.Repositories, queue *jobs.NotifyingQueue, storage *storage.Filesystem, hasher auth.PasswordHasher, tokens auth.TokenService, logger *slog.Logger) *Services {
+func NewServices(settings config.Config, repositories *persistence.Repositories, queue *jobs.NotifyingQueue, storage *storage.Pool, hasher auth.PasswordHasher, tokens auth.TokenService, logger *slog.Logger) *Services {
 	registry := metrics.NewRegistry(func(ctx context.Context) (metrics.Counts, error) {
 		counts, err := repositories.CountForMetrics(ctx)
 		return metrics.Counts(counts), err

@@ -99,7 +99,7 @@ func describe(event auditdomain.Event, publicURL string) message {
 		msg.Title, msg.Tags, msg.Priority = "Low disk space", []string{"warning"}, PriorityHigh
 		free, _ := number(details, "free_bytes")
 		threshold, _ := number(details, "threshold_bytes")
-		msg.Text = "Only " + humanBytes(free) + " is free on the storage disk (the warning is below " + humanBytes(threshold) + ")."
+		msg.Text = "Only " + humanBytes(free) + " is left for new files in storage (the warning is below " + humanBytes(threshold) + ")."
 	case auditdomain.ActionLoginFailed:
 		msg.Title, msg.Tags = "Failed sign-in", []string{"lock"}
 		msg.Text = "A sign-in failed."

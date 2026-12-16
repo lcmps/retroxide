@@ -72,6 +72,8 @@ func httpStatusForError(code fault.Code) int {
 		return http.StatusTooManyRequests
 	case fault.CodeInsufficientStorage:
 		return http.StatusInsufficientStorage
+	case fault.CodeStorageOffline:
+		return http.StatusServiceUnavailable
 	default:
 		return http.StatusInternalServerError
 	}

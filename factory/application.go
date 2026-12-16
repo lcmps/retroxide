@@ -56,7 +56,7 @@ func assembleApplication(ctx context.Context, settings config.Config, logger *sl
 		}
 		return nil, buildErr
 	}
-	storage := NewStorage(settings)
+	storage := NewStorage(settings, repositories, logger)
 	if err := prepareStorage(ctx, logger, repositories, storage); err != nil {
 		return fail(err)
 	}
@@ -68,6 +68,14 @@ func assembleApplication(ctx context.Context, settings config.Config, logger *sl
 	identifyNotifier, scrapeNotifier := jobs.NewNotifier(), jobs.NewNotifier()
 	queue := jobs.NewNotifyingQueue(repositories, identifyNotifier, scrapeNotifier)
 	services := NewServices(settings, repositories, queue, storage, hasher, tokens, logger)
+	// Volumes going offline or coming back are recorded from now on; those already offline are
+	// recorded once, so a webhook hears of a share that was not mounted at startup.
+	storage.OnHealthChange(appstorage.RecordHealth(services.Audit))
+	for _, status := range storage.Volumes() {
+		if !status.Health.Online {
+			appstorage.RecordHealth(services.Audit)(ctx, status.Volume, status.Health)
+		}
+	}
 	pools := newJobPools(settings, queue, services, identifyNotifier, scrapeNotifier)
 	router, err := NewRouter(settings, services, logger)
 	if err != nil {
@@ -79,8 +87,9 @@ func assembleApplication(ctx context.Context, settings config.Config, logger *sl
 		Maintenance: func(ctx context.Context) {
 			var chores sync.WaitGroup
 			chores.Go(func() { runDiscCompression(ctx, logger, services.Discs, services.DiscsUploaded) })
-			watcher := appstorage.NewSpaceWatcher(settings.LowSpaceWarningBytes, storage.FreeSpace, services.Audit)
+			watcher := appstorage.NewSpaceWatcher(settings.LowSpaceWarningBytes, storage.RoomForNewFiles, services.Audit)
 			chores.Go(func() { watcher.Run(ctx) })
+			chores.Go(func() { storage.RunHealthChecks(ctx) })
 			chores.Go(func() { services.WebhookSender.Run(ctx) })
 			tasks := []maintenanceTask{
 				indexPendingFiles(services.Discs),
