@@ -351,3 +351,17 @@ func pruneWebhookDeliveries(deliveries webhookDeliveryPruner) maintenanceTask {
 		}
 	}
 }
+
+// storageSampler measures the storage volumes and records the day's usage.
+type storageSampler interface {
+	Sample(ctx context.Context) error
+}
+
+// sampleStorage returns a task recording the day's storage usage for the usage history.
+func sampleStorage(usage storageSampler) maintenanceTask {
+	return func(ctx context.Context, logger *slog.Logger) {
+		if err := usage.Sample(ctx); err != nil {
+			logger.Warn("could not record storage usage", "error", err)
+		}
+	}
+}

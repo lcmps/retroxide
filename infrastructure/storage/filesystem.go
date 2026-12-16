@@ -23,6 +23,7 @@ import (
 	"github.com/lcmps/retroxide/application/fault"
 	"github.com/lcmps/retroxide/application/rom"
 	"github.com/lcmps/retroxide/application/uploads"
+	storagedomain "github.com/lcmps/retroxide/domain/storage"
 )
 
 const (
@@ -36,7 +37,7 @@ const (
 	writeBufferSize = 1 << 20
 	// freeSpaceReserve is left free when accepting uploads, so the database and logs never run
 	// out of room because of a ROM.
-	freeSpaceReserve = 256 << 20
+	freeSpaceReserve = storagedomain.MainSystemReserve
 	// uncachedSize is the size from which files are dropped from the page cache once written
 	// or served: ROMs that large are read rarely, and caching them evicts what is read often.
 	uncachedSize = 32 << 20

@@ -157,21 +157,7 @@ func verifyContent(path, key string) error {
 }
 
 // DrainProgress is how far draining a volume has got.
-type DrainProgress struct {
-	Moved      int
-	MovedBytes int64
-	Left       int
-	LeftBytes  int64
-	// Failed counts files that could not be moved this round, such as ones whose content no
-	// longer matches their address; LastError says why the last one failed.
-	Failed    int
-	LastError string
-	// Paused says why draining stopped before the end, such as no room left elsewhere.
-	Paused string
-	// Done is set once nothing is left on the volume.
-	Done      bool
-	UpdatedAt time.Time
-}
+type DrainProgress = storagedomain.DrainProgress
 
 // DrainFinished is called once when a drained volume has nothing left on it.
 type DrainFinished func(ctx context.Context, volume storagedomain.Volume, moved int, bytes int64)

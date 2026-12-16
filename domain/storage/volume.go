@@ -113,3 +113,53 @@ type Object struct {
 	Key  string
 	Size int64
 }
+
+// MainSystemReserve is kept free on the main volume beyond its own reserve, so the database
+// and logs never run out of room because of a ROM.
+const MainSystemReserve int64 = 256 << 20
+
+// EffectiveReserve is the free space new files must leave on a volume: its own reserve, and on
+// the main volume also MainSystemReserve.
+func (volume Volume) EffectiveReserve() int64 {
+	if volume.Main() {
+		return volume.Reserve + MainSystemReserve
+	}
+	return volume.Reserve
+}
+
+// VolumeStatus is a volume with what its last health check found.
+type VolumeStatus struct {
+	Volume Volume
+	Health Health
+	// Root is the volume's folder (the storage root for the main volume).
+	Root string
+}
+
+// Room is how many bytes new files may take on the volume.
+func (status VolumeStatus) Room() int64 {
+	return status.Health.Room(status.Volume.EffectiveReserve())
+}
+
+// DrainProgress is how far draining a volume has got.
+type DrainProgress struct {
+	Moved      int
+	MovedBytes int64
+	Left       int
+	LeftBytes  int64
+	// Failed counts files that could not be moved this round, such as ones whose content no
+	// longer matches their address; LastError says why the last one failed.
+	Failed    int
+	LastError string
+	// Paused says why draining stopped before the end: "no_room", "offline" or "error".
+	Paused string
+	// Done is set once nothing is left on the volume.
+	Done      bool
+	UpdatedAt time.Time
+}
+
+// Measurement is what a walk of a volume found: the bytes of the stored files it holds, by kind.
+type Measurement struct {
+	ROM, Image, Other int64
+	Files             int64
+	MeasuredAt        time.Time
+}

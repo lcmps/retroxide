@@ -88,9 +88,10 @@ type Services struct {
 	// ImageLinks signs the image URLs in API responses and verifies them when images are served.
 	ImageLinks *infraauth.ImageLinkSigner
 	// Storage keeps stored files across the storage volumes; Drainer moves files off volumes
-	// being drained.
-	Storage *storage.Pool
-	Drainer *storage.Drainer
+	// being drained; StorageUsage measures what they hold.
+	Storage      *storage.Pool
+	Drainer      *storage.Drainer
+	StorageUsage *appstorage.Usage
 }
 
 // imageLinkWindow is how long the signed image URLs in API responses stay the same (and so
@@ -170,6 +171,18 @@ func NewServices(settings config.Config, repositories *persistence.Repositories,
 		services.Uploads.WithBIOS(biosList, repositories)
 		services.Identifier.WithBIOS(biosList)
 	}
+	services.StorageUsage = appstorage.NewUsage(pool, repositories, services.Drainer, logger)
+	registry.WithStorage(func() []metrics.StorageVolume {
+		measured := services.StorageUsage.Measured()
+		volumes := make([]metrics.StorageVolume, len(measured))
+		for index, volume := range measured {
+			volumes[index] = metrics.StorageVolume{
+				ID: volume.ID, Online: volume.Online, Measured: volume.Measured, Counted: volume.MeasuredAt != nil,
+				Total: volume.Total, Free: volume.Free, ROM: volume.ROM, Image: volume.Image, Other: volume.Other,
+			}
+		}
+		return volumes
+	})
 	services.Bulk = rom.NewBulkService(services.ROMs, repositories).WithLibraries(services.Libraries).WithRescrapes(repositories, queue.Notify)
 	return services
 }

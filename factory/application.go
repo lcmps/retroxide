@@ -101,6 +101,7 @@ func assembleApplication(ctx context.Context, settings config.Config, logger *sl
 				optimizeDatabase(repositories),
 				pruneAudit(repositories, settings.AuditRetentionDays),
 				pruneWebhookDeliveries(repositories),
+				sampleStorage(services.StorageUsage),
 			}
 			if services.BIOSList != nil {
 				tasks = append(tasks, refreshBIOSList(services.BIOSList, services.BIOS))

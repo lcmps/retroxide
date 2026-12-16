@@ -55,6 +55,7 @@ type Registry struct {
 
 	counts    func(context.Context) (Counts, error)
 	freeSpace func() (int64, bool)
+	volumes   func() []StorageVolume
 
 	// The database gauges are a handful of aggregate queries over the whole library; a scrape
 	// every few seconds would run them that often, so the last answer is kept for countsTTL.
@@ -71,6 +72,43 @@ const countsTTL = 30 * time.Second
 // freeSpace (which reports false when it cannot be measured).
 func NewRegistry(counts func(context.Context) (Counts, error), freeSpace func() (int64, bool)) *Registry {
 	return &Registry{started: time.Now(), counts: counts, freeSpace: freeSpace, now: time.Now}
+}
+
+// StorageVolume is one storage volume's state for monitoring. Measured says whether its disk
+// space could be read; Counted whether its files have been measured.
+type StorageVolume struct {
+	ID                string
+	Online            bool
+	Measured, Counted bool
+	Total, Free       int64
+	ROM, Image, Other int64
+}
+
+// WithStorage reports each storage volume's state, read on request with volumes.
+func (registry *Registry) WithStorage(volumes func() []StorageVolume) *Registry {
+	registry.volumes = volumes
+	return registry
+}
+
+func (registry *Registry) storageSamples() (bytes, online []sample) {
+	for _, volume := range registry.volumes() {
+		label := `volume="` + escapeLabel(volume.ID) + `"`
+		online = append(online, sample{labels: label, value: map[bool]float64{true: 1, false: 0}[volume.Online]})
+		if volume.Measured {
+			bytes = append(bytes,
+				sample{labels: label + `,kind="total"`, value: float64(volume.Total)},
+				sample{labels: label + `,kind="free"`, value: float64(volume.Free)},
+				sample{labels: label + `,kind="other"`, value: float64(volume.Other)},
+			)
+		}
+		if volume.Counted {
+			bytes = append(bytes,
+				sample{labels: label + `,kind="rom"`, value: float64(volume.ROM)},
+				sample{labels: label + `,kind="image"`, value: float64(volume.Image)},
+			)
+		}
+	}
+	return bytes, online
 }
 
 // readCounts returns the database gauges, from the cache when it is fresh. A failure is not
@@ -208,6 +246,13 @@ func (registry *Registry) Write(ctx context.Context, out io.Writer) error {
 	if registry.freeSpace != nil {
 		if free, ok := registry.freeSpace(); ok {
 			gauge("retroxide_storage_free_bytes", "Free disk space where ROMs are stored.", free)
+		}
+	}
+	if registry.volumes != nil {
+		bytes, online := registry.storageSamples()
+		writer.metric("retroxide_storage_volume_online", "gauge", "Whether each storage volume can be reached.", online...)
+		if len(bytes) > 0 {
+			writer.metric("retroxide_storage_bytes", "gauge", "Storage volume space by kind: total, free, ROM files, images, and everything else.", bytes...)
 		}
 	}
 

@@ -32,26 +32,7 @@ type Placements interface {
 }
 
 // VolumeStatus is a volume with what its last health check found.
-type VolumeStatus struct {
-	Volume storagedomain.Volume
-	Health storagedomain.Health
-	// Root is the volume's folder (the storage root for the main volume).
-	Root string
-}
-
-// Room is how many bytes new files may take on the volume.
-func (status VolumeStatus) Room() int64 {
-	return status.Health.Room(effectiveReserve(status.Volume))
-}
-
-// effectiveReserve is the free space new files must leave on a volume: its own reserve, and on
-// the main volume also the space the database and logs need.
-func effectiveReserve(volume storagedomain.Volume) int64 {
-	if volume.Main() {
-		return volume.Reserve + freeSpaceReserve
-	}
-	return volume.Reserve
-}
+type VolumeStatus = storagedomain.VolumeStatus
 
 // HealthChange is called when a volume goes offline or comes back.
 type HealthChange func(ctx context.Context, volume storagedomain.Volume, health storagedomain.Health)
@@ -281,7 +262,7 @@ func (pool *Pool) choose(size int64) (*member, error) {
 		}
 		pool.mu.Lock()
 		current.health.Total, current.health.Free, current.health.Measured = total, free, true
-		room := current.health.Room(effectiveReserve(current.volume))
+		room := current.health.Room(current.volume.EffectiveReserve())
 		pool.mu.Unlock()
 		candidates = append(candidates, candidate{member: current, room: room})
 	}
@@ -807,3 +788,50 @@ var (
 		Adopt(context.Context, string, string) (string, error)
 	} = (*Pool)(nil)
 )
+
+// measureBatch is how many keys are classified at a time while measuring a volume.
+const measureBatch = 500
+
+// MeasureVolume walks a volume and adds up its stored files by kind, as classify says each one
+// is kept for.
+func (pool *Pool) MeasureVolume(ctx context.Context, volumeID string, classify func(context.Context, []string) (map[string]string, error)) (storagedomain.Measurement, error) {
+	measurement := storagedomain.Measurement{MeasuredAt: pool.now()}
+	var batch []StoredKey
+	flush := func() error {
+		if len(batch) == 0 {
+			return nil
+		}
+		keys := make([]string, len(batch))
+		for index, stored := range batch {
+			keys[index] = stored.Key
+		}
+		kinds, err := classify(ctx, keys)
+		if err != nil {
+			return err
+		}
+		for _, stored := range batch {
+			switch kinds[stored.Key] {
+			case storagedomain.KindROM:
+				measurement.ROM += stored.Size
+			case storagedomain.KindImage:
+				measurement.Image += stored.Size
+			default:
+				measurement.Other += stored.Size
+			}
+			measurement.Files++
+		}
+		batch = batch[:0]
+		return nil
+	}
+	err := pool.WalkVolume(ctx, volumeID, func(stored StoredKey) error {
+		batch = append(batch, stored)
+		if len(batch) < measureBatch {
+			return nil
+		}
+		return flush()
+	})
+	if err == nil {
+		err = flush()
+	}
+	return measurement, err
+}
