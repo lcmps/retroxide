@@ -189,3 +189,12 @@ func TestHumanBytes(t *testing.T) {
 		}
 	}
 }
+
+// A disc that did not shrink is not said to have saved anything.
+func TestCompressionThatSavedNothing(t *testing.T) {
+	event := sampleEvents()["disc.compressed"]
+	event.Details = map[string]any{"bytes_before": float64(100), "bytes_after": float64(120), "bytes_saved": float64(0)}
+	if msg := describe(event, ""); msg.Text != "Chrono Trigger was compressed to CHD." {
+		t.Errorf("text = %q", msg.Text)
+	}
+}

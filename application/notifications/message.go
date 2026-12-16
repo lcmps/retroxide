@@ -79,7 +79,7 @@ func describe(event auditdomain.Event, publicURL string) message {
 	case auditdomain.ActionDiscCompressed:
 		msg.Title, msg.Tags = "Disc compressed", []string{"package"}
 		msg.Text = name + " was compressed to CHD."
-		if saved, ok := number(details, "bytes_saved"); ok {
+		if saved, ok := number(details, "bytes_saved"); ok && saved > 0 {
 			msg.Text = name + " was compressed to CHD, saving " + humanBytes(saved) + "."
 			msg.Fields = append(msg.Fields, field{"Saved", humanBytes(saved)})
 		}
