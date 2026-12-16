@@ -70,6 +70,16 @@ While a large file uploads, the browser also computes its SHA-256; hashing is fa
 
 On Linux, uploads reserve their disk space before writing (so the file is not fragmented and a full disk is reported at once), and ROMs of 32 MB or more are dropped from the operating system's memory cache once written or downloaded, so on a small board a large ROM never pushes the database out of memory. Every six hours the server removes stored files nothing references any more, such as a replaced cover and its thumbnail; files are only ever removed after the database no longer records them. The same round makes any missing cover thumbnails and, on SQLite, refreshes the query planner's statistics (`PRAGMA optimize`).
 
+### More storage
+
+The library can grow past one disk. Under **Storage** on the Profile & settings page, administrators see how much room is left for new files, a bar for each storage showing what fills it (ROMs, covers and screenshots, other files, free space, and the space kept free), the 90-day trend of used and total space, and the ten platforms taking the most room.
+
+To add a disk or a network share, mount it on the server first (NFS, SMB or sshfs all work; Retroxide only sees a folder), then choose **Add storage** and give the folder's full path. The folder must be empty, on a different disk from the other storage, and writable. Retroxide writes a small `.retroxide-volume` file into it: if the share is ever not mounted, the folder is missing that file, so the storage is shown as offline instead of filling the empty mount point on the system disk. Files on an offline storage can't be downloaded (the API answers `503 storage_offline`) until it is back; everything else keeps working, and new files go to the other storage. Going offline and coming back are recorded in the audit log and can be sent as notifications.
+
+New files go to the first storage in the list that has room, then the next, so the order can be changed with the arrows. Each storage keeps some space free (10 GB unless changed; the main storage also keeps 256 MB for the system). **Empty** moves every file off a storage onto the others, checking each copy against its SHA-256 before deleting the original; it waits if the others run out of room, and the page shows how far it has got. Once a storage is empty it can be removed. Its folder and marker are left in place, so adding the same folder again later brings it back. The main storage, `RETROXIDE_STORAGE_ROOT`, can be emptied but not removed.
+
+Each storage is measured every 15 minutes, or within a minute of files being added to or removed from it, and its size is saved once a day for the trend. Monitoring gets `retroxide_storage_volume_online{volume}` and `retroxide_storage_bytes{volume,kind}`. The API is under `/api/v1/storage`, for administrators only.
+
 ### Discs (CHD, CUE/BIN, GDI)
 
 CD and GD-ROM images are understood track by track. Disc databases (Redump, which libretro and Hasheous use) list the hashes of each *track file*, not of a CHD, so Retroxide records every track's size and SHA-1, MD5, CRC32, and SHA-256 and identifies the disc by its first data track. A built-in reader (pure Go, no external tools) reads CHD v5 images with every codec chdman writes (CD LZMA, deflate, FLAC, and zstd; LZMA, zlib, Huffman, FLAC, and zstd for other images) and rebuilds track files byte for byte as `chdman extractcd` does; the ROM page lists the tracks with their hashes.
@@ -158,10 +168,13 @@ A compression that fails now keeps its reason, which the ROM page shows next to 
 | `rom.scrape_no_match` | a metadata fetch found nothing | no |
 | `disc.compressed` | a disc was compressed to CHD: bytes before, after and saved | yes |
 | `disc.compression_failed` | a compression failed, with why | yes |
-| `storage.low_space` | free space fell below `RETROXIDE_LOW_SPACE_WARNING` | yes |
+| `storage.low_space` | the room left for new files, on all storage together, fell below `RETROXIDE_LOW_SPACE_WARNING` | yes |
+| `storage.volume_offline` | a storage went offline, such as a network share that is not mounted, with why | yes |
+| `storage.volume_online` | a storage came back online | yes |
+| `storage.drain_finished` | every file was moved off a storage being emptied | no |
 | `auth.login_failed` | someone failed to sign in | no |
 
-Free space is checked every 10 minutes against `RETROXIDE_LOW_SPACE_WARNING` (default `10GB`; `0` turns it off). It is reported once as it falls below, then again only after recovering past 110% of the warning, or after a day still below it. Set `RETROXIDE_PUBLIC_URL` to the address people open Retroxide at (such as `https://roms.example.com`) and messages link to the ROM page they are about; without it they carry no links. Messages are written in English.
+The room left for new files is checked every 10 minutes against `RETROXIDE_LOW_SPACE_WARNING` (default `10GB`; `0` turns it off). It is reported once as it falls below, then again only after recovering past 110% of the warning, or after a day still below it. Set `RETROXIDE_PUBLIC_URL` to the address people open Retroxide at (such as `https://roms.example.com`) and messages link to the ROM page they are about; without it they carry no links. Messages are written in English.
 
 A JSON webhook receives `{id, event, at, actor, target, details, title, text, link}` with the headers `X-Retroxide-Event`, `X-Retroxide-Delivery` (the same for every attempt at one delivery), `X-Retroxide-Timestamp` (Unix seconds) and `X-Retroxide-Signature: sha256=<hex>`. The signature is HMAC-SHA256, keyed with the webhook's signing secret, over the timestamp, a dot, and the raw body. The secret is shown once, when the webhook is added or given a new one. To check a request, for example in Python:
 
