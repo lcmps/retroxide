@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	appstorage "github.com/lcmps/retroxide/application/storage"
 	"log/slog"
 	"net/http"
 	"os"
@@ -78,6 +79,8 @@ func assembleApplication(ctx context.Context, settings config.Config, logger *sl
 		Maintenance: func(ctx context.Context) {
 			var chores sync.WaitGroup
 			chores.Go(func() { runDiscCompression(ctx, logger, services.Discs, services.DiscsUploaded) })
+			watcher := appstorage.NewSpaceWatcher(settings.LowSpaceWarningBytes, storage.FreeSpace, services.Audit)
+			chores.Go(func() { watcher.Run(ctx) })
 			tasks := []maintenanceTask{
 				indexPendingFiles(services.Discs),
 				expireUploadSessions(services.Uploads),

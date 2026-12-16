@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"net"
+	"net/url"
 	"strconv"
 	"strings"
 
@@ -42,6 +43,11 @@ type Config struct {
 	MetricsToken string
 	// AuditRetentionDays is how long audit events are kept; 0 keeps them forever.
 	AuditRetentionDays int
+	// LowSpaceWarningBytes is the free space below which storage.low_space is raised; 0 never.
+	LowSpaceWarningBytes int64
+	// PublicURL is the address people open Retroxide at, for links in notifications; empty
+	// leaves notifications without links.
+	PublicURL string
 	// CompressDiscs is the initial choice, on the upload page, to compress discs uploaded as
 	// CUE/BIN or GDI to CHD.
 	CompressDiscs bool
@@ -113,6 +119,14 @@ func Load(lookup Lookup) (Config, error) {
 	if auditRetention > maxAuditRetentionDays {
 		return Config{}, invalid(AuditRetentionKey, fmt.Sprintf("must be between 0 and %d days", maxAuditRetentionDays))
 	}
+	lowSpace, err := lowSpaceWarning(lookup)
+	if err != nil {
+		return Config{}, err
+	}
+	publicURL, err := parsePublicURL(get(lookup, PublicURLKey, ""))
+	if err != nil {
+		return Config{}, invalid(PublicURLKey, err.Error())
+	}
 	secret, ok := lookup("RETROXIDE_JWT_SECRET")
 	if !ok || secret == "" {
 		return Config{}, fmt.Errorf("%w: RETROXIDE_JWT_SECRET is not set", ErrSetupRequired)
@@ -166,8 +180,50 @@ func Load(lookup Lookup) (Config, error) {
 		CORSAllowedOrigins: origins, TrustedProxies: trustedProxies, WorkerCount: int(workerCount),
 		ScrapeWorkerCount: int(scrapeWorkerCount), UIFont: uiFont, UITheme: uiTheme, MetricsToken: metricsToken,
 		CompressDiscs: compressDiscs, AuditRetentionDays: int(auditRetention),
+		LowSpaceWarningBytes: lowSpace, PublicURL: publicURL,
 		AdminEmail: adminEmail, AdminPassword: adminPassword,
 	}, nil
+}
+
+const (
+	// LowSpaceWarningKey sets the free space, such as "10GB", below which storage.low_space is
+	// raised; "0" turns the check off.
+	LowSpaceWarningKey     = "RETROXIDE_LOW_SPACE_WARNING"
+	defaultLowSpaceWarning = 10 << 30
+	// PublicURLKey is the address people open Retroxide at, such as https://roms.example.com.
+	PublicURLKey = "RETROXIDE_PUBLIC_URL"
+)
+
+func lowSpaceWarning(lookup Lookup) (int64, error) {
+	raw, ok := lookup(LowSpaceWarningKey)
+	if !ok || strings.TrimSpace(raw) == "" {
+		return defaultLowSpaceWarning, nil
+	}
+	if strings.TrimSpace(raw) == "0" {
+		return 0, nil
+	}
+	size, err := ParseMegabytes(raw)
+	if err != nil {
+		return 0, invalid(LowSpaceWarningKey, err.Error())
+	}
+	return size, nil
+}
+
+// parsePublicURL accepts an absolute http or https address without credentials, query or
+// fragment, and returns it without a trailing slash.
+func parsePublicURL(raw string) (string, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return "", nil
+	}
+	parsed, err := url.Parse(raw)
+	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
+		return "", errors.New("must be an http or https address, such as https://roms.example.com")
+	}
+	if parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" {
+		return "", errors.New("must not carry credentials, a query or a fragment")
+	}
+	return strings.TrimRight(parsed.String(), "/"), nil
 }
 
 // AuditRetentionKey sets how many days audit events are kept; 0 keeps them forever.
