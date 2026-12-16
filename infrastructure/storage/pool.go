@@ -82,6 +82,8 @@ type Pool struct {
 	// moving is held while a file changes volume, and by anything that deletes a copy of a file
 	// because another copy exists, so the two never race.
 	moving sync.Mutex
+	// afterMoveStep, set by tests, is called after each step of a move and may stop it there.
+	afterMoveStep func(step string) error
 }
 
 // NewPool returns a pool holding only the main volume at mainRoot until Load reads the others.

@@ -90,6 +90,7 @@ func assembleApplication(ctx context.Context, settings config.Config, logger *sl
 			watcher := appstorage.NewSpaceWatcher(settings.LowSpaceWarningBytes, storage.RoomForNewFiles, services.Audit)
 			chores.Go(func() { watcher.Run(ctx) })
 			chores.Go(func() { storage.RunHealthChecks(ctx) })
+			chores.Go(func() { services.Drainer.Run(ctx) })
 			chores.Go(func() { services.WebhookSender.Run(ctx) })
 			tasks := []maintenanceTask{
 				indexPendingFiles(services.Discs),

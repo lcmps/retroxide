@@ -22,3 +22,14 @@ func RecordHealth(events audit.Recorder) func(context.Context, storagedomain.Vol
 		})
 	}
 }
+
+// RecordDrainFinished returns a function recording that a drained volume has nothing left on
+// it, as the system.
+func RecordDrainFinished(events audit.Recorder) func(context.Context, storagedomain.Volume, int, int64) {
+	return func(ctx context.Context, volume storagedomain.Volume, moved int, bytes int64) {
+		audit.OrNop(events).Record(ctx, auditdomain.Event{
+			ActorKind: auditdomain.ActorSystem, Action: auditdomain.ActionStorageDrainFinished, TargetType: auditdomain.TargetStorage,
+			TargetID: volume.ID, TargetName: volume.Name, Details: map[string]any{"name": volume.Name, "files": moved, "bytes": bytes},
+		})
+	}
+}
