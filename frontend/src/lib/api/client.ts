@@ -1,6 +1,10 @@
 import { browser } from '$app/env';
 
 import type {
+  Webhook,
+  WebhookDeliveryPage,
+  WebhookInput,
+  WebhookTestResult,
   AuditFilters,
   BulkAction,
   BulkPreview,
@@ -56,7 +60,11 @@ import {
   parseJobsSummary,
   parseRomListResponse,
   parseSessionResponse,
-  parseUploadAcceptedResponse
+  parseUploadAcceptedResponse,
+  parseWebhook,
+  parseWebhookDeliveryPage,
+  parseWebhookList,
+  parseWebhookTestResult
 } from './schemas';
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '/api/v1').replace(/\/$/, '');
@@ -1050,4 +1058,56 @@ function startDownload(link: DownloadLink): DownloadLink {
 export function resolveApiLink(path: string): string {
   const pageURL = globalThis.location?.href ?? 'http://localhost';
   return new URL(path, new URL(API_BASE_URL, pageURL)).href;
+}
+
+/** Lists the webhooks; administrators only. */
+export function listWebhooks(): Promise<Webhook[]> {
+  return requestJson<unknown>('/webhooks', { withAuth: true }).then(parseWebhookList);
+}
+
+/** Adds a webhook; a generic one comes back with its signing secret, this once. */
+export function createWebhook(input: WebhookInput): Promise<Webhook> {
+  return requestJson<unknown>('/webhooks', {
+    method: 'POST',
+    withAuth: true,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input)
+  }).then(parseWebhook);
+}
+
+/** Changes the fields input names. */
+export function updateWebhook(id: string, input: WebhookInput): Promise<Webhook> {
+  return requestJson<unknown>(`/webhooks/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    withAuth: true,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input)
+  }).then(parseWebhook);
+}
+
+export function deleteWebhook(id: string): Promise<void> {
+  return requestNoContent(`/webhooks/${encodeURIComponent(id)}`, { method: 'DELETE', withAuth: true });
+}
+
+/** Gives a generic webhook a new signing secret, returned this once. */
+export function rotateWebhookSecret(id: string): Promise<Webhook> {
+  return requestJson<unknown>(`/webhooks/${encodeURIComponent(id)}/rotate-secret`, { method: 'POST', withAuth: true }).then(parseWebhook);
+}
+
+/** Sends a test notification now and says how it went. */
+export function testWebhook(id: string): Promise<WebhookTestResult> {
+  return requestJson<unknown>(`/webhooks/${encodeURIComponent(id)}/test`, { method: 'POST', withAuth: true }).then(parseWebhookTestResult);
+}
+
+export function listWebhookDeliveries(id: string, cursor?: string, limit = 20): Promise<WebhookDeliveryPage> {
+  const params = new URLSearchParams({ limit: String(limit) });
+  if (cursor) {
+    params.set('cursor', cursor);
+  }
+  return requestJson<unknown>(`/webhooks/${encodeURIComponent(id)}/deliveries?${params.toString()}`, { withAuth: true }).then(parseWebhookDeliveryPage);
+}
+
+/** Sends a failed delivery again. */
+export function retryWebhookDelivery(id: number): Promise<void> {
+  return requestNoContent(`/webhooks/deliveries/${id}/retry`, { method: 'POST', withAuth: true });
 }

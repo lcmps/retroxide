@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { parseAuditPage, parseBulkDownloadToken, parseBulkPreview, parseBulkResult, parseCancelOutcome, parseJobsPage, parseJobsSummary, parseRomListResponse, parseSessionResponse, parseUploadAcceptedResponse } from './schemas';
+import { parseAuditPage, parseBulkDownloadToken, parseBulkPreview, parseBulkResult, parseCancelOutcome, parseJobsPage, parseJobsSummary, parseRomListResponse, parseSessionResponse, parseUploadAcceptedResponse, parseWebhook, parseWebhookDeliveryPage, parseWebhookList, parseWebhookTestResult } from './schemas';
 
 describe('parseSessionResponse', () => {
 	it('rejects a session payload without a refresh token', () => {
@@ -134,5 +134,32 @@ describe('bulk responses', () => {
 		expect(() => parseBulkPreview({ ...preview, bytes: '1 KB' })).toThrow('Invalid bulk preview');
 		expect(parseBulkDownloadToken({ token: 'abc.def', expires_at: '2026-12-15T12:00:00Z' })).toBe('abc.def');
 		expect(() => parseBulkDownloadToken({ token: '' })).toThrow('Invalid download token');
+	});
+});
+
+describe('webhook parsers', () => {
+	const webhook = {
+		id: 'whk_1', name: 'Phone', format: 'ntfy', host: 'ntfy.example.com', events: ['storage.low_space'], enabled: true,
+		has_token: true, readable: true, last_delivery: { status: 'failed', at: '2026-12-16T09:00:00Z' },
+		created_at: '2026-12-16T08:00:00Z', updated_at: '2026-12-16T08:00:00Z'
+	};
+
+	it('reads webhooks and refuses unknown formats', () => {
+		expect(parseWebhookList({ items: [webhook] })[0].last_delivery?.status).toBe('failed');
+		expect(parseWebhook({ ...webhook, last_delivery: null, signing_secret: 'whsec_x' }).signing_secret).toBe('whsec_x');
+		expect(() => parseWebhook({ ...webhook, format: 'slack' })).toThrow();
+		expect(() => parseWebhook({ ...webhook, events: 'all' })).toThrow();
+		expect(() => parseWebhookList({})).toThrow();
+	});
+
+	it('reads deliveries and test results', () => {
+		const page = parseWebhookDeliveryPage({
+			items: [{ id: 3, event: 'job.failed', status: 'pending', attempt: 2, last_status: 503, last_error: 'down', created_at: '2026-12-16T09:00:00Z', delivered_at: null, next_at: '2026-12-16T09:04:00Z' }],
+			next_cursor: null
+		});
+		expect(page.items[0].next_at).toBe('2026-12-16T09:04:00Z');
+		expect(() => parseWebhookDeliveryPage({ items: [{ id: '3' }], next_cursor: null })).toThrow();
+		expect(parseWebhookTestResult({ ok: false, status: 404, error: '404 Not Found' }).status).toBe(404);
+		expect(() => parseWebhookTestResult({ status: 200 })).toThrow();
 	});
 });

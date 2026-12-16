@@ -1,4 +1,4 @@
-import type { AuditEvent, BulkPreview, BulkResult, BulkSkipCode, AuditPage, CancelOutcome, JobItem, JobKind, JobsPage, JobState, JobsSummary, RomListResponse, SessionResponse, UploadAcceptedResponse } from './types';
+import type { AuditEvent, BulkPreview, BulkResult, BulkSkipCode, AuditPage, CancelOutcome, JobItem, JobKind, JobsPage, JobState, JobsSummary, RomListResponse, SessionResponse, UploadAcceptedResponse, Webhook, WebhookDelivery, WebhookDeliveryPage, WebhookTestResult } from './types';
 
 function asRecord(value: unknown): Record<string, unknown> | null {
 	return value && typeof value === 'object' && !Array.isArray(value)
@@ -180,4 +180,70 @@ export function parseBulkDownloadToken(value: unknown): string {
 	const token = asRecord(value)?.token;
 	if (typeof token !== 'string' || token === '') throw new Error('Invalid download token');
 	return token;
+}
+
+export const WEBHOOK_FORMATS = ['generic', 'discord', 'ntfy', 'gotify'] as const;
+const DELIVERY_STATUSES = ['pending', 'delivered', 'failed'] as const;
+
+function isStringArray(value: unknown): value is string[] {
+	return Array.isArray(value) && value.every((entry) => typeof entry === 'string');
+}
+
+export function parseWebhook(value: unknown): Webhook {
+	const item = asRecord(value);
+	const last = item ? item.last_delivery : undefined;
+	const lastRecord = asRecord(last);
+	if (
+		!item ||
+		![item.id, item.name, item.host, item.created_at, item.updated_at].every((field) => typeof field === 'string') ||
+		!(WEBHOOK_FORMATS as readonly unknown[]).includes(item.format) ||
+		!isStringArray(item.events) ||
+		![item.enabled, item.has_token, item.readable].every((field) => typeof field === 'boolean') ||
+		!(last === null || (lastRecord && (DELIVERY_STATUSES as readonly unknown[]).includes(lastRecord.status) && typeof lastRecord.at === 'string')) ||
+		!optionalString(item.signing_secret)
+	) {
+		throw new Error('Invalid webhook response');
+	}
+	return item as Webhook;
+}
+
+export function parseWebhookList(value: unknown): Webhook[] {
+	const payload = asRecord(value);
+	if (!payload || !Array.isArray(payload.items)) {
+		throw new Error('Invalid webhook response');
+	}
+	return payload.items.map(parseWebhook);
+}
+
+export function parseWebhookDeliveryPage(value: unknown): WebhookDeliveryPage {
+	const payload = asRecord(value);
+	if (!payload || !Array.isArray(payload.items) || !(typeof payload.next_cursor === 'string' || payload.next_cursor === null)) {
+		throw new Error('Invalid deliveries response');
+	}
+	const items = payload.items.map((entry): WebhookDelivery => {
+		const item = asRecord(entry);
+		if (
+			!item ||
+			typeof item.id !== 'number' ||
+			typeof item.event !== 'string' ||
+			!(DELIVERY_STATUSES as readonly unknown[]).includes(item.status) ||
+			typeof item.attempt !== 'number' ||
+			!(item.last_status === null || typeof item.last_status === 'number') ||
+			![item.subject, item.last_error].every(optionalString) ||
+			typeof item.created_at !== 'string' ||
+			![item.delivered_at, item.next_at].every((field) => field === null || typeof field === 'string')
+		) {
+			throw new Error('Invalid deliveries response');
+		}
+		return item as WebhookDelivery;
+	});
+	return { items, next_cursor: payload.next_cursor };
+}
+
+export function parseWebhookTestResult(value: unknown): WebhookTestResult {
+	const payload = asRecord(value);
+	if (!payload || typeof payload.ok !== 'boolean' || !(payload.status === undefined || typeof payload.status === 'number') || !optionalString(payload.error)) {
+		throw new Error('Invalid webhook test response');
+	}
+	return payload as WebhookTestResult;
 }

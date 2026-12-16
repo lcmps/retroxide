@@ -481,3 +481,61 @@ export type BulkPreview = {
   /** Selected ROMs that are gone or not the requester's. */
   skipped: number;
 };
+
+/** How a webhook's deliveries are written. */
+export type WebhookFormat = 'generic' | 'discord' | 'ntfy' | 'gotify';
+
+export type WebhookDeliveryStatus = 'pending' | 'delivered' | 'failed';
+
+/** A webhook endpoint as the server shows it: its host only, never its address or tokens. */
+export type Webhook = {
+  id: string;
+  name: string;
+  format: WebhookFormat;
+  host: string;
+  events: string[];
+  enabled: boolean;
+  has_token: boolean;
+  /** False when its secrets were sealed under another server secret and must be entered again. */
+  readable: boolean;
+  last_delivery: { status: WebhookDeliveryStatus; at: string } | null;
+  created_at: string;
+  updated_at: string;
+  /** Shown once: when a generic webhook is created or its secret is rotated. */
+  signing_secret?: string;
+};
+
+/** A webhook as an administrator writes it; in an update, a field left out keeps its value. */
+export type WebhookInput = {
+  name?: string;
+  format?: WebhookFormat;
+  url?: string;
+  /** An empty token removes the stored one. */
+  token?: string;
+  events?: string[];
+  enabled?: boolean;
+};
+
+export type WebhookDelivery = {
+  id: number;
+  event: string;
+  subject?: string;
+  status: WebhookDeliveryStatus;
+  attempt: number;
+  last_status: number | null;
+  last_error?: string;
+  created_at: string;
+  delivered_at: string | null;
+  next_at: string | null;
+};
+
+export type WebhookDeliveryPage = {
+  items: WebhookDelivery[];
+  next_cursor: string | null;
+};
+
+export type WebhookTestResult = {
+  ok: boolean;
+  status?: number;
+  error?: string;
+};
