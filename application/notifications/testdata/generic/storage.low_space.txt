@@ -1,0 +1,25 @@
+POST https://hooks.example.com/in
+Content-Type: application/json
+User-Agent: Retroxide-Webhook/1
+X-Retroxide-Delivery: 42
+X-Retroxide-Event: storage.low_space
+X-Retroxide-Signature: sha256=880a7b7fa47e2bcae57af513dfc9f6b3959f8b3c456e2aff4aa848fde1b38a0c
+X-Retroxide-Timestamp: 1797413400
+
+{
+  "actor": {
+    "kind": "system"
+  },
+  "at": "2026-12-16T09:30:00Z",
+  "details": {
+    "free_bytes": 5368709120,
+    "threshold_bytes": 10737418240
+  },
+  "event": "storage.low_space",
+  "id": "42",
+  "target": {
+    "type": "storage"
+  },
+  "text": "Only 5 GB is free on the storage disk (the warning is below 10 GB).",
+  "title": "Low disk space"
+}

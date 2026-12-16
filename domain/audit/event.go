@@ -60,6 +60,20 @@ const (
 	ActionJobRetried   = "job.retried"
 	ActionJobCancelled = "job.cancelled"
 	ActionJobCleared   = "job.cleared"
+	// ActionJobFailed is a background job that failed for good, recorded by the system.
+	ActionJobFailed = "job.failed"
+
+	// Recorded by the system as background work finishes.
+	ActionUploadIdentified      = "upload.identified"
+	ActionROMScrapeNoMatch      = "rom.scrape_no_match"
+	ActionDiscCompressed        = "disc.compressed"
+	ActionDiscCompressionFailed = "disc.compression_failed"
+	ActionStorageLowSpace       = "storage.low_space"
+
+	ActionWebhookCreated = "webhook.created"
+	ActionWebhookUpdated = "webhook.updated"
+	ActionWebhookDeleted = "webhook.deleted"
+	ActionWebhookTested  = "webhook.tested"
 )
 
 // Target types name what an action was done to.
@@ -71,6 +85,9 @@ const (
 	TargetBIOS     = "bios"
 	TargetSettings = "settings"
 	TargetJob      = "job"
+	TargetUpload   = "upload"
+	TargetStorage  = "storage"
+	TargetWebhook  = "webhook"
 )
 
 const (

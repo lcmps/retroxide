@@ -639,3 +639,31 @@ func TestMySQLJobsOverview(t *testing.T) {
 	}
 	exerciseJobsOverview(t, ctx, NewRepositories(db), fmt.Sprintf("jo%d", time.Now().UnixNano()))
 }
+
+func TestMySQLWebhookEndpoints(t *testing.T) {
+	mysqlURL := os.Getenv("RETROXIDE_TEST_MYSQL_URL")
+	if mysqlURL == "" {
+		t.Skip("RETROXIDE_TEST_MYSQL_URL is not set")
+	}
+	ctx := context.Background()
+	db, err := OpenDatabase(ctx, "mysql", "", mysqlURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sqlDB, err := db.DB()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sqlDB.Close()
+	if err := db.Exec("DELETE FROM webhook_delivery").Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Exec("DELETE FROM webhook_endpoint").Error; err != nil {
+		t.Fatal(err)
+	}
+	exerciseWebhookEndpoints(t, ctx, NewRepositories(db))
+	if err := db.Exec("DELETE FROM webhook_delivery").Error; err != nil {
+		t.Fatal(err)
+	}
+	exerciseWebhookDeliveries(t, ctx, NewRepositories(db))
+}

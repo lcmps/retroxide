@@ -1,0 +1,33 @@
+POST https://hooks.example.com/in
+Content-Type: application/json
+User-Agent: Retroxide-Webhook/1
+
+{
+  "embeds": [
+    {
+      "color": 4161497,
+      "description": "Chrono Trigger was compressed to CHD, saving 400 MB.",
+      "fields": [
+        {
+          "inline": true,
+          "name": "Saved",
+          "value": "400 MB"
+        },
+        {
+          "inline": true,
+          "name": "Before",
+          "value": "700 MB"
+        },
+        {
+          "inline": true,
+          "name": "After",
+          "value": "300 MB"
+        }
+      ],
+      "timestamp": "2026-12-16T09:30:00Z",
+      "title": "Disc compressed",
+      "url": "https://roms.example.com/rom/rom_01"
+    }
+  ],
+  "username": "Retroxide"
+}

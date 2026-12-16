@@ -3,6 +3,8 @@ package factory
 import (
 	"context"
 	"github.com/lcmps/retroxide/application/discs"
+	"github.com/lcmps/retroxide/application/notifications"
+	"github.com/lcmps/retroxide/infrastructure/crypto"
 	"github.com/lcmps/retroxide/infrastructure/discimage"
 	"github.com/lcmps/retroxide/infrastructure/imaging"
 	"github.com/lcmps/retroxide/infrastructure/metrics"
@@ -69,8 +71,17 @@ type Services struct {
 	// Share makes and redeems single-use links that copy a ROM into another library.
 	Share *share.Service
 	// Audit records audited actions; AuditLog reads them back for administrators.
-	Audit    audit.Recorder
-	AuditLog *audit.Service
+	Audit audit.Recorder
+	// Dispatcher queues webhook deliveries of the events endpoints subscribe to.
+	Dispatcher *notifications.Dispatcher
+	// WebhookSender sends the deliveries the dispatcher queues; Sealer keeps their secrets.
+	WebhookSender *notifications.Sender
+	// Webhooks lets administrators manage webhook endpoints.
+	Webhooks *notifications.Admin
+	Sealer   *crypto.Sealer
+	// JobSubjects names what a failed job was about, for its event.
+	JobSubjects jobs.JobSubjects
+	AuditLog    *audit.Service
 	// Jobs shows administrators the background work, and retries, cancels and clears it.
 	Jobs *jobs.Admin
 	// ImageLinks signs the image URLs in API responses and verifies them when images are served.
@@ -87,13 +98,23 @@ func NewServices(settings config.Config, repositories *persistence.Repositories,
 		return metrics.Counts(counts), err
 	}, storage.FreeSpace)
 	// Every audited action goes through one recorder, which completes the event and keeps it.
-	recorder := audit.Fanout(logger, repositories, audit.NewStoreRecorder(repositories, logger))
+	dispatcher := notifications.NewDispatcher(repositories, repositories, logger)
+	// Webhook addresses and tokens are sealed with a key derived from the JWT secret, which is
+	// always at least 32 characters, so the sealer cannot fail to be made.
+	sealer, err := crypto.NewSealer(settings.JWTSecret)
+	if err != nil {
+		panic(err)
+	}
+	sender := notifications.NewSender(repositories, repositories, sealer, notifications.Formatter{PublicURL: settings.PublicURL}, logger).
+		OnAttempt(registry.CountWebhookDelivery)
+	dispatcher.OnQueued(sender.Wake)
+	recorder := audit.Fanout(logger, repositories, audit.NewStoreRecorder(repositories, logger), dispatcher)
 	uploadAudit := metrics.NewCountingAudit(observability.NewAuditLogger(logger).WithRecorder(recorder), registry)
 	// Authenticated requests read the user's role and token version from a short cache; the
 	// services that change users clear it, so a logout or role change still applies at once.
 	authenticator := auth.NewAuthenticator(tokens, repositories, repositories).WithUserCache(authenticatedUserCacheTTL)
 	sessions := auth.NewSessionService(repositories, hasher, tokens, repositories).WithUserChangeListener(authenticator).WithAudit(recorder)
-	discService := discs.NewService(repositories, storage, hashadapter.New(), discimage.NewImages(hashadapter.New()), discimage.NewCompressor())
+	discService := discs.NewService(repositories, storage, hashadapter.New(), discimage.NewImages(hashadapter.New()), discimage.NewCompressor()).WithAudit(recorder, repositories)
 	discsUploaded := make(chan struct{}, 1)
 	wakeCompressor := func() {
 		select {
@@ -108,6 +129,11 @@ func NewServices(settings config.Config, repositories *persistence.Repositories,
 	imageLinks := infraauth.NewImageLinkSigner(settings.JWTSecret, imageLinkWindow)
 	services := &Services{
 		Audit:         recorder,
+		JobSubjects:   repositories,
+		Dispatcher:    dispatcher,
+		WebhookSender: sender,
+		Webhooks:      notifications.NewAdmin(repositories, sealer, sender, dispatcher).WithAudit(recorder),
+		Sealer:        sealer,
 		AuditLog:      audit.NewService(repositories),
 		Jobs:          jobs.NewAdmin(repositories, discService, wakeCompressor).WithAudit(recorder),
 		ImageLinks:    imageLinks,

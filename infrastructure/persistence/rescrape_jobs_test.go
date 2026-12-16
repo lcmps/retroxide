@@ -83,3 +83,22 @@ func TestEnqueueRescrapeOncePerROM(t *testing.T) {
 		t.Errorf("while running: queued %v, %v", queued, err)
 	}
 }
+
+func TestDescribeJobSubject(t *testing.T) {
+	repositories, ctx := openTestRepositories(t)
+	rom, _ := seedDeleteROM(t, repositories, storage.New(t.TempDir()))
+	for _, test := range []struct {
+		payload     jobsdomain.Payload
+		romID, name string
+	}{
+		{jobsdomain.Payload{ROMID: rom.ID}, rom.ID, "Game"},
+		{jobsdomain.Payload{UploadID: "upload-1"}, rom.ID, "Game"},
+		// Not identified yet: the file is all there is to name it by.
+		{jobsdomain.Payload{UploadID: "upload-processing"}, "", "game.nes"},
+		{jobsdomain.Payload{UploadID: "gone"}, "", ""},
+	} {
+		if romID, name := repositories.DescribeJobSubject(ctx, test.payload); romID != test.romID || name != test.name {
+			t.Errorf("%+v: %q %q, want %q %q", test.payload, romID, name, test.romID, test.name)
+		}
+	}
+}

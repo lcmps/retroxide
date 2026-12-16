@@ -513,10 +513,7 @@ func (service *Service) ScrapeUpload(ctx context.Context, uploadID string) error
 		return err
 	}
 	// The background job has no requester, so the detail it gets back is unsigned and unused.
-	if _, err := service.scrape(ctx, identity.Requester{}, rom); err != nil && !fault.IsCode(err, fault.CodeNotFound) {
-		return err
-	}
-	return nil
+	return service.scrapeInBackground(ctx, rom)
 }
 
 // ScrapeROM fetches metadata again for a ROM, on behalf of the background job a bulk request
@@ -529,10 +526,22 @@ func (service *Service) ScrapeROM(ctx context.Context, romID string) error {
 	if err != nil || rom == nil {
 		return err
 	}
-	if _, err := service.scrape(ctx, identity.Requester{}, rom); err != nil && !fault.IsCode(err, fault.CodeNotFound) {
-		return err
+	return service.scrapeInBackground(ctx, rom)
+}
+
+// scrapeInBackground scrapes rom for a background job. Finding no match is recorded rather than
+// returned, as retrying would find none again.
+func (service *Service) scrapeInBackground(ctx context.Context, rom *romdomain.ROM) error {
+	_, err := service.scrape(ctx, identity.Requester{}, rom)
+	if fault.IsCode(err, fault.CodeNotFound) {
+		audit.OrNop(service.events).Record(ctx, auditdomain.Event{
+			ActorKind: auditdomain.ActorSystem, Action: auditdomain.ActionROMScrapeNoMatch,
+			TargetType: auditdomain.TargetROM, TargetID: rom.ID, TargetName: rom.Identity.Title,
+			Details: map[string]any{"platform": rom.Identity.Platform},
+		})
+		return nil
 	}
-	return nil
+	return err
 }
 
 func (service *Service) scrape(ctx context.Context, requester identity.Requester, rom *romdomain.ROM) (ROMDetailDTO, error) {

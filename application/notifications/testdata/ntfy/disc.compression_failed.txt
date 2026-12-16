@@ -1,0 +1,10 @@
+POST https://hooks.example.com/in
+Authorization: Bearer tok_123
+Click: https://roms.example.com/rom/rom_01
+Content-Type: text/plain; charset=utf-8
+Priority: 4
+Tags: x
+Title: Compression failed
+User-Agent: Retroxide-Webhook/1
+
+Chrono Trigger could not be compressed: chdman exited with status 1

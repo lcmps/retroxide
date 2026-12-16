@@ -5,6 +5,7 @@ import (
 	"errors"
 	"github.com/lcmps/retroxide/application/audit"
 	"github.com/lcmps/retroxide/application/jobs"
+	"github.com/lcmps/retroxide/application/notifications"
 	"log/slog"
 	"net/http"
 	"time"
@@ -56,6 +57,7 @@ type Dependencies struct {
 	Audit         audit.API
 	Jobs          jobs.API
 	Bulk          rom.BulkAPI
+	Webhooks      notifications.API
 	BulkDownloads BulkDownloads
 	Authenticator Authenticator
 	DownloadLinks DownloadLinks

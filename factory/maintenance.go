@@ -273,3 +273,23 @@ func pruneAudit(events auditPruner, retentionDays int) maintenanceTask {
 		}
 	}
 }
+
+// webhookDeliveryRetention is how long webhook deliveries are kept, sent or not.
+const webhookDeliveryRetention = 14 * 24 * time.Hour
+
+type webhookDeliveryPruner interface {
+	DeleteDeliveriesBefore(ctx context.Context, cutoff time.Time) (int64, error)
+}
+
+func pruneWebhookDeliveries(deliveries webhookDeliveryPruner) maintenanceTask {
+	return func(ctx context.Context, logger *slog.Logger) {
+		pruned, err := deliveries.DeleteDeliveriesBefore(ctx, time.Now().Add(-webhookDeliveryRetention))
+		if err != nil {
+			logger.Warn("could not prune webhook deliveries", "error", err)
+			return
+		}
+		if pruned > 0 {
+			logger.Info("pruned webhook deliveries", "deliveries", pruned)
+		}
+	}
+}

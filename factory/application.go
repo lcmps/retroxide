@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	appstorage "github.com/lcmps/retroxide/application/storage"
 	"log/slog"
 	"net/http"
 	"os"
@@ -78,6 +79,9 @@ func assembleApplication(ctx context.Context, settings config.Config, logger *sl
 		Maintenance: func(ctx context.Context) {
 			var chores sync.WaitGroup
 			chores.Go(func() { runDiscCompression(ctx, logger, services.Discs, services.DiscsUploaded) })
+			watcher := appstorage.NewSpaceWatcher(settings.LowSpaceWarningBytes, storage.FreeSpace, services.Audit)
+			chores.Go(func() { watcher.Run(ctx) })
+			chores.Go(func() { services.WebhookSender.Run(ctx) })
 			tasks := []maintenanceTask{
 				indexPendingFiles(services.Discs),
 				expireUploadSessions(services.Uploads),
@@ -86,6 +90,7 @@ func assembleApplication(ctx context.Context, settings config.Config, logger *sl
 				backfillThumbnails(services.ROMs),
 				optimizeDatabase(repositories),
 				pruneAudit(repositories, settings.AuditRetentionDays),
+				pruneWebhookDeliveries(repositories),
 			}
 			if services.BIOSList != nil {
 				tasks = append(tasks, refreshBIOSList(services.BIOSList, services.BIOS))
@@ -128,11 +133,15 @@ func seedAdmin(ctx context.Context, users authfeature.UserRepository, hasher aut
 func newJobPools(settings config.Config, queue jobs.Enqueuer, services *Services, identifyNotifier, scrapeNotifier *jobs.Notifier) []jobs.Pool {
 	handlers := jobs.ROMPipeline(services.Identifier, queue, services.ROMs)
 	scrapes := jobsdomain.KindFilter{Kinds: []string{jobsdomain.KindScrapeROM, jobsdomain.KindRescrapeROM}}
+	var failed func(context.Context, jobsdomain.Job, uint8, string)
+	if services.Audit != nil {
+		failed = jobs.RecordFailures(services.Audit, services.JobSubjects)
+	}
 	return []jobs.Pool{
 		{
 			Name: "identify", Workers: settings.WorkerCount, Handlers: handlers, Notifier: identifyNotifier,
-			Kinds: jobsdomain.KindFilter{Kinds: scrapes.Kinds, Exclude: true},
+			Kinds: jobsdomain.KindFilter{Kinds: scrapes.Kinds, Exclude: true}, OnDeadLetter: failed,
 		},
-		{Name: "scrape", Workers: max(settings.ScrapeWorkerCount, 1), Handlers: handlers, Notifier: scrapeNotifier, Kinds: scrapes},
+		{Name: "scrape", Workers: max(settings.ScrapeWorkerCount, 1), Handlers: handlers, Notifier: scrapeNotifier, Kinds: scrapes, OnDeadLetter: failed},
 	}
 }

@@ -238,3 +238,38 @@ func TestLoadAcceptsOnlyLongMetricsTokens(t *testing.T) {
 		t.Fatalf("token = %q, %v", config.MetricsToken, err)
 	}
 }
+
+func loadWith(values map[string]string) (Config, error) {
+	values["RETROXIDE_JWT_SECRET"] = strings.Repeat("s", 32)
+	return Load(func(key string) (string, bool) { value, ok := values[key]; return value, ok })
+}
+
+func TestLowSpaceWarning(t *testing.T) {
+	for raw, want := range map[string]int64{"": 10 << 30, "0": 0, "512MB": 512 << 20, "2GB": 2 << 30} {
+		values := map[string]string{}
+		if raw != "" {
+			values[LowSpaceWarningKey] = raw
+		}
+		config, err := loadWith(values)
+		if err != nil || config.LowSpaceWarningBytes != want {
+			t.Errorf("%q: %d, %v; want %d", raw, config.LowSpaceWarningBytes, err, want)
+		}
+	}
+	if _, err := loadWith(map[string]string{LowSpaceWarningKey: "lots"}); err == nil || !strings.Contains(err.Error(), LowSpaceWarningKey) {
+		t.Errorf("invalid size: %v", err)
+	}
+}
+
+func TestPublicURL(t *testing.T) {
+	for raw, want := range map[string]string{"": "", "https://roms.example.com/": "https://roms.example.com", "http://10.0.0.5:8080/retro": "http://10.0.0.5:8080/retro"} {
+		config, err := loadWith(map[string]string{PublicURLKey: raw})
+		if err != nil || config.PublicURL != want {
+			t.Errorf("%q: %q, %v; want %q", raw, config.PublicURL, err, want)
+		}
+	}
+	for _, raw := range []string{"roms.example.com", "ftp://roms", "https://user:pass@roms", "https://roms/?a=1", "https://roms/#x"} {
+		if _, err := loadWith(map[string]string{PublicURLKey: raw}); err == nil || !strings.Contains(err.Error(), PublicURLKey) {
+			t.Errorf("%q: %v, want a validation error", raw, err)
+		}
+	}
+}

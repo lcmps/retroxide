@@ -1,0 +1,29 @@
+POST https://hooks.example.com/in
+Content-Type: application/json
+User-Agent: Retroxide-Webhook/1
+X-Retroxide-Delivery: 42
+X-Retroxide-Event: upload.identified
+X-Retroxide-Signature: sha256=59f26bf9ab00d2c0db1c52bab45639f5553894746e7674538d93b1a52209481a
+X-Retroxide-Timestamp: 1797413400
+
+{
+  "actor": {
+    "kind": "system"
+  },
+  "at": "2026-12-16T09:30:00Z",
+  "details": {
+    "confidence": 100,
+    "filename": "Chrono Trigger (USA).sfc",
+    "platform": "snes"
+  },
+  "event": "upload.identified",
+  "id": "42",
+  "link": "https://roms.example.com/rom/rom_01",
+  "target": {
+    "id": "rom_01",
+    "name": "Chrono Trigger",
+    "type": "rom"
+  },
+  "text": "Chrono Trigger was added to the library (SNES).",
+  "title": "Upload identified"
+}

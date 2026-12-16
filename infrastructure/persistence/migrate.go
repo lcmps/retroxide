@@ -174,6 +174,13 @@ CREATE INDEX idx_rom_file_compress_failed_at ON rom_file (compress_failed_at);`}
 	{30, "add_job_rom_id", `ALTER TABLE job_queue ADD COLUMN rom_id TEXT;
 ALTER TABLE job_dead_letter ADD COLUMN rom_id TEXT;
 CREATE INDEX idx_job_queue_rom_id ON job_queue (rom_id);`},
+	// Webhook endpoints keep their address and tokens sealed; a delivery keeps the event it
+	// carries, formatted only when it is sent.
+	{31, "add_webhooks", `CREATE TABLE webhook_endpoint (id TEXT PRIMARY KEY, name TEXT NOT NULL, format TEXT NOT NULL, url_host TEXT NOT NULL, secret BLOB NOT NULL, events TEXT NOT NULL, enabled INTEGER NOT NULL, created_by TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+CREATE TABLE webhook_delivery (id INTEGER PRIMARY KEY AUTOINCREMENT, endpoint_id TEXT NOT NULL, event_action TEXT NOT NULL, payload TEXT NOT NULL, attempt INTEGER NOT NULL, status TEXT NOT NULL, next_at TEXT NOT NULL, claimed_at TEXT, last_status INTEGER, last_error TEXT, created_at TEXT NOT NULL, delivered_at TEXT);
+CREATE INDEX idx_webhook_delivery_due ON webhook_delivery (status, next_at);
+CREATE INDEX idx_webhook_delivery_endpoint ON webhook_delivery (endpoint_id, id);
+CREATE INDEX idx_webhook_delivery_created_at ON webhook_delivery (created_at);`},
 }
 
 var mysqlMigrations = []migration{
@@ -294,6 +301,8 @@ CREATE INDEX idx_rom_file_compress_failed_at ON rom_file (compress_failed_at);`}
 	{30, "add_job_rom_id", `ALTER TABLE job_queue ADD COLUMN rom_id VARCHAR(64) NULL;
 ALTER TABLE job_dead_letter ADD COLUMN rom_id VARCHAR(64) NULL;
 CREATE INDEX idx_job_queue_rom_id ON job_queue (rom_id);`},
+	{31, "add_webhooks", `CREATE TABLE webhook_endpoint (id VARCHAR(64) PRIMARY KEY, name VARCHAR(255) NOT NULL, format VARCHAR(16) NOT NULL, url_host VARCHAR(255) NOT NULL, secret BLOB NOT NULL, events TEXT NOT NULL, enabled TINYINT(1) NOT NULL, created_by VARCHAR(64) NULL, created_at DATETIME NOT NULL, updated_at DATETIME NOT NULL);
+CREATE TABLE webhook_delivery (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, endpoint_id VARCHAR(64) NOT NULL, event_action VARCHAR(64) NOT NULL, payload MEDIUMTEXT NOT NULL, attempt TINYINT UNSIGNED NOT NULL, status VARCHAR(16) NOT NULL, next_at DATETIME NOT NULL, claimed_at DATETIME NULL, last_status SMALLINT NULL, last_error TEXT NULL, created_at DATETIME NOT NULL, delivered_at DATETIME NULL, KEY idx_webhook_delivery_due (status, next_at), KEY idx_webhook_delivery_endpoint (endpoint_id, id), KEY idx_webhook_delivery_created_at (created_at));`},
 }
 
 func RunMigrations(ctx context.Context, db *gorm.DB) error {

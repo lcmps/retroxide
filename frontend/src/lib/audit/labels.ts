@@ -35,7 +35,17 @@ const ACTION_LABELS: Record<string, string> = {
 	'bios.deleted': 'BIOS deleted',
 	'job.retried': 'Job retried',
 	'job.cancelled': 'Job cancelled',
-	'job.cleared': 'Failed job cleared'
+	'job.cleared': 'Failed job cleared',
+	'job.failed': 'Job failed',
+	'upload.identified': 'Upload identified',
+	'rom.scrape_no_match': 'No metadata found',
+	'disc.compressed': 'Disc compressed',
+	'disc.compression_failed': 'Compression failed',
+	'storage.low_space': 'Low disk space',
+	'webhook.created': 'Webhook added',
+	'webhook.updated': 'Webhook changed',
+	'webhook.deleted': 'Webhook deleted',
+	'webhook.tested': 'Webhook tested'
 };
 
 const GROUP_LABELS: Record<ActionGroup, string> = {
@@ -48,7 +58,10 @@ const GROUP_LABELS: Record<ActionGroup, string> = {
 	'rom.': 'ROMs',
 	'share.': 'Sharing',
 	'bios.': 'BIOS',
-	'job.': 'Jobs'
+	'job.': 'Jobs',
+	'disc.': 'Discs',
+	'storage.': 'Storage',
+	'webhook.': 'Webhooks'
 };
 
 /** The translation key of an action's name, such as audit.actions.rom.deleted. */

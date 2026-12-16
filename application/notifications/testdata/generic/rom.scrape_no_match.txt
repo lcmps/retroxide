@@ -1,0 +1,27 @@
+POST https://hooks.example.com/in
+Content-Type: application/json
+User-Agent: Retroxide-Webhook/1
+X-Retroxide-Delivery: 42
+X-Retroxide-Event: rom.scrape_no_match
+X-Retroxide-Signature: sha256=864b63a0505c38d12ea15739db523c73cf8710d68aa2d2a2caa2db23c73bf2a0
+X-Retroxide-Timestamp: 1797413400
+
+{
+  "actor": {
+    "kind": "system"
+  },
+  "at": "2026-12-16T09:30:00Z",
+  "details": {
+    "platform": "snes"
+  },
+  "event": "rom.scrape_no_match",
+  "id": "42",
+  "link": "https://roms.example.com/rom/rom_01",
+  "target": {
+    "id": "rom_01",
+    "name": "Chrono Trigger",
+    "type": "rom"
+  },
+  "text": "No metadata was found for Chrono Trigger.",
+  "title": "No metadata found"
+}

@@ -1,0 +1,10 @@
+POST https://hooks.example.com/in
+Authorization: Bearer tok_123
+Click: https://roms.example.com/rom/rom_01
+Content-Type: text/plain; charset=utf-8
+Priority: 3
+Tags: video_game
+Title: Upload identified
+User-Agent: Retroxide-Webhook/1
+
+Chrono Trigger was added to the library (SNES).

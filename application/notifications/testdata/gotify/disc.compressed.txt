@@ -1,0 +1,17 @@
+POST https://hooks.example.com/in/message
+Content-Type: application/json
+User-Agent: Retroxide-Webhook/1
+X-Gotify-Key: tok_123
+
+{
+  "extras": {
+    "client::notification": {
+      "click": {
+        "url": "https://roms.example.com/rom/rom_01"
+      }
+    }
+  },
+  "message": "Chrono Trigger was compressed to CHD, saving 400 MB.",
+  "priority": 5,
+  "title": "Disc compressed"
+}

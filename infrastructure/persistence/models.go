@@ -246,6 +246,38 @@ type AuditEventModel struct {
 
 func (AuditEventModel) TableName() string { return "audit_event" }
 
+type WebhookEndpointModel struct {
+	ID        string  `gorm:"column:id;primaryKey;size:64"`
+	Name      string  `gorm:"column:name;not null;size:255"`
+	Format    string  `gorm:"column:format;not null;size:16"`
+	URLHost   string  `gorm:"column:url_host;not null;size:255"`
+	Secret    []byte  `gorm:"column:secret;not null"`
+	Events    string  `gorm:"column:events;not null;type:text"`
+	Enabled   bool    `gorm:"column:enabled;not null"`
+	CreatedBy *string `gorm:"column:created_by;size:64"`
+	CreatedAt string  `gorm:"column:created_at;not null;autoCreateTime:false"`
+	UpdatedAt string  `gorm:"column:updated_at;not null;autoUpdateTime:false"`
+}
+
+func (WebhookEndpointModel) TableName() string { return "webhook_endpoint" }
+
+type WebhookDeliveryModel struct {
+	ID          uint64  `gorm:"column:id;primaryKey;autoIncrement"`
+	EndpointID  string  `gorm:"column:endpoint_id;not null;size:64"`
+	EventAction string  `gorm:"column:event_action;not null;size:64"`
+	Payload     string  `gorm:"column:payload;not null;type:text"`
+	Attempt     uint8   `gorm:"column:attempt;not null"`
+	Status      string  `gorm:"column:status;not null;size:16"`
+	NextAt      string  `gorm:"column:next_at;not null"`
+	ClaimedAt   *string `gorm:"column:claimed_at"`
+	LastStatus  *int    `gorm:"column:last_status"`
+	LastError   *string `gorm:"column:last_error;type:text"`
+	CreatedAt   string  `gorm:"column:created_at;not null;autoCreateTime:false"`
+	DeliveredAt *string `gorm:"column:delivered_at"`
+}
+
+func (WebhookDeliveryModel) TableName() string { return "webhook_delivery" }
+
 type SchemaMigrationModel struct {
 	Version   uint64 `gorm:"column:version;primaryKey"`
 	Name      string `gorm:"column:name;not null;size:255"`

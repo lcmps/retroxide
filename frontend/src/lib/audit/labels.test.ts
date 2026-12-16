@@ -11,7 +11,9 @@ const SERVER_ACTIONS = [
 	'settings.updated', 'client.created', 'client.revoked', 'upload.accepted', 'upload.duplicate',
 	'rom.updated', 'rom.deleted', 'rom.cover_uploaded', 'rom.merged', 'rom.disc_split', 'rom.discs_reordered',
 	'rom.disc_removed', 'rom.compress_requested', 'rom.rescrape_requested', 'share.created', 'share.redeemed',
-	'bios.uploaded', 'bios.updated', 'bios.deleted', 'job.retried', 'job.cancelled', 'job.cleared'
+	'bios.uploaded', 'bios.updated', 'bios.deleted', 'job.retried', 'job.cancelled', 'job.cleared',
+	'job.failed', 'upload.identified', 'rom.scrape_no_match', 'disc.compressed', 'disc.compression_failed', 'storage.low_space',
+	'webhook.created', 'webhook.updated', 'webhook.deleted', 'webhook.tested'
 ];
 
 describe('audit action labels', () => {
