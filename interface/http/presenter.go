@@ -52,7 +52,7 @@ func PresentError(err error, requestID string) (int, ErrorResponse) {
 
 func httpStatusForError(code fault.Code) int {
 	switch code {
-	case fault.CodeValidation:
+	case fault.CodeValidation, fault.CodeTooMany:
 		return http.StatusBadRequest
 	case fault.CodeUnauthorized:
 		return http.StatusUnauthorized
@@ -60,7 +60,7 @@ func httpStatusForError(code fault.Code) int {
 		return http.StatusForbidden
 	case fault.CodeNotFound:
 		return http.StatusNotFound
-	case fault.CodeConflict, fault.CodeROMAlreadyExists, fault.CodeBIOSAlreadyExists, fault.CodeAlreadyInLibrary:
+	case fault.CodeConflict, fault.CodeROMAlreadyExists, fault.CodeBIOSAlreadyExists, fault.CodeAlreadyInLibrary, fault.CodeNotCancellable, fault.CodeNotCompressible:
 		return http.StatusConflict
 	case fault.CodeUploadTooLarge:
 		return http.StatusRequestEntityTooLarge
@@ -72,6 +72,8 @@ func httpStatusForError(code fault.Code) int {
 		return http.StatusTooManyRequests
 	case fault.CodeInsufficientStorage:
 		return http.StatusInsufficientStorage
+	case fault.CodeStorageOffline:
+		return http.StatusServiceUnavailable
 	default:
 		return http.StatusInternalServerError
 	}

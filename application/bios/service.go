@@ -3,6 +3,8 @@ package bios
 import (
 	"context"
 	"errors"
+	"github.com/lcmps/retroxide/application/audit"
+	auditdomain "github.com/lcmps/retroxide/domain/audit"
 	"strings"
 	"unicode/utf8"
 
@@ -23,12 +25,26 @@ type Service struct {
 	repository Repository
 	storage    rom.Storage
 	known      KnownList
+	events     audit.Recorder
 }
 
 var _ API = (*Service)(nil)
 
 func NewService(repository Repository, storage rom.Storage, known KnownList) *Service {
-	return &Service{repository: repository, storage: storage, known: known}
+	return &Service{repository: repository, storage: storage, known: known, events: audit.Nop}
+}
+
+// WithAudit records relabelled and deleted BIOS files with recorder.
+func (service *Service) WithAudit(recorder audit.Recorder) *Service {
+	service.events = audit.OrNop(recorder)
+	return service
+}
+
+func (service *Service) record(ctx context.Context, requester identity.Requester, action string, entry biosdomain.BIOS) {
+	service.events.Record(ctx, audit.By(requester, auditdomain.Event{
+		Action: action, TargetType: auditdomain.TargetBIOS, TargetID: entry.ID, TargetName: entry.Filename,
+		Details: map[string]any{"platform": entry.Platform},
+	}))
 }
 
 // List returns every BIOS file, of one platform when platform is set. BIOS files are shared, so
@@ -108,16 +124,23 @@ func (service *Service) Label(ctx context.Context, requester identity.Requester,
 	if err := service.repository.UpdateBIOS(ctx, *entry); err != nil {
 		return DTO{}, err
 	}
+	service.record(ctx, requester, auditdomain.ActionBIOSUpdated, *entry)
 	return toDTO(requester, *entry), nil
 }
 
 func (service *Service) Delete(ctx context.Context, requester identity.Requester, id string) error {
-	if _, err := service.modifiable(ctx, requester, id); err != nil {
+	entry, err := service.modifiable(ctx, requester, id)
+	if err != nil {
 		return err
 	}
-	return service.repository.HardDeleteBIOS(ctx, id, func(path string) error {
+	err = service.repository.HardDeleteBIOS(ctx, id, func(path string) error {
 		return service.storage.Delete(context.WithoutCancel(ctx), path)
 	})
+	if err != nil {
+		return err
+	}
+	service.record(ctx, requester, auditdomain.ActionBIOSDeleted, *entry)
+	return nil
 }
 
 func (service *Service) RecheckUnrecognized(ctx context.Context) (int, error) {

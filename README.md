@@ -70,6 +70,16 @@ While a large file uploads, the browser also computes its SHA-256; hashing is fa
 
 On Linux, uploads reserve their disk space before writing (so the file is not fragmented and a full disk is reported at once), and ROMs of 32 MB or more are dropped from the operating system's memory cache once written or downloaded, so on a small board a large ROM never pushes the database out of memory. Every six hours the server removes stored files nothing references any more, such as a replaced cover and its thumbnail; files are only ever removed after the database no longer records them. The same round makes any missing cover thumbnails and, on SQLite, refreshes the query planner's statistics (`PRAGMA optimize`).
 
+### More storage
+
+The library can grow past one disk. Under **Storage** on the Profile & settings page, administrators see how much room is left for new files, a bar for each storage showing what fills it (ROMs, covers and screenshots, other files, free space, and the space kept free), the 90-day trend of used and total space, and the ten platforms taking the most room.
+
+To add a disk or a network share, mount it on the server first (NFS, SMB or sshfs all work; Retroxide only sees a folder), then choose **Add storage** and give the folder's full path. The folder must be empty, on a different disk from the other storage, and writable. Retroxide writes a small `.retroxide-volume` file into it: if the share is ever not mounted, the folder is missing that file, so the storage is shown as offline instead of filling the empty mount point on the system disk. Files on an offline storage can't be downloaded (the API answers `503 storage_offline`) until it is back; everything else keeps working, and new files go to the other storage. Going offline and coming back are recorded in the audit log and can be sent as notifications.
+
+New files go to the first storage in the list that has room, then the next, so the order can be changed with the arrows. Each storage keeps some space free (10 GB unless changed; the main storage also keeps 256 MB for the system). **Empty** moves every file off a storage onto the others, checking each copy against its SHA-256 before deleting the original; it waits if the others run out of room, and the page shows how far it has got. Once a storage is empty it can be removed. Its folder and marker are left in place, so adding the same folder again later brings it back. The main storage, `RETROXIDE_STORAGE_ROOT`, can be emptied but not removed.
+
+Each storage is measured every 15 minutes, or within a minute of files being added to or removed from it, and its size is saved once a day for the trend. Monitoring gets `retroxide_storage_volume_online{volume}` and `retroxide_storage_bytes{volume,kind}`. The API is under `/api/v1/storage`, for administrators only.
+
 ### Discs (CHD, CUE/BIN, GDI)
 
 CD and GD-ROM images are understood track by track. Disc databases (Redump, which libretro and Hasheous use) list the hashes of each *track file*, not of a CHD, so Retroxide records every track's size and SHA-1, MD5, CRC32, and SHA-256 and identifies the disc by its first data track. A built-in reader (pure Go, no external tools) reads CHD v5 images with every codec chdman writes (CD LZMA, deflate, FLAC, and zstd; LZMA, zlib, Huffman, FLAC, and zstd for other images) and rebuilds track files byte for byte as `chdman extractcd` does; the ROM page lists the tracks with their hashes.
@@ -95,9 +105,94 @@ Covers are kept at full size for the ROM page, plus a 256-pixel copy (typically 
 
 Uploads are identified by `RETROXIDE_WORKER_COUNT` background workers (default 1), and each new ROM is then scraped for metadata and artwork by `RETROXIDE_SCRAPE_WORKER_COUNT` separate workers (default 2), so slow metadata services never delay identification.
 
+**Bulk actions:** press **Select** in the library to act on many ROMs at once. In selection mode a click picks a cover instead of opening it, shift-click picks a range, and **Select all matching** takes every ROM the current search and platform match (you can then unpick some). Escape or **Done** leaves selection mode, and changing the search starts a new selection. One action covers at most 5,000 ROMs. Each action first shows what the selection covers, then reports how many ROMs it was done for and why any were skipped:
+- **Download zip**: one zip with a folder per platform. Each ROM is in the format it downloads in on its own, and a title of several discs gets its own folder with an `.m3u` playlist. Entries with the same name are numbered (`Mario.nes`, `Mario (2).nes`), and selected ROMs that are gone are listed in `SKIPPED.txt`. The zip streams as it is built, so a large one starts at once.
+- **Fetch metadata**: fills in missing details and artwork, as on the ROM page. The fetches are queued in the background, on the same workers as new uploads' fetches, and administrators can follow them on the Jobs page under Metadata. A ROM that already has one waiting is skipped.
+- **Compress**: asks for every disc of the selection that can be compressed to CHD, skipping discs already waiting.
+- **Delete**: deletes each ROM as its own delete button would. Deleting more than 20 asks you to type how many.
+
+Each ROM goes through the same checks, audit event and clean-up as acting on it alone, so you can only act on your own ROMs (administrators on anyone's), and a ROM that fails is reported while the rest carry on. API client tokens are refused. The API is `POST /api/v1/rom/bulk` with `action` (`delete`, `compress`, `rescrape`, `library_add` or `library_remove`, the last two with a `library_id`) and a `selection`: either `{"rom_ids": [...]}` or `{"filter": {"search": ..., "platform": ...}, "exclude": [...]}`. `POST /api/v1/rom/bulk/preview` reports what a selection covers. For a zip, get a token from `POST /api/v1/rom/bulk/download-token` (valid for 10 minutes), then send a form to `POST /api/v1/rom/bulk/download` with `token` and `selection` (as JSON). Adding to and removing from libraries is API-only for now, until the web app has a page for libraries.
+
 The **Profile & settings** page (the user icon at the top right) lets everyone change their email and password and read the settings that affect them. Administrators also see the server and storage settings and can edit the upload, session, network, and worker settings there. Edits are saved to `RETROXIDE_CONFIG_FILE` and take effect after a restart, except the interface font (`RETROXIDE_UI_FONT`: `pixel`, the default Press Start 2P; `ubuntu`; or `system`, the operating system's font) and colour theme (`RETROXIDE_UI_THEME`: `classic`, the default dark theme; `light`; `phosphor`, green on black; `amber`; or one of the `ff7-` themes, which draw panels as gradient windows with a bevelled silver frame in the style of classic JRPG menus: `ff7-classic` (blue), `ff7-mako`, `ff7-crimson`, `ff7-amethyst`, `ff7-midnight`, or `ff7-gold`), which apply immediately as the defaults for every visitor, including the sign-in page. Each user can also pick their own font, theme, and interface language on the same page; all three are saved to their account, the font and theme overriding the application defaults and the language overriding the browser's. Settings set through process environment variables override the file and stay read-only on the page.
 
 Users sign in with their email or, if they set one, a username (3 to 32 lowercase letters, digits, dots, dashes, or underscores; matched case-insensitively). Administrators manage accounts on the **Users** page: they can create users, change emails, usernames, and roles, reset passwords (which signs that user out everywhere), sign a user out of every device, and see each user's ROM count, storage used, uploads, active sessions, and platforms. Deleting a user moves their ROMs, libraries, and uploads to the administrator who deleted them, so nothing is lost; administrators cannot delete or demote themselves, so at least one administrator always remains.
+
+The **Audit log** (in the user menu, for administrators) records who did what, from which address, and when:
+- sign-ins, failed sign-ins and sign-outs
+- changes to your own account
+- account administration
+- settings changes
+- API clients created and revoked
+- uploads, and uploads refused as duplicates
+- ROM edits, deletions, cover uploads, merges and disc changes
+- compression requests
+- share links created and redeemed
+- BIOS files added, relabelled and deleted
+- webhooks added, changed, deleted and tested
+- what the server does by itself, recorded as **Retroxide**: uploads identified, jobs that failed for good, metadata fetches that found nothing, discs compressed (with the space saved) or not, and free disk space falling low
+
+Downloads are not recorded. Nothing secret is stored:
+- a failed sign-in keeps only the email or username that was tried
+- settings changes list the keys, never their values
+- passwords and tokens never appear
+
+Each event keeps the account's email and the ROM's title as they were at the time, so it still reads correctly after either is deleted. The page filters by kind of action, by account, and by date, and exports the matching events as CSV (at most 50,000 per export; cells that a spreadsheet would run as a formula are prefixed with `'`).
+
+Events are kept for `RETROXIDE_AUDIT_RETENTION_DAYS` days (default 90; `0` keeps them forever) and pruned by the periodic maintenance, a thousand at a time. Behind a reverse proxy, set `RETROXIDE_TRUSTED_PROXIES` so the recorded address is the client's, not the proxy's. Recording never makes an action fail: if an event cannot be saved, a warning is logged and the action goes ahead. The audit lines in the server log (`"event":"audit"`) are unchanged. The API is `GET /api/v1/audit` (filters `action`, which may be a group such as `rom.`, `actor`, `target_type`, `target_id`, `from` and `to`, plus `limit` and `cursor`) and `GET /api/v1/audit/export.csv`, both for administrators only.
+
+The **Jobs** page (in the user menu, for administrators) shows the work Retroxide does in the background, split into **Queued**, **Running** and **Failed**:
+- **Identify:** turning uploads into ROMs.
+- **Metadata:** fetching titles and artwork.
+- **Compression:** compressing discs to CHD.
+
+What can be done:
+- **Retry** a failure, or **Retry all** failures of one kind. **Dismiss** forgets one failure, and **Clear all** forgets every failure of that kind. Failures stay until you do one of these.
+- **Cancel** a queued metadata fetch, a disc waiting to be compressed, or the disc being compressed right now.
+  - A cancelled disc keeps its original tracks or ISO. The tracks are only replaced once the CHD has been checked.
+  - A cancel that arrives after the CHD has been saved is too late, and the page says so.
+- Identifying can't be cancelled: it is part of the upload, which would otherwise be left processing forever. Identify and metadata jobs already running finish within a few minutes.
+
+A compression that fails now keeps its reason, which the ROM page shows next to the **Compress** button. Asking to compress again clears it. A red badge on the user menu counts the failures. Retries, cancels and clears are recorded in the audit log. Monitoring gets two more gauges, `retroxide_compressions_queued` and `retroxide_compressions_failed`. The API is under `/api/v1/jobs`, for administrators only.
+
+**Notifications:** administrators can have Retroxide tell them what it does by itself, under **Notifications** on the Profile & settings page. Each webhook has a name, a format, an address and the events it wants. Four formats are offered:
+- **JSON (signed):** any address that takes a JSON `POST`, such as a home-automation hook or a script. Each request is signed (see below).
+- **Discord:** paste a channel's webhook URL (Server Settings → Integrations → Webhooks). Messages arrive as an embed.
+- **ntfy:** the topic's address, such as `https://ntfy.sh/my-topic`, and an access token if the topic is protected.
+- **Gotify:** the server's address and an application token.
+
+| Event | When | Ticked for a new webhook |
+|---|---|---|
+| `upload.identified` | an upload became a ROM: title, platform, confidence | yes |
+| `upload.duplicate` | an upload was a ROM already in the library | yes |
+| `job.failed` | identifying a file or fetching its metadata failed for good | yes |
+| `rom.scrape_no_match` | a metadata fetch found nothing | no |
+| `disc.compressed` | a disc was compressed to CHD: bytes before, after and saved | yes |
+| `disc.compression_failed` | a compression failed, with why | yes |
+| `storage.low_space` | the room left for new files, on all storage together, fell below `RETROXIDE_LOW_SPACE_WARNING` | yes |
+| `storage.volume_offline` | a storage went offline, such as a network share that is not mounted, with why | yes |
+| `storage.volume_online` | a storage came back online | yes |
+| `storage.drain_finished` | every file was moved off a storage being emptied | no |
+| `auth.login_failed` | someone failed to sign in | no |
+
+The room left for new files is checked every 10 minutes against `RETROXIDE_LOW_SPACE_WARNING` (default `10GB`; `0` turns it off). It is reported once as it falls below, then again only after recovering past 110% of the warning, or after a day still below it. Set `RETROXIDE_PUBLIC_URL` to the address people open Retroxide at (such as `https://roms.example.com`) and messages link to the ROM page they are about; without it they carry no links. Messages are written in English.
+
+A JSON webhook receives `{id, event, at, actor, target, details, title, text, link}` with the headers `X-Retroxide-Event`, `X-Retroxide-Delivery` (the same for every attempt at one delivery), `X-Retroxide-Timestamp` (Unix seconds) and `X-Retroxide-Signature: sha256=<hex>`. The signature is HMAC-SHA256, keyed with the webhook's signing secret, over the timestamp, a dot, and the raw body. The secret is shown once, when the webhook is added or given a new one. To check a request, for example in Python:
+
+```python
+import hashlib, hmac, time
+
+def verify(secret: str, headers, body: bytes) -> bool:
+    timestamp = headers["X-Retroxide-Timestamp"]
+    expected = "sha256=" + hmac.new(secret.encode(), timestamp.encode() + b"." + body, hashlib.sha256).hexdigest()
+    fresh = abs(time.time() - int(timestamp)) < 300  # refuse replays
+    return fresh and hmac.compare_digest(expected, headers["X-Retroxide-Signature"])
+```
+
+Sending never holds up the action that caused the event: the event is queued, and a sender beside the background workers sends it, at most four at a time and one at a time per webhook, so each receives its events in order. Redirects are not followed and count as failures. A failed attempt is retried after 1, 2, 4, … minutes (up to 6 hours apart, or when the receiver's `Retry-After` says), 8 attempts in all, after which the delivery shows as failed and can be retried by hand. **Send test** sends a test at once and shows how it went. Each webhook lists its recent deliveries, which are kept for 14 days. Private and LAN addresses are allowed, as only administrators can add webhooks.
+
+Webhook addresses and tokens are stored encrypted with a key derived from `RETROXIDE_JWT_SECRET`; only the address's host is shown or logged. If that secret changes, the stored addresses can no longer be read: those webhooks are marked **Needs re-entering**, stop sending, and work again once their address (and token) is entered again. Monitoring gains `retroxide_webhook_deliveries_pending`, `retroxide_webhook_deliveries_failed` and `retroxide_webhook_deliveries_total{format,result}`.
+
+The API, for administrators only, is under `/api/v1/webhooks`: `GET` lists them and `POST` adds one (`name`, `format` — `generic`, `discord`, `ntfy` or `gotify` — `url`, optional `token`, `events` and `enabled`), returning `signing_secret` once for JSON webhooks. `PATCH /api/v1/webhooks/{id}` changes the fields given (a missing `url` or `token` keeps the stored one; `"token": ""` removes it), `DELETE` removes a webhook with its history, and `POST /api/v1/webhooks/{id}/rotate-secret` and `/test` do what their names say. `GET /api/v1/webhooks/{id}/deliveries` lists deliveries (`limit`, `cursor`), and `POST /api/v1/webhooks/deliveries/{id}/retry` sends a failed one again.
 
 The Library page can be sorted by title, release date, publisher, or genre with the buttons beside its title: each click cycles that order through ascending, descending, and back to the default (the order ROMs were added). ROMs without a value for the chosen field are listed last either way, and the order is kept in the page URL with the search and platform filter. Genres are scraped from libretro's genre databases (not every system has one) and can be edited on the ROM page. The API takes the same order as `sort` (`title`, `release`, `publisher`, or `genre`) and `order` (`asc` or `desc`) on `GET /api/v1/rom`; each order is paged through indexes, so large libraries sort as quickly as they list. The first page (requested without a `cursor`) also carries `total`, the number of ROMs matching the filters over every page; the Library page shows it under its title. The header's search box and platform filter work from any page and open the Library with that filter.
 

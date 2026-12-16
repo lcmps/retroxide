@@ -4,8 +4,10 @@ import (
 	"context"
 	"strings"
 
+	"github.com/lcmps/retroxide/application/audit"
 	"github.com/lcmps/retroxide/application/fault"
 	"github.com/lcmps/retroxide/domain/appearance"
+	auditdomain "github.com/lcmps/retroxide/domain/audit"
 	authdomain "github.com/lcmps/retroxide/domain/auth"
 	"github.com/lcmps/retroxide/domain/identity"
 )
@@ -73,6 +75,7 @@ func (service *SessionService) UpdateProfile(ctx context.Context, requester iden
 	if request.Email == nil && request.Username == nil && request.NewPassword == nil && request.Locale == nil && request.Font == nil && request.Theme == nil {
 		return UpdateProfileResponse{}, fault.Validation("nothing to update")
 	}
+	before := *user
 	if request.Locale != nil {
 		locale := strings.TrimSpace(*request.Locale)
 		if locale == "" {
@@ -154,6 +157,7 @@ func (service *SessionService) UpdateProfile(ctx context.Context, requester iden
 	if err := service.users.SaveUser(ctx, *user); err != nil {
 		return UpdateProfileResponse{}, err
 	}
+	service.recordProfileChange(ctx, requester, before, *user, passwordChanged)
 
 	profile, err := profileOf(*user)
 	if err != nil {
@@ -178,6 +182,46 @@ func (service *SessionService) UpdateProfile(ctx context.Context, requester iden
 		response.Session = &session
 	}
 	return response, nil
+}
+
+// recordProfileChange records which of the account's fields changed. Preferences are recorded
+// with their new values; sign-in details only by name.
+func (service *SessionService) recordProfileChange(ctx context.Context, requester identity.Requester, before, after authdomain.User, passwordChanged bool) {
+	var fields []string
+	details := map[string]any{}
+	if before.Email != after.Email {
+		fields = append(fields, "email")
+	}
+	if textOf(before.Username) != textOf(after.Username) {
+		fields = append(fields, "username")
+	}
+	if passwordChanged {
+		fields = append(fields, "password")
+	}
+	for _, preference := range []struct {
+		name          string
+		before, after *string
+	}{{"locale", before.Locale, after.Locale}, {"font", before.Font, after.Font}, {"theme", before.Theme, after.Theme}} {
+		if textOf(preference.before) != textOf(preference.after) {
+			fields = append(fields, preference.name)
+			details[preference.name] = textOf(preference.after)
+		}
+	}
+	if len(fields) == 0 {
+		return
+	}
+	details["fields"] = fields
+	service.audit.Record(ctx, audit.By(requester, auditdomain.Event{
+		Action: auditdomain.ActionAccountUpdated, TargetType: auditdomain.TargetUser, TargetID: after.ID, TargetName: after.Email,
+		Details: details,
+	}))
+}
+
+func textOf(value *string) string {
+	if value == nil {
+		return ""
+	}
+	return *value
 }
 
 // availableUsername normalizes and validates a username for userID, rejecting one another user

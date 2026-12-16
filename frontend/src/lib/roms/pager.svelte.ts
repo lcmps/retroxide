@@ -40,6 +40,14 @@ export class RomPager {
 		return this.loadMore();
 	}
 
+	/** Drops ROMs deleted since they loaded, and counts them out of the total. */
+	remove(ids: Iterable<string>): void {
+		const gone = new Set(ids);
+		const kept = this.items.filter((rom) => !gone.has(rom.rom_id));
+		if (this.total !== null) this.total = Math.max(this.total - (this.items.length - kept.length), 0);
+		this.items = kept;
+	}
+
 	/** Appends the next page; no-op while loading, after an error, or once exhausted. */
 	async loadMore(): Promise<void> {
 		if (this.loading || this.exhausted || this.error) {

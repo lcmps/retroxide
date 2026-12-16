@@ -1,0 +1,33 @@
+POST https://hooks.example.com/in
+Content-Type: application/json
+User-Agent: Retroxide-Webhook/1
+
+{
+  "embeds": [
+    {
+      "color": 4161497,
+      "description": "Chrono Trigger was added to the library (SNES).",
+      "fields": [
+        {
+          "inline": true,
+          "name": "Platform",
+          "value": "SNES"
+        },
+        {
+          "inline": true,
+          "name": "File",
+          "value": "Chrono Trigger (USA).sfc"
+        },
+        {
+          "inline": true,
+          "name": "Confidence",
+          "value": "100%"
+        }
+      ],
+      "timestamp": "2026-12-16T09:30:00Z",
+      "title": "Upload identified",
+      "url": "https://roms.example.com/rom/rom_01"
+    }
+  ],
+  "username": "Retroxide"
+}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"iter"
 	"time"
 
 	"github.com/lcmps/retroxide/domain/identity"
@@ -125,6 +126,9 @@ type Discs interface {
 	Archive(ctx context.Context, romFile romdomain.ROMFile, base string, out io.Writer) error
 	// ArchiveDiscs writes every disc of a title in one zip, with a playlist named after title.
 	ArchiveDiscs(ctx context.Context, title string, discs []romdomain.ArchiveDisc, out io.Writer) error
+	// ArchiveTitles writes many titles in one zip as titles yields them, then the file note
+	// returns, if it returns any text.
+	ArchiveTitles(ctx context.Context, titles iter.Seq2[romdomain.ArchiveTitle, error], note func() (name, text string), out io.Writer) error
 	ISO(ctx context.Context, romFile romdomain.ROMFile, out io.Writer) error
 	RequestCompression(ctx context.Context, romFile romdomain.ROMFile) error
 	CanCompressFile(ctx context.Context, romFile romdomain.ROMFile) bool

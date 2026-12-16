@@ -3,6 +3,10 @@ package http
 import (
 	"context"
 	"errors"
+	"github.com/lcmps/retroxide/application/audit"
+	"github.com/lcmps/retroxide/application/jobs"
+	"github.com/lcmps/retroxide/application/notifications"
+	appstorage "github.com/lcmps/retroxide/application/storage"
 	"log/slog"
 	"net/http"
 	"time"
@@ -51,6 +55,12 @@ type Dependencies struct {
 	Profiles      auth.ProfileAPI
 	Settings      settings.API
 	Users         users.API
+	Audit         audit.API
+	Jobs          jobs.API
+	Bulk          rom.BulkAPI
+	Webhooks      notifications.API
+	Storage       appstorage.API
+	BulkDownloads BulkDownloads
 	Authenticator Authenticator
 	DownloadLinks DownloadLinks
 	ImageLinks    ImageLinks
@@ -87,6 +97,7 @@ func NewRouter(dependencies Dependencies, options Options) *gin.Engine {
 		responseCountingMiddleware(dependencies.CountResponse),
 		securityHeadersMiddleware(),
 		requestIDMiddleware(dependencies.Logger),
+		auditOriginMiddleware(),
 		compressionMiddleware(),
 		corsMiddleware(options.CORSOrigins),
 		authMiddleware(dependencies.Authenticator),

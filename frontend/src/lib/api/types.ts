@@ -174,6 +174,8 @@ export type RomDisc = {
   compression_requested: boolean;
   /** How far along compressing is; 100 while the result is checked, absent while waiting. */
   compression_percent?: number;
+  /** Why the last compression failed, until compression is asked again. */
+  compression_failed?: string;
 };
 
 export type RomDiscTrack = {
@@ -380,4 +382,233 @@ export type DeleteUserResponse = {
   transferred_roms: number;
   transferred_libraries: number;
   transferred_uploads: number;
+};
+
+/** One recorded action in the audit log. */
+export type AuditEvent = {
+  id: number;
+  /** When it happened, as an RFC 3339 time in UTC. */
+  at: string;
+  actor_kind: 'user' | 'client' | 'system' | 'anonymous';
+  actor_id?: string;
+  /** The actor's email when the event was recorded; it outlives the account. */
+  actor_name?: string;
+  action: string;
+  target_type?: string;
+  target_id?: string;
+  /** What the target was called when the event was recorded. */
+  target_name?: string;
+  ip?: string;
+  request_id?: string;
+  details?: Record<string, unknown>;
+};
+
+export type AuditPage = {
+  items: AuditEvent[];
+  next_cursor: string | null;
+};
+
+/** Narrows the audit log; empty fields do not filter. Dates are YYYY-MM-DD, both days included. */
+export type AuditFilters = {
+  /** An action, or a group of them such as "rom.". */
+  action?: string;
+  actor?: string;
+  from?: string;
+  to?: string;
+};
+
+/** Where a piece of background work stands. */
+export type JobState = 'queued' | 'running' | 'failed';
+
+/** Background work as administrators see it; other is a kind this version does not name. */
+export type JobKind = 'identify' | 'scrape' | 'compress' | 'other';
+
+export type JobItem = {
+  /** q:<id> a queued job, dl:<id> a failed one, cmp:<file id> a disc compression. */
+  id: string;
+  kind: JobKind;
+  state: JobState;
+  rom_id?: string;
+  rom_title?: string;
+  platform?: string;
+  filename?: string;
+  /** The uploader's email, while their account exists. */
+  uploader?: string;
+  attempt: number;
+  reason?: string;
+  /** How far along a running compression is. */
+  percent?: number;
+  /** RFC 3339 times in UTC. */
+  enqueued_at?: string;
+  failed_at?: string;
+};
+
+export type JobsPage = {
+  items: JobItem[];
+  next_cursor: string | null;
+};
+
+/** Counts of work by state, then kind: summary.failed.scrape. */
+export type JobsSummary = Record<JobState, Record<JobKind, number>>;
+
+/** What cancelling did: stopped before it ran, stopping now, or too late. */
+export type CancelOutcome = 'cancelled' | 'cancelling' | 'completed';
+
+/** ROMs a bulk action applies to: picked ones, or every ROM a library search matches less some. */
+export type RomSelection =
+  | { rom_ids: string[] }
+  | { filter: { search?: string; platform?: string }; exclude?: string[] };
+
+/** What the library can do to many ROMs at once. */
+export type BulkAction = 'delete' | 'compress' | 'rescrape';
+
+/** Why a bulk action left a ROM out. */
+export type BulkSkipCode = 'not_found' | 'not_compressible' | 'already_requested' | 'not_in_library' | 'failed';
+
+export type BulkResult = {
+  done: number;
+  skipped: { id: string; code: BulkSkipCode }[];
+};
+
+/** What a selection covers, for confirming an action on it. */
+export type BulkPreview = {
+  roms: number;
+  discs: number;
+  /** The stored size; a zip can differ. */
+  bytes: number;
+  /** Discs that can be compressed and are not already waiting to be. */
+  compressible: number;
+  /** Selected ROMs that are gone or not the requester's. */
+  skipped: number;
+};
+
+/** How a webhook's deliveries are written. */
+export type WebhookFormat = 'generic' | 'discord' | 'ntfy' | 'gotify';
+
+export type WebhookDeliveryStatus = 'pending' | 'delivered' | 'failed';
+
+/** A webhook endpoint as the server shows it: its host only, never its address or tokens. */
+export type Webhook = {
+  id: string;
+  name: string;
+  format: WebhookFormat;
+  host: string;
+  events: string[];
+  enabled: boolean;
+  has_token: boolean;
+  /** False when its secrets were sealed under another server secret and must be entered again. */
+  readable: boolean;
+  last_delivery: { status: WebhookDeliveryStatus; at: string } | null;
+  created_at: string;
+  updated_at: string;
+  /** Shown once: when a generic webhook is created or its secret is rotated. */
+  signing_secret?: string;
+};
+
+/** A webhook as an administrator writes it; in an update, a field left out keeps its value. */
+export type WebhookInput = {
+  name?: string;
+  format?: WebhookFormat;
+  url?: string;
+  /** An empty token removes the stored one. */
+  token?: string;
+  events?: string[];
+  enabled?: boolean;
+};
+
+export type WebhookDelivery = {
+  id: number;
+  event: string;
+  subject?: string;
+  status: WebhookDeliveryStatus;
+  attempt: number;
+  last_status: number | null;
+  last_error?: string;
+  created_at: string;
+  delivered_at: string | null;
+  next_at: string | null;
+};
+
+export type WebhookDeliveryPage = {
+  items: WebhookDelivery[];
+  next_cursor: string | null;
+};
+
+export type WebhookTestResult = {
+  ok: boolean;
+  status?: number;
+  error?: string;
+};
+
+export type StorageVolumeState = 'active' | 'draining' | 'retired';
+
+/** How far moving a volume's files onto the others has got. */
+export type StorageDrain = {
+  moved: number;
+  moved_bytes: number;
+  left: number;
+  left_bytes: number;
+  failed: number;
+  last_error?: string;
+  /** Why the move is waiting: no_room, offline or error. */
+  paused?: string;
+  done: boolean;
+};
+
+/** One storage volume, with its space and what fills it. */
+export type StorageVolume = {
+  id: string;
+  name: string;
+  path: string;
+  main: boolean;
+  position: number;
+  state: StorageVolumeState;
+  online: boolean;
+  /** Why it is offline: missing, no_marker, wrong_marker, read_only or error. */
+  reason?: string;
+  measured: boolean;
+  total_bytes: number;
+  free_bytes: number;
+  reserve_bytes: number;
+  system_reserve_bytes: number;
+  room_bytes: number;
+  rom_bytes: number;
+  image_bytes: number;
+  other_bytes: number;
+  files: number;
+  measured_at: string | null;
+  drain: StorageDrain | null;
+};
+
+export type StoragePlatformUsage = {
+  platform: string;
+  name: string;
+  bytes: number;
+  files: number;
+};
+
+export type StorageSnapshot = {
+  volumes: StorageVolume[];
+  platforms: StoragePlatformUsage[];
+  /** Space left for new files on every volume together; null until measured. */
+  room_for_new_files: number | null;
+};
+
+/** One volume's space on one day. */
+export type StorageHistoryPoint = {
+  day: string;
+  volume_id: string;
+  total_bytes: number;
+  free_bytes: number;
+  rom_bytes: number;
+  image_bytes: number;
+  other_bytes: number;
+};
+
+/** The fields to change; missing ones are kept. */
+export type StorageVolumeInput = {
+  name?: string;
+  path?: string;
+  reserve_bytes?: number;
+  position?: number;
 };

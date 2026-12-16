@@ -12,10 +12,13 @@ import (
 	jobsdomain "github.com/lcmps/retroxide/domain/jobs"
 )
 
+// ClaimTimeout is how long a worker holds a job. A job held longer belongs to a worker that
+// stopped, and another worker may claim it.
+const ClaimTimeout = 5 * time.Minute
+
 const (
 	maxAttempts    = uint8(3)
 	maxWorkerCount = 64
-	claimTimeout   = 5 * time.Minute
 	// Idle workers poll at minIdleWait, doubling up to maxIdleWait while the queue stays empty.
 	// The polling is only a fallback: Notifier wakes a worker as soon as a job is enqueued.
 	minIdleWait  = 200 * time.Millisecond
@@ -46,6 +49,8 @@ type Pool struct {
 	Handlers Handlers
 	// Notifier wakes the pool's idle workers when a job is enqueued; nil relies on polling alone.
 	Notifier *Notifier
+	// OnDeadLetter, when set, is told of each job the pool gives up on, once it is dead-lettered.
+	OnDeadLetter func(ctx context.Context, job jobsdomain.Job, attempts uint8, reason string)
 }
 
 // Run processes queued jobs with every pool's workers until ctx is cancelled.
@@ -109,6 +114,14 @@ func ROMPipeline(identifier Identifier, queue Enqueuer, scraper UploadScraper) H
 		// Scrapes fail when metadata services are down, which rarely resolves within seconds.
 		RetryBase: scrapeRetryBase,
 	}
+	if rescraper, ok := scraper.(ROMScraper); ok {
+		handlers[jobsdomain.KindRescrapeROM] = Handler{
+			Handle: func(ctx context.Context, payload jobsdomain.Payload) error {
+				return rescraper.ScrapeROM(ctx, payload.ROMID)
+			},
+			RetryBase: scrapeRetryBase,
+		}
+	}
 	return handlers
 }
 
@@ -141,11 +154,19 @@ func runWorker(ctx context.Context, queue Queue, pool Pool) {
 		idleWait = minIdleWait
 		// More jobs may be queued behind this one; let an idle peer look while this worker is busy.
 		pool.Notifier.Notify()
-		processJob(context.WithoutCancel(ctx), queue, pool.Handlers, *job)
+		processJob(context.WithoutCancel(ctx), queue, pool.Handlers, *job, pool.OnDeadLetter)
 	}
 }
 
-func processJob(ctx context.Context, queue Queue, handlers Handlers, job jobsdomain.Job) {
+func processJob(ctx context.Context, queue Queue, handlers Handlers, job jobsdomain.Job, deadLettered func(context.Context, jobsdomain.Job, uint8, string)) {
+	tell := func(attempts uint8, reason string) {
+		if deadLettered != nil {
+			_ = callSafely("reporting a dead-lettered job", func() error {
+				deadLettered(ctx, job, attempts, reason)
+				return nil
+			})
+		}
+	}
 	handler, ok := handlers[job.Payload.Kind]
 	if !ok || handler.Handle == nil {
 		reason := "unknown job kind: " + job.Payload.Kind
@@ -155,6 +176,7 @@ func processJob(ctx context.Context, queue Queue, handlers Handlers, job jobsdom
 			slog.ErrorContext(ctx, "failed to dead-letter unknown job", "job_id", job.ID, "error", err)
 			return
 		}
+		tell(job.Payload.Attempt, reason)
 		completeJob(ctx, queue, job.ID)
 		return
 	}
@@ -163,7 +185,7 @@ func processJob(ctx context.Context, queue Queue, handlers Handlers, job jobsdom
 		return handler.Handle(ctx, job.Payload)
 	}); err != nil {
 		nextAttempt := job.Payload.Attempt + 1
-		slog.WarnContext(ctx, "job failed", "kind", job.Payload.Kind, "upload_id", job.Payload.UploadID, "attempt", nextAttempt, "error", err)
+		slog.WarnContext(ctx, "job failed", "kind", job.Payload.Kind, "upload_id", job.Payload.UploadID, "rom_id", job.Payload.ROMID, "attempt", nextAttempt, "error", err)
 		if nextAttempt >= maxAttempts {
 			if handler.OnExhausted != nil {
 				if fallbackErr := callSafely("handling exhausted "+job.Payload.Kind+" job", func() error {
@@ -181,6 +203,7 @@ func processJob(ctx context.Context, queue Queue, handlers Handlers, job jobsdom
 				slog.ErrorContext(ctx, "failed to dead-letter exhausted job", "job_id", job.ID, "error", deadLetterErr)
 				return
 			}
+			tell(nextAttempt, err.Error())
 			completeJob(ctx, queue, job.ID)
 			return
 		}
@@ -205,7 +228,7 @@ func claimSafely(ctx context.Context, queue Queue, kinds jobsdomain.KindFilter) 
 	var job *jobsdomain.Job
 	err := callSafely("claiming job", func() error {
 		var claimErr error
-		job, claimErr = queue.Claim(ctx, time.Now(), claimTimeout, kinds)
+		job, claimErr = queue.Claim(ctx, time.Now(), ClaimTimeout, kinds)
 		return claimErr
 	})
 	return job, err

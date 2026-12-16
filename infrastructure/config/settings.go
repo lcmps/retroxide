@@ -73,6 +73,20 @@ var settingDefinitions = []settingDefinition{
 	{key: MetricsTokenKey, label: "Metrics token", group: "server", editable: true,
 		description: "Serves Prometheus metrics at /metrics to requests with this bearer token (at least 16 characters). Leave empty to turn metrics off.",
 		value:       func(c Config) string { return c.MetricsToken }},
+	{key: AuditRetentionKey, label: "Audit log retention", group: "server", editable: true,
+		description: "Days audit log events are kept (0-3650); 0 keeps them forever.",
+		value:       func(c Config) string { return strconv.Itoa(c.AuditRetentionDays) }},
+	{key: PublicURLKey, label: "Public address", group: "server", editable: true,
+		description: "The address people open Retroxide at, such as https://roms.example.com. Notifications link to ROM pages with it; leave empty for no links.",
+		value:       func(c Config) string { return c.PublicURL }},
+	{key: LowSpaceWarningKey, label: "Low disk space warning", group: "storage", editable: true,
+		description: "Free space on the storage disk, such as 10GB, below which a low-space notification is sent. 0 turns it off.",
+		value: func(c Config) string {
+			if c.LowSpaceWarningBytes == 0 {
+				return "0"
+			}
+			return FormatMegabytes(c.LowSpaceWarningBytes)
+		}},
 	{key: "RETROXIDE_DB_DRIVER", label: "Database driver", group: "storage",
 		description: "sqlite or mysql.",
 		value:       func(c Config) string { return c.DBDriver }},

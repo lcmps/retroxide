@@ -6,6 +6,7 @@ import (
 	"io"
 	"log/slog"
 	"testing"
+	"time"
 )
 
 type fakeBIOSList struct {
@@ -78,5 +79,49 @@ func TestBackfillThumbnailsRunsAndSurvivesFailure(t *testing.T) {
 		if backfiller.calls != 1 {
 			t.Fatalf("BackfillThumbnails called %d times, want 1", backfiller.calls)
 		}
+	}
+}
+
+type batchPruner struct {
+	remaining int64
+	calls     int
+	err       error
+	cutoff    time.Time
+}
+
+func (pruner *batchPruner) DeleteAuditEventsBefore(_ context.Context, cutoff time.Time, batch int) (int64, error) {
+	pruner.calls++
+	pruner.cutoff = cutoff
+	if pruner.err != nil {
+		return 0, pruner.err
+	}
+	deleted := min(pruner.remaining, int64(batch))
+	pruner.remaining -= deleted
+	return deleted, nil
+}
+
+func TestPruneAuditDeletesInBatchesUntilDone(t *testing.T) {
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	pruner := &batchPruner{remaining: 2500}
+	pruneAudit(pruner, 90)(context.Background(), logger)
+	if pruner.remaining != 0 || pruner.calls != 3 {
+		t.Fatalf("remaining %d after %d calls, want 0 after 3", pruner.remaining, pruner.calls)
+	}
+	if age := time.Since(pruner.cutoff); age < 89*24*time.Hour || age > 91*24*time.Hour {
+		t.Fatalf("cutoff %v ago, want 90 days", age)
+	}
+}
+
+func TestPruneAuditKeepsEverythingAtZeroAndSurvivesFailure(t *testing.T) {
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	keep := &batchPruner{remaining: 10}
+	pruneAudit(keep, 0)(context.Background(), logger)
+	if keep.calls != 0 {
+		t.Fatalf("retention 0 pruned %d times", keep.calls)
+	}
+	failing := &batchPruner{err: errors.New("locked")}
+	pruneAudit(failing, 30)(context.Background(), logger)
+	if failing.calls != 1 {
+		t.Fatalf("failing prune called %d times, want 1", failing.calls)
 	}
 }

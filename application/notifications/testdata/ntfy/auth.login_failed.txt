@@ -1,0 +1,10 @@
+POST https://hooks.example.com/in
+Authorization: Bearer tok_123
+Click: https://roms.example.com/audit?action=auth.login_failed
+Content-Type: text/plain; charset=utf-8
+Priority: 3
+Tags: lock
+Title: Failed sign-in
+User-Agent: Retroxide-Webhook/1
+
+A sign-in as admin failed.

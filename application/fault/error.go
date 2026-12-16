@@ -13,6 +13,9 @@ const (
 	CodeForbidden            Code = "forbidden"
 	CodeNotFound             Code = "not_found"
 	CodeConflict             Code = "conflict"
+	CodeNotCancellable       Code = "not_cancellable"
+	CodeNotCompressible      Code = "not_compressible"
+	CodeTooMany              Code = "too_many"
 	CodeROMAlreadyExists     Code = "rom_already_exists"
 	CodeBIOSAlreadyExists    Code = "bios_already_exists"
 	CodeAlreadyInLibrary     Code = "already_in_library"
@@ -22,6 +25,7 @@ const (
 	CodeUpstreamUnavailable  Code = "upstream_unavailable"
 	CodeRateLimited          Code = "rate_limited"
 	CodeInsufficientStorage  Code = "insufficient_storage"
+	CodeStorageOffline       Code = "storage_offline"
 	CodeInternal             Code = "internal_error"
 )
 
@@ -48,6 +52,20 @@ func Unauthorized() *Error             { return &Error{Code: CodeUnauthorized, M
 func Forbidden() *Error                { return &Error{Code: CodeForbidden, Message: "forbidden"} }
 func NotFound() *Error                 { return &Error{Code: CodeNotFound, Message: "not found"} }
 func Conflict() *Error                 { return &Error{Code: CodeConflict, Message: "conflict"} }
+
+// ConflictBecause reports a request the current state does not allow, with why.
+func ConflictBecause(message string) *Error { return &Error{Code: CodeConflict, Message: message} }
+
+// NotCancellable reports work that cannot be stopped, with why.
+func NotCancellable(message string) *Error { return &Error{Code: CodeNotCancellable, Message: message} }
+
+// TooMany reports a request for more items than one request may cover, with the limit.
+func TooMany(message string) *Error { return &Error{Code: CodeTooMany, Message: message} }
+
+// NotCompressible reports a file that can no longer be compressed, with why.
+func NotCompressible(message string) *Error {
+	return &Error{Code: CodeNotCompressible, Message: message}
+}
 
 func ROMAlreadyExists(fileID, sha256 string) *Error {
 	return &Error{Code: CodeROMAlreadyExists, Message: "rom already exists", ExistingROMFileID: &fileID, SHA256: &sha256}
@@ -90,6 +108,12 @@ func UpstreamUnavailable(message string, cause error) *Error {
 // InsufficientStorage reports that the server's disk cannot hold the content.
 func InsufficientStorage() *Error {
 	return &Error{Code: CodeInsufficientStorage, Message: "the server does not have enough free disk space"}
+}
+
+// StorageOffline reports content kept on a volume that cannot be reached, such as a network
+// share that is not mounted. It is not missing: it comes back with the volume.
+func StorageOffline(volume string) *Error {
+	return &Error{Code: CodeStorageOffline, Message: fmt.Sprintf("the storage %q holding this content is offline", volume)}
 }
 
 func RateLimited() *Error {

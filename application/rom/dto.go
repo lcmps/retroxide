@@ -89,6 +89,8 @@ type DiscDTO struct {
 	// CompressionPercent is how far along the disc being compressed is, and 100 while the result
 	// is checked; it is absent while the disc waits its turn.
 	CompressionPercent *int `json:"compression_percent,omitempty"`
+	// CompressionFailed says why the last compression failed, until compression is asked again.
+	CompressionFailed *string `json:"compression_failed,omitempty"`
 }
 
 // DiscTrackDTO is one track and the hashes of its file, as disc databases list them.

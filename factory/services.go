@@ -3,6 +3,9 @@ package factory
 import (
 	"context"
 	"github.com/lcmps/retroxide/application/discs"
+	"github.com/lcmps/retroxide/application/notifications"
+	appstorage "github.com/lcmps/retroxide/application/storage"
+	"github.com/lcmps/retroxide/infrastructure/crypto"
 	"github.com/lcmps/retroxide/infrastructure/discimage"
 	"github.com/lcmps/retroxide/infrastructure/imaging"
 	"github.com/lcmps/retroxide/infrastructure/metrics"
@@ -11,6 +14,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/lcmps/retroxide/application/audit"
 	"github.com/lcmps/retroxide/application/auth"
 	"github.com/lcmps/retroxide/application/bios"
 	"github.com/lcmps/retroxide/application/jobs"
@@ -48,6 +52,7 @@ func NewScraper(settings config.Config) *scraper.Client {
 type Services struct {
 	Uploads       *uploads.UploadService
 	ROMs          *rom.Service
+	Bulk          *rom.BulkService
 	Libraries     *libraries.Service
 	Sessions      *auth.SessionService
 	Clients       *auth.ClientService
@@ -66,25 +71,58 @@ type Services struct {
 	BIOSList *biosdat.Catalog
 	// Share makes and redeems single-use links that copy a ROM into another library.
 	Share *share.Service
+	// Audit records audited actions; AuditLog reads them back for administrators.
+	Audit audit.Recorder
+	// Dispatcher queues webhook deliveries of the events endpoints subscribe to.
+	Dispatcher *notifications.Dispatcher
+	// WebhookSender sends the deliveries the dispatcher queues; Sealer keeps their secrets.
+	WebhookSender *notifications.Sender
+	// Webhooks lets administrators manage webhook endpoints.
+	Webhooks *notifications.Admin
+	Sealer   *crypto.Sealer
+	// JobSubjects names what a failed job was about, for its event.
+	JobSubjects jobs.JobSubjects
+	AuditLog    *audit.Service
+	// Jobs shows administrators the background work, and retries, cancels and clears it.
+	Jobs *jobs.Admin
 	// ImageLinks signs the image URLs in API responses and verifies them when images are served.
 	ImageLinks *infraauth.ImageLinkSigner
+	// Storage keeps stored files across the storage volumes; Drainer moves files off volumes
+	// being drained; StorageUsage measures what they hold.
+	Storage      *storage.Pool
+	Drainer      *storage.Drainer
+	StorageUsage *appstorage.Usage
+	// StorageAdmin lets administrators see the storage and manage its volumes.
+	StorageAdmin *appstorage.Admin
 }
 
 // imageLinkWindow is how long the signed image URLs in API responses stay the same (and so
 // cacheable by the browser); a URL stays valid for one window after the one it was signed in.
 const imageLinkWindow = 24 * time.Hour
 
-func NewServices(settings config.Config, repositories *persistence.Repositories, queue *jobs.NotifyingQueue, storage *storage.Filesystem, hasher auth.PasswordHasher, tokens auth.TokenService, logger *slog.Logger) *Services {
+func NewServices(settings config.Config, repositories *persistence.Repositories, queue *jobs.NotifyingQueue, pool *storage.Pool, hasher auth.PasswordHasher, tokens auth.TokenService, logger *slog.Logger) *Services {
 	registry := metrics.NewRegistry(func(ctx context.Context) (metrics.Counts, error) {
 		counts, err := repositories.CountForMetrics(ctx)
 		return metrics.Counts(counts), err
-	}, storage.FreeSpace)
-	audit := metrics.NewCountingAudit(observability.NewAuditLogger(logger), registry)
+	}, pool.FreeSpace)
+	// Every audited action goes through one recorder, which completes the event and keeps it.
+	dispatcher := notifications.NewDispatcher(repositories, repositories, logger)
+	// Webhook addresses and tokens are sealed with a key derived from the JWT secret, which is
+	// always at least 32 characters, so the sealer cannot fail to be made.
+	sealer, err := crypto.NewSealer(settings.JWTSecret)
+	if err != nil {
+		panic(err)
+	}
+	sender := notifications.NewSender(repositories, repositories, sealer, notifications.Formatter{PublicURL: settings.PublicURL}, logger).
+		OnAttempt(registry.CountWebhookDelivery)
+	dispatcher.OnQueued(sender.Wake)
+	recorder := audit.Fanout(logger, repositories, audit.NewStoreRecorder(repositories, logger), dispatcher)
+	uploadAudit := metrics.NewCountingAudit(observability.NewAuditLogger(logger).WithRecorder(recorder), registry)
 	// Authenticated requests read the user's role and token version from a short cache; the
 	// services that change users clear it, so a logout or role change still applies at once.
 	authenticator := auth.NewAuthenticator(tokens, repositories, repositories).WithUserCache(authenticatedUserCacheTTL)
-	sessions := auth.NewSessionService(repositories, hasher, tokens, repositories).WithUserChangeListener(authenticator)
-	discService := discs.NewService(repositories, storage, hashadapter.New(), discimage.NewImages(hashadapter.New()), discimage.NewCompressor())
+	sessions := auth.NewSessionService(repositories, hasher, tokens, repositories).WithUserChangeListener(authenticator).WithAudit(recorder)
+	discService := discs.NewService(repositories, pool, hashadapter.New(), discimage.NewImages(hashadapter.New()), discimage.NewCompressor()).WithAudit(recorder, repositories)
 	discsUploaded := make(chan struct{}, 1)
 	wakeCompressor := func() {
 		select {
@@ -98,32 +136,60 @@ func NewServices(settings config.Config, repositories *persistence.Repositories,
 	}
 	imageLinks := infraauth.NewImageLinkSigner(settings.JWTSecret, imageLinkWindow)
 	services := &Services{
+		Audit:         recorder,
+		JobSubjects:   repositories,
+		Dispatcher:    dispatcher,
+		WebhookSender: sender,
+		Webhooks:      notifications.NewAdmin(repositories, sealer, sender, dispatcher).WithAudit(recorder),
+		Sealer:        sealer,
+		AuditLog:      audit.NewService(repositories),
+		Jobs:          jobs.NewAdmin(repositories, discService, wakeCompressor).WithAudit(recorder),
 		ImageLinks:    imageLinks,
+		Storage:       pool,
+		Drainer:       storage.NewDrainer(pool, appstorage.RecordDrainFinished(recorder)),
 		Discs:         discService,
 		DiscsUploaded: discsUploaded,
 		Uploads: uploads.NewUploadService(
-			repositories, repositories, storage, hashadapter.New(), queue, audit,
+			repositories, repositories, pool, hashadapter.New(), queue, uploadAudit,
 			uploads.UploadPolicy{
 				MaxUploadBytes:    settings.MaxUploadBytes,
 				AllowedMIMETypes:  settings.AllowedUploadMIMETypes,
 				AllowedExtensions: settings.AllowedUploadExtensions,
 			},
-		).WithSessions(repositories, storage, hashadapter.New()).WithDiscAssembly(discService, wakeCompressor, settings.CompressDiscs),
-		ROMs:          rom.NewService(repositories, storage, audit, metrics.NewCountingScraper(NewScraper(settings), registry)).WithThumbnails(imaging.NewThumbnailer()).WithDiscs(discService, wakeCompressor).WithImageLinks(imageLinks),
+		).WithSessions(repositories, pool, hashadapter.New()).WithDiscAssembly(discService, wakeCompressor, settings.CompressDiscs),
+		ROMs:          rom.NewService(repositories, pool, uploadAudit, metrics.NewCountingScraper(NewScraper(settings), registry)).WithThumbnails(imaging.NewThumbnailer()).WithDiscs(discService, wakeCompressor).WithImageLinks(imageLinks).WithAudit(recorder),
 		Libraries:     libraries.NewService(repositories, repositories),
 		Sessions:      sessions,
 		Metrics:       registry,
-		Users:         users.NewService(repositories, hasher, sessions).WithUserChangeListener(authenticator),
-		Clients:       auth.NewClientService(repositories),
+		Users:         users.NewService(repositories, hasher, sessions).WithUserChangeListener(authenticator).WithAudit(recorder),
+		Clients:       auth.NewClientService(repositories).WithAudit(recorder),
 		Authenticator: authenticator,
-		Identifier:    persistence.NewIdentifier(repositories.DB).WithDiscs(discService),
-		Share:         share.NewService(repositories, storage),
+		Identifier:    persistence.NewIdentifier(repositories.DB).WithDiscs(discService).WithAudit(recorder),
+		Share:         share.NewService(repositories, pool).WithAudit(recorder),
 	}
 	if biosList != nil {
 		services.BIOSList = biosList
-		services.BIOS = bios.NewService(repositories, storage, biosList)
+		services.BIOS = bios.NewService(repositories, pool, biosList).WithAudit(recorder)
 		services.Uploads.WithBIOS(biosList, repositories)
 		services.Identifier.WithBIOS(biosList)
 	}
+	services.StorageUsage = appstorage.NewUsage(pool, repositories, services.Drainer, logger)
+	registry.WithStorage(func() []metrics.StorageVolume {
+		measured := services.StorageUsage.Measured()
+		volumes := make([]metrics.StorageVolume, len(measured))
+		for index, volume := range measured {
+			volumes[index] = metrics.StorageVolume{
+				ID: volume.ID, Online: volume.Online, Measured: volume.Measured, Counted: volume.MeasuredAt != nil,
+				Total: volume.Total, Free: volume.Free, ROM: volume.ROM, Image: volume.Image, Other: volume.Other,
+			}
+		}
+		return volumes
+	})
+	services.StorageAdmin = appstorage.NewAdmin(repositories, pool, services.StorageUsage, services.Drainer).WithAudit(recorder)
+	if settings.DBDriver == "sqlite" {
+		// No volume may hold, or be held in, the database's folder.
+		services.StorageAdmin.Protecting(filepath.Dir(settings.SQLitePath))
+	}
+	services.Bulk = rom.NewBulkService(services.ROMs, repositories).WithLibraries(services.Libraries).WithRescrapes(repositories, queue.Notify)
 	return services
 }

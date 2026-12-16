@@ -7,7 +7,12 @@ type MetricCounts struct {
 	ROMs, ROMFiles, ROMBytes, Users    int64
 	UploadSessions, UploadSessionBytes int64
 	DeadLetters                        int64
-	JobsQueued                         map[string]int64
+	// CompressionsQueued counts discs waiting to be compressed; CompressionsFailed those whose
+	// last compression failed.
+	CompressionsQueued, CompressionsFailed int64
+	JobsQueued                             map[string]int64
+	// WebhooksPending counts deliveries waiting to be sent; WebhooksFailed those given up on.
+	WebhooksPending, WebhooksFailed int64
 }
 
 // CountForMetrics reads the library totals, a handful of aggregate queries.
@@ -31,6 +36,12 @@ func (repositories *Repositories) CountForMetrics(ctx context.Context) (MetricCo
 		func() error { return db.Model(&UserModel{}).Count(&counts.Users).Error },
 		func() error { return db.Model(&JobDeadLetterModel{}).Count(&counts.DeadLetters).Error },
 		func() error {
+			return db.Model(&ROMFileModel{}).Where("format IN ? AND compress_requested = ?", compressibleFormats, true).Count(&counts.CompressionsQueued).Error
+		},
+		func() error {
+			return db.Model(&ROMFileModel{}).Where("compress_failed_reason IS NOT NULL").Count(&counts.CompressionsFailed).Error
+		},
+		func() error {
 			return db.Model(&ROMFileModel{}).Select("COUNT(*) AS count, COALESCE(SUM(size), 0) AS bytes").Scan(&files).Error
 		},
 		func() error {
@@ -38,6 +49,11 @@ func (repositories *Repositories) CountForMetrics(ctx context.Context) (MetricCo
 		},
 		func() error {
 			return db.Model(&JobQueueModel{}).Select("kind, COUNT(*) AS count").Group("kind").Scan(&queued).Error
+		},
+		func() error {
+			pending, failed, err := repositories.CountDeliveries(ctx)
+			counts.WebhooksPending, counts.WebhooksFailed = int64(pending), int64(failed)
+			return err
 		},
 	} {
 		if err := query(); err != nil {

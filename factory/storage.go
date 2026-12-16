@@ -23,16 +23,22 @@ const (
 	relocateBatchSize = 500
 )
 
-func NewStorage(settings config.Config) *storage.Filesystem {
-	return storage.New(settings.StorageRoot)
+// NewStorage returns the storage pool: the main storage folder, and the volumes recorded in the
+// database once Load reads them.
+func NewStorage(settings config.Config, placements storage.Placements, logger *slog.Logger) *storage.Pool {
+	return storage.NewPool(settings.StorageRoot, placements, logger)
 }
 
 // prepareStorage clears uploads abandoned by a crash and moves files recorded by earlier
 // versions (absolute paths in one flat folder) to storage keys in the sharded layout. Files
 // move in batches, each recorded only after its moves are flushed to disk. A file that cannot
 // be found keeps its old path and is reported; it does not stop startup.
-func prepareStorage(ctx context.Context, logger *slog.Logger, repositories *persistence.Repositories, files *storage.Filesystem) error {
-	if removed, err := files.SweepStaged(staleStagedAge, stalePartialAge); err != nil {
+func prepareStorage(ctx context.Context, logger *slog.Logger, repositories *persistence.Repositories, pool *storage.Pool) error {
+	if err := pool.Load(ctx); err != nil {
+		return fmt.Errorf("reading storage volumes: %w", err)
+	}
+	files := pool.Main()
+	if removed, err := pool.SweepStaged(staleStagedAge, stalePartialAge); err != nil {
 		logger.Warn("could not clear abandoned uploads", "error", err)
 	} else if removed > 0 {
 		logger.Info("cleared abandoned uploads", "files", removed)

@@ -18,6 +18,9 @@ import (
 // downloadLinkLifetime bounds how long a signed download link stays usable; browsers open it at once.
 const downloadLinkLifetime = time.Minute
 
+// bulkDownloadLifetime is how long a page may take to submit a zip download, and to retry one.
+const bulkDownloadLifetime = 10 * time.Minute
+
 func NewRouter(settings config.Config, services *Services, logger *slog.Logger) (http.Handler, error) {
 	locales, err := i18n.Catalogs()
 	if err != nil {
@@ -31,7 +34,13 @@ func NewRouter(settings config.Config, services *Services, logger *slog.Logger) 
 		Clients:       services.Clients,
 		Profiles:      services.Sessions,
 		Users:         services.Users,
-		Settings:      appsettings.NewService(config.NewSettingsStore(config.FilePath(config.ProcessLookup), config.ProcessLookup, settings)),
+		Audit:         services.AuditLog,
+		Jobs:          services.Jobs,
+		Webhooks:      services.Webhooks,
+		Storage:       services.StorageAdmin,
+		Bulk:          services.Bulk,
+		BulkDownloads: auth.NewBulkDownloadSigner(settings.JWTSecret, bulkDownloadLifetime),
+		Settings:      appsettings.NewService(config.NewSettingsStore(config.FilePath(config.ProcessLookup), config.ProcessLookup, settings)).WithAudit(services.Audit),
 		Authenticator: services.Authenticator,
 		DownloadLinks: auth.NewDownloadLinkSigner(settings.JWTSecret, downloadLinkLifetime),
 		ImageLinks:    auth.CheckedImageLinks{Signer: services.ImageLinks, Users: services.Authenticator},

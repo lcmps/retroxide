@@ -26,6 +26,18 @@ const ERROR_TRANSLATIONS: Record<string, { key: string; fallback: string }> = {
 		key: 'common.errors.not_found',
 		fallback: 'Requested resource was not found'
 	},
+	not_cancellable: {
+		key: 'jobs.errors.notCancellable',
+		fallback: "This work can't be cancelled now."
+	},
+	too_many: {
+		key: 'library.bulk.errors.tooMany',
+		fallback: 'Select at most 5,000 ROMs at a time.'
+	},
+	not_compressible: {
+		key: 'jobs.errors.notCompressible',
+		fallback: 'This disc can no longer be compressed.'
+	},
 	upload_too_large: {
 		key: 'uploads.errors.tooLarge',
 		fallback: 'Upload exceeds the maximum allowed size.'
@@ -65,6 +77,10 @@ const ERROR_TRANSLATIONS: Record<string, { key: string; fallback: string }> = {
 	conflict: {
 		key: 'common.errors.generic',
 		fallback: 'Something went wrong'
+	},
+	storage_offline: {
+		key: 'storage.errors.offline',
+		fallback: 'The file is on a storage that is offline. Try again once it is back.'
 	}
 };
 

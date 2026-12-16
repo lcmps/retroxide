@@ -403,6 +403,10 @@
       <div class="rom-actions" role="group" aria-label={t('rom.actions.label', 'ROM actions')}>
         {#if currentDisc?.compression_requested}
           <CompressionProgress percent={currentDisc.compression_percent ?? null} />
+        {:else if currentDisc?.compression_failed}
+          <p class="rom-compress-failed" role="status" title={currentDisc.compression_failed}>
+            {t('rom.compressFailed', 'Compression failed: {reason}', { reason: currentDisc.compression_failed })}
+          </p>
         {/if}
         <div class="rom-download">
           {#if downloads.length > 1}
@@ -696,5 +700,17 @@
     .rom-download__format select { width: 100%; }
     .rom-actions :global(.action-button) { width: 100%; }
     .page-shell p.message { max-width: 28rem; text-align: center; }
+  }
+  .rom-compress-failed {
+    margin: 0;
+    font-size: 0.55rem;
+    line-height: 1.6;
+    color: var(--pixel-danger-text);
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
   }
 </style>

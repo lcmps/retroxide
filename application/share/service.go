@@ -9,6 +9,8 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"fmt"
+	"github.com/lcmps/retroxide/application/audit"
+	auditdomain "github.com/lcmps/retroxide/domain/audit"
 
 	"github.com/lcmps/retroxide/application/fault"
 	"github.com/lcmps/retroxide/application/id"
@@ -65,12 +67,19 @@ type RedeemedDTO struct {
 type Service struct {
 	repository Repository
 	storage    rom.Storage
+	events     audit.Recorder
 }
 
 var _ API = (*Service)(nil)
 
 func NewService(repository Repository, storage rom.Storage) *Service {
-	return &Service{repository: repository, storage: storage}
+	return &Service{repository: repository, storage: storage, events: audit.Nop}
+}
+
+// WithAudit records links being made and redeemed with recorder. Tokens are never recorded.
+func (service *Service) WithAudit(recorder audit.Recorder) *Service {
+	service.events = audit.OrNop(recorder)
+	return service
 }
 
 // Create makes a new link to a ROM the requester uploaded, or to any ROM for an admin.
@@ -93,6 +102,9 @@ func (service *Service) Create(ctx context.Context, requester identity.Requester
 	if err := service.repository.CreateShareLink(ctx, hashToken(token), shared.ID, requester.UserID); err != nil {
 		return LinkDTO{}, err
 	}
+	service.events.Record(ctx, audit.By(requester, auditdomain.Event{
+		Action: auditdomain.ActionShareCreated, TargetType: auditdomain.TargetROM, TargetID: shared.ID, TargetName: shared.Identity.Title,
+	}))
 	return LinkDTO{URL: linkPath + token}, nil
 }
 
@@ -142,10 +154,20 @@ func (service *Service) Redeem(ctx context.Context, requester identity.Requester
 	if err != nil {
 		return RedeemedDTO{}, fault.Internal(fmt.Errorf("generating rom id: %w", err))
 	}
+	// Read before redeeming: the link is spent afterwards, so it no longer names its ROM.
+	sourceID, _, _ := service.repository.FindUnusedShareLink(ctx, hashToken(token))
 	romID, err := service.repository.RedeemShareLink(ctx, hashToken(token), requester.UserID, newID)
 	if err != nil {
 		return RedeemedDTO{}, err
 	}
+	event := auditdomain.Event{Action: auditdomain.ActionShareRedeemed, TargetType: auditdomain.TargetROM, TargetID: romID}
+	if copied, err := service.repository.FindROMByID(ctx, romID); err == nil && copied != nil {
+		event.TargetName = copied.Identity.Title
+	}
+	if sourceID != "" {
+		event.Details = map[string]any{"source_rom_id": sourceID}
+	}
+	service.events.Record(ctx, audit.By(requester, event))
 	return RedeemedDTO{ROMID: romID}, nil
 }
 

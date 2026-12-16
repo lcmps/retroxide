@@ -1,0 +1,27 @@
+POST https://hooks.example.com/in
+Content-Type: application/json
+User-Agent: Retroxide-Webhook/1
+X-Retroxide-Delivery: 42
+X-Retroxide-Event: disc.compression_failed
+X-Retroxide-Signature: sha256=b5f7f920e7c3ee30acbf853cb88e4ac2669a8d428009598304a65ae8046027e6
+X-Retroxide-Timestamp: 1797413400
+
+{
+  "actor": {
+    "kind": "system"
+  },
+  "at": "2026-12-16T09:30:00Z",
+  "details": {
+    "reason": "chdman exited with status 1"
+  },
+  "event": "disc.compression_failed",
+  "id": "42",
+  "link": "https://roms.example.com/rom/rom_01",
+  "target": {
+    "id": "rom_01",
+    "name": "Chrono Trigger",
+    "type": "rom"
+  },
+  "text": "Chrono Trigger could not be compressed: chdman exited with status 1",
+  "title": "Compression failed"
+}

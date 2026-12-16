@@ -97,7 +97,7 @@ func TestROMPipelineFallsBackAfterThreeIdentificationFailures(t *testing.T) {
 	job := jobsdomain.Job{ID: "job-1", Payload: jobsdomain.Payload{Kind: jobsdomain.KindIdentifyROM, UploadID: "upl-1", ROMFileID: "rf-1"}}
 	for attempt := range uint8(3) {
 		job.Payload.Attempt = attempt
-		processJob(context.Background(), queue, handlers, job)
+		processJob(context.Background(), queue, handlers, job, nil)
 		if attempt < 2 && identifier.fallbacks != 0 {
 			t.Fatal("filename fallback ran before three failures")
 		}
@@ -122,7 +122,7 @@ func TestROMPipelineDeadLettersFailedFilenameFallback(t *testing.T) {
 	job := jobsdomain.Job{ID: "job-1", Payload: jobsdomain.Payload{
 		Kind: jobsdomain.KindIdentifyROM, UploadID: "upl-1", ROMFileID: "rf-1", Attempt: 2,
 	}}
-	processJob(context.Background(), queue, ROMPipeline(identifier, nil, nil), job)
+	processJob(context.Background(), queue, ROMPipeline(identifier, nil, nil), job, nil)
 	if identifier.fallbacks != 1 || queue.deadLettered.Load() != 1 || queue.completed.Load() != 1 {
 		t.Fatalf("fallbacks=%d dead-lettered=%d completed=%d, want 1 each", identifier.fallbacks, queue.deadLettered.Load(), queue.completed.Load())
 	}
@@ -136,7 +136,7 @@ func TestROMPipelineDoesNotFallBackWhenThirdAttemptSucceeds(t *testing.T) {
 	job := jobsdomain.Job{ID: "job-1", Payload: jobsdomain.Payload{Kind: jobsdomain.KindIdentifyROM, UploadID: "upl-1", ROMFileID: "rf-1"}}
 	for attempt := range uint8(3) {
 		job.Payload.Attempt = attempt
-		processJob(context.Background(), queue, handlers, job)
+		processJob(context.Background(), queue, handlers, job, nil)
 	}
 	if identifier.fallbacks != 0 || len(enqueuer.payloads) != 1 || queue.deadLettered.Load() != 0 {
 		t.Fatalf("fallbacks=%d scrapes=%d dead-lettered=%d, want 0, 1, 0", identifier.fallbacks, len(enqueuer.payloads), queue.deadLettered.Load())
@@ -245,7 +245,7 @@ func TestProcessJobReschedulesAfterIdentifierPanic(t *testing.T) {
 	queue := &workerTestQueue{}
 	job := jobsdomain.Job{ID: "job-1", Payload: jobsdomain.Payload{Kind: jobsdomain.KindIdentifyROM, UploadID: "upl-1", ROMFileID: "rf-1"}}
 
-	processJob(context.Background(), queue, ROMPipeline(panickingIdentifier{}, queue, nil), job)
+	processJob(context.Background(), queue, ROMPipeline(panickingIdentifier{}, queue, nil), job, nil)
 
 	if queue.rescheduled.Load() != 1 || queue.lastAttempt.Load() != 1 {
 		t.Fatalf("reschedules=%d attempt=%d, want one reschedule at attempt 1", queue.rescheduled.Load(), queue.lastAttempt.Load())
@@ -380,11 +380,31 @@ func (enqueuer *recordingEnqueuer) Enqueue(_ context.Context, payload jobsdomain
 	return nil
 }
 
-type recordingScraper struct{ uploads []string }
+type recordingScraper struct{ uploads, roms []string }
 
 func (scraper *recordingScraper) ScrapeUpload(_ context.Context, uploadID string) error {
 	scraper.uploads = append(scraper.uploads, uploadID)
 	return nil
+}
+
+func (scraper *recordingScraper) ScrapeROM(_ context.Context, romID string) error {
+	scraper.roms = append(scraper.roms, romID)
+	return nil
+}
+
+func TestROMPipelineFetchesAROMsMetadataAgain(t *testing.T) {
+	scraper := &recordingScraper{}
+	handlers := ROMPipeline(recordingIdentifier{identified: make(chan string, 1)}, &recordingEnqueuer{}, scraper)
+	handler, ok := handlers[jobsdomain.KindRescrapeROM]
+	if !ok {
+		t.Fatal("no rescrape handler")
+	}
+	if err := handler.Handle(context.Background(), jobsdomain.Payload{Kind: jobsdomain.KindRescrapeROM, ROMID: "rom-1", ROMFileID: "rf-1"}); err != nil || len(scraper.roms) != 1 || scraper.roms[0] != "rom-1" {
+		t.Fatalf("rescrape err=%v scraped=%v", err, scraper.roms)
+	}
+	if handler.RetryBase != handlers[jobsdomain.KindScrapeROM].RetryBase {
+		t.Error("a rescrape should back off like a scrape")
+	}
 }
 
 func TestROMPipelineQueuesAScrapeOnceIdentified(t *testing.T) {

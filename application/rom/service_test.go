@@ -3,7 +3,9 @@ package rom
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"io"
+	"iter"
 	"strings"
 	"testing"
 
@@ -415,6 +417,30 @@ func (fakeDiscs) ArchiveDiscs(_ context.Context, title string, discs []romdomain
 	}
 	_, err := io.WriteString(out, title+": "+strings.Join(names, ", "))
 	return err
+}
+
+// ArchiveTitles lists each title's folder, name and discs, then the note.
+func (fakeDiscs) ArchiveTitles(_ context.Context, titles iter.Seq2[romdomain.ArchiveTitle, error], note func() (string, string), out io.Writer) error {
+	for title, err := range titles {
+		if err != nil {
+			return err
+		}
+		names := make([]string, len(title.Discs))
+		for index, disc := range title.Discs {
+			names[index] = disc.Name
+			if disc.AsTracks {
+				names[index] += "/"
+			}
+		}
+		if _, err := fmt.Fprintf(out, "%s/%s: %s\n", title.Folder, title.Name, strings.Join(names, ", ")); err != nil {
+			return err
+		}
+	}
+	if name, text := note(); text != "" {
+		_, err := fmt.Fprintf(out, "%s: %s", name, text)
+		return err
+	}
+	return nil
 }
 
 func (discs *fakeDiscs) RequestCompression(_ context.Context, romFile romdomain.ROMFile) error {

@@ -2,6 +2,8 @@
 	import { onMount } from 'svelte';
 	import ProfileCard from '#lib/components/profile/ProfileCard.svelte';
 	import SettingsCard from '#lib/components/profile/SettingsCard.svelte';
+	import NotificationsCard from '#lib/components/notifications/NotificationsCard.svelte';
+	import StorageCard from '#lib/components/storage/StorageCard.svelte';
 	import { getProfile, getSettings } from '#lib/api/client.js';
 	import type { Profile, SettingsResponse } from '#lib/api/types.js';
 	import { getErrorMessage } from '#lib/helpers/error.js';
@@ -48,6 +50,14 @@
 				<ProfileCard {profile} onupdated={(updated) => (profile = updated)} />
 				<SettingsCard {settings} onupdated={(updated) => (settings = updated)} />
 			</div>
+			{#if profile.role === 'admin'}
+				<div class="profile-wide">
+					<StorageCard />
+				</div>
+				<div class="profile-wide">
+					<NotificationsCard />
+				</div>
+			{/if}
 		{/if}
 	</div>
 </section>
@@ -74,6 +84,11 @@
 		grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
 		align-items: start;
 		gap: 1.5rem;
+	}
+
+	/* Notifications sit under both cards, as wide as the two together. */
+	.profile-wide {
+		min-width: 0;
 	}
 
 	.page-state {

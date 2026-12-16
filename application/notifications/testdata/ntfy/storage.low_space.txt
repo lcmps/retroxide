@@ -1,0 +1,9 @@
+POST https://hooks.example.com/in
+Authorization: Bearer tok_123
+Content-Type: text/plain; charset=utf-8
+Priority: 4
+Tags: warning
+Title: Low disk space
+User-Agent: Retroxide-Webhook/1
+
+Only 5 GB is left for new files in storage (the warning is below 10 GB).

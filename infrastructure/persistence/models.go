@@ -58,6 +58,9 @@ type ROMFileModel struct {
 	DiscIdentity      *string `gorm:"column:disc_identity;size:64"`
 	SheetPath         *string `gorm:"column:sheet_path;type:text"`
 	CompressRequested bool    `gorm:"column:compress_requested;not null"`
+	// CompressFailedReason says why the last compression failed; nil when it has not failed.
+	CompressFailedReason *string `gorm:"column:compress_failed_reason;type:text"`
+	CompressFailedAt     *string `gorm:"column:compress_failed_at"`
 }
 
 func (ROMFileModel) TableName() string { return "rom_file" }
@@ -119,6 +122,7 @@ type JobQueueModel struct {
 	Kind        string  `gorm:"column:kind;not null;size:64"`
 	UploadID    string  `gorm:"column:upload_id;not null;size:64"`
 	ROMFileID   string  `gorm:"column:rom_file_id;not null;size:67"`
+	ROMID       *string `gorm:"column:rom_id;size:64"`
 	Attempt     uint8   `gorm:"column:attempt;not null"`
 	CreatedAt   string  `gorm:"column:created_at;not null;default:CURRENT_TIMESTAMP;autoCreateTime:false"`
 	ClaimedAt   *string `gorm:"column:claimed_at"`
@@ -128,13 +132,14 @@ type JobQueueModel struct {
 func (JobQueueModel) TableName() string { return "job_queue" }
 
 type JobDeadLetterModel struct {
-	ID             uint64 `gorm:"column:id;primaryKey;autoIncrement"`
-	Kind           string `gorm:"column:kind;not null;size:64"`
-	UploadID       string `gorm:"column:upload_id;not null;size:64"`
-	ROMFileID      string `gorm:"column:rom_file_id;not null;size:67"`
-	Attempt        uint8  `gorm:"column:attempt;not null"`
-	Reason         string `gorm:"column:reason;not null;type:text"`
-	DeadLetteredAt string `gorm:"column:dead_lettered_at;not null;default:CURRENT_TIMESTAMP;autoCreateTime:false"`
+	ID             uint64  `gorm:"column:id;primaryKey;autoIncrement"`
+	Kind           string  `gorm:"column:kind;not null;size:64"`
+	UploadID       string  `gorm:"column:upload_id;not null;size:64"`
+	ROMFileID      string  `gorm:"column:rom_file_id;not null;size:67"`
+	ROMID          *string `gorm:"column:rom_id;size:64"`
+	Attempt        uint8   `gorm:"column:attempt;not null"`
+	Reason         string  `gorm:"column:reason;not null;type:text"`
+	DeadLetteredAt string  `gorm:"column:dead_lettered_at;not null;default:CURRENT_TIMESTAMP;autoCreateTime:false"`
 }
 
 func (JobDeadLetterModel) TableName() string { return "job_dead_letter" }
@@ -222,6 +227,93 @@ type ROMShareLinkModel struct {
 }
 
 func (ROMShareLinkModel) TableName() string { return "rom_share_link" }
+
+// AuditEventModel is one recorded action. Names are snapshots taken when it was recorded.
+type AuditEventModel struct {
+	ID         uint64  `gorm:"column:id;primaryKey;autoIncrement"`
+	At         string  `gorm:"column:at;not null"`
+	ActorKind  string  `gorm:"column:actor_kind;not null;size:16"`
+	ActorID    *string `gorm:"column:actor_id;size:255"`
+	ActorName  *string `gorm:"column:actor_name;size:255"`
+	Action     string  `gorm:"column:action;not null;size:64"`
+	TargetType *string `gorm:"column:target_type;size:32"`
+	TargetID   *string `gorm:"column:target_id;size:255"`
+	TargetName *string `gorm:"column:target_name;size:255"`
+	IP         *string `gorm:"column:ip;size:45"`
+	RequestID  *string `gorm:"column:request_id;size:64"`
+	Details    *string `gorm:"column:details;type:text"`
+}
+
+func (AuditEventModel) TableName() string { return "audit_event" }
+
+type WebhookEndpointModel struct {
+	ID        string  `gorm:"column:id;primaryKey;size:64"`
+	Name      string  `gorm:"column:name;not null;size:255"`
+	Format    string  `gorm:"column:format;not null;size:16"`
+	URLHost   string  `gorm:"column:url_host;not null;size:255"`
+	Secret    []byte  `gorm:"column:secret;not null"`
+	Events    string  `gorm:"column:events;not null;type:text"`
+	Enabled   bool    `gorm:"column:enabled;not null"`
+	CreatedBy *string `gorm:"column:created_by;size:64"`
+	CreatedAt string  `gorm:"column:created_at;not null;autoCreateTime:false"`
+	UpdatedAt string  `gorm:"column:updated_at;not null;autoUpdateTime:false"`
+}
+
+func (WebhookEndpointModel) TableName() string { return "webhook_endpoint" }
+
+type WebhookDeliveryModel struct {
+	ID          uint64  `gorm:"column:id;primaryKey;autoIncrement"`
+	EndpointID  string  `gorm:"column:endpoint_id;not null;size:64"`
+	EventAction string  `gorm:"column:event_action;not null;size:64"`
+	Payload     string  `gorm:"column:payload;not null;type:text"`
+	Attempt     uint8   `gorm:"column:attempt;not null"`
+	Status      string  `gorm:"column:status;not null;size:16"`
+	NextAt      string  `gorm:"column:next_at;not null"`
+	ClaimedAt   *string `gorm:"column:claimed_at"`
+	LastStatus  *int    `gorm:"column:last_status"`
+	LastError   *string `gorm:"column:last_error;type:text"`
+	CreatedAt   string  `gorm:"column:created_at;not null;autoCreateTime:false"`
+	DeliveredAt *string `gorm:"column:delivered_at"`
+}
+
+func (WebhookDeliveryModel) TableName() string { return "webhook_delivery" }
+
+type StorageVolumeModel struct {
+	ID           string `gorm:"column:id;primaryKey;size:64"`
+	Name         string `gorm:"column:name;not null;size:255"`
+	Path         string `gorm:"column:path;not null;type:text"`
+	Position     int    `gorm:"column:position;not null"`
+	State        string `gorm:"column:state;not null;size:16"`
+	ReserveBytes int64  `gorm:"column:reserve_bytes;not null"`
+	CreatedAt    string `gorm:"column:created_at;not null;autoCreateTime:false"`
+	UpdatedAt    string `gorm:"column:updated_at;not null;autoUpdateTime:false"`
+}
+
+func (StorageVolumeModel) TableName() string { return "storage_volume" }
+
+// StorageObjectModel records a stored file that is not on the main volume; a key without a row
+// is on the main volume.
+type StorageObjectModel struct {
+	Key           string `gorm:"column:storage_key;primaryKey;size:67"`
+	VolumeID      string `gorm:"column:volume_id;not null;size:64"`
+	Size          int64  `gorm:"column:size;not null"`
+	PendingDelete bool   `gorm:"column:pending_delete;not null"`
+	PlacedAt      string `gorm:"column:placed_at;not null;autoCreateTime:false"`
+}
+
+func (StorageObjectModel) TableName() string { return "storage_object" }
+
+type StorageSampleModel struct {
+	Day        string `gorm:"column:day;primaryKey;size:10"`
+	VolumeID   string `gorm:"column:volume_id;primaryKey;size:64"`
+	TotalBytes int64  `gorm:"column:total_bytes;not null"`
+	FreeBytes  int64  `gorm:"column:free_bytes;not null"`
+	ROMBytes   int64  `gorm:"column:rom_bytes;not null"`
+	ImageBytes int64  `gorm:"column:image_bytes;not null"`
+	OtherBytes int64  `gorm:"column:other_bytes;not null"`
+}
+
+func (StorageSampleModel) TableName() string { return "storage_sample" }
 
 type SchemaMigrationModel struct {
 	Version   uint64 `gorm:"column:version;primaryKey"`

@@ -76,6 +76,18 @@ func (service *Service) Get(ctx context.Context, requester identity.Requester, l
 	return detail, nil
 }
 
+// Accessible reports not found unless requester may change the library.
+func (service *Service) Accessible(ctx context.Context, requester identity.Requester, libraryID string) error {
+	library, err := service.libraries.FindLibraryByID(ctx, libraryID)
+	if err != nil {
+		return err
+	}
+	if library == nil || !requester.CanAccess(library.UserID) {
+		return fault.NotFound()
+	}
+	return nil
+}
+
 func (service *Service) AddItem(ctx context.Context, requester identity.Requester, libraryID, romID string) error {
 	library, err := service.libraries.FindLibraryByID(ctx, libraryID)
 	if err != nil {

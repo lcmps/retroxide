@@ -5,6 +5,8 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"github.com/lcmps/retroxide/application/audit"
+	auditdomain "github.com/lcmps/retroxide/domain/audit"
 	"slices"
 	"strings"
 
@@ -123,12 +125,27 @@ type Service struct {
 	hasher   auth.PasswordHasher
 	sessions Sessions
 	listener auth.UserChangeListener
+	audit    audit.Recorder
 }
 
 var _ API = (*Service)(nil)
 
 func NewService(store Store, hasher auth.PasswordHasher, sessions Sessions) *Service {
-	return &Service{store: store, hasher: hasher, sessions: sessions}
+	return &Service{store: store, hasher: hasher, sessions: sessions, audit: audit.Nop}
+}
+
+// WithAudit records account administration with recorder. Passwords are never recorded, only
+// that one was reset.
+func (service *Service) WithAudit(recorder audit.Recorder) *Service {
+	service.audit = audit.OrNop(recorder)
+	return service
+}
+
+// record records action, done by requester to account.
+func (service *Service) record(ctx context.Context, requester identity.Requester, action string, account authdomain.User, details map[string]any) {
+	service.audit.Record(ctx, audit.By(requester, auditdomain.Event{
+		Action: action, TargetType: auditdomain.TargetUser, TargetID: account.ID, TargetName: account.Email, Details: details,
+	}))
 }
 
 // WithUserChangeListener tells listener whenever an account is changed or deleted.
@@ -190,6 +207,7 @@ func (service *Service) Create(ctx context.Context, requester identity.Requester
 	if err := service.store.SaveUser(ctx, account); err != nil {
 		return UserDTO{}, err
 	}
+	service.record(ctx, requester, auditdomain.ActionUserCreated, account, map[string]any{"role": roleName(role)})
 	return userDTO(account, Activity{}, requester), nil
 }
 
@@ -198,6 +216,7 @@ func (service *Service) Update(ctx context.Context, requester identity.Requester
 	if err != nil {
 		return UserDTO{}, err
 	}
+	before := *account
 	if request.Email != nil {
 		email := strings.TrimSpace(*request.Email)
 		if err := service.checkEmail(ctx, email, account.ID); err != nil {
@@ -237,7 +256,40 @@ func (service *Service) Update(ctx context.Context, requester identity.Requester
 			return UserDTO{}, err
 		}
 	}
+	service.recordUpdate(ctx, requester, before, *account, passwordReset)
 	return service.summary(ctx, *account, requester)
+}
+
+// recordUpdate records each kind of change an administrator made to an account: its role, its
+// password, and its sign-in names.
+func (service *Service) recordUpdate(ctx context.Context, requester identity.Requester, before, after authdomain.User, passwordReset bool) {
+	if before.Role != after.Role {
+		service.record(ctx, requester, auditdomain.ActionUserRoleChanged, after, map[string]any{"from": roleName(before.Role), "to": roleName(after.Role)})
+	}
+	if passwordReset {
+		service.record(ctx, requester, auditdomain.ActionUserPasswordReset, after, nil)
+	}
+	var fields []string
+	if before.Email != after.Email {
+		fields = append(fields, "email")
+	}
+	if usernameOf(before) != usernameOf(after) {
+		fields = append(fields, "username")
+	}
+	if len(fields) > 0 {
+		details := map[string]any{"fields": fields}
+		if before.Email != after.Email {
+			details["previous_email"] = before.Email
+		}
+		service.record(ctx, requester, auditdomain.ActionUserUpdated, after, details)
+	}
+}
+
+func usernameOf(account authdomain.User) string {
+	if account.Username == nil {
+		return ""
+	}
+	return *account.Username
 }
 
 // Delete removes a user, handing their ROMs, libraries, and uploads to the requesting
@@ -255,6 +307,9 @@ func (service *Service) Delete(ctx context.Context, requester identity.Requester
 		return DeleteResponse{}, err
 	}
 	service.userChanged(account.ID)
+	service.record(ctx, requester, auditdomain.ActionUserDeleted, *account, map[string]any{
+		"moved_to": requester.UserID, "roms": transfer.ROMs, "libraries": transfer.Libraries, "uploads": transfer.Uploads, "bios": transfer.BIOS,
+	})
 	return DeleteResponse{TransferredROMs: transfer.ROMs, TransferredLibraries: transfer.Libraries, TransferredUploads: transfer.Uploads, TransferredBIOS: transfer.BIOS}, nil
 }
 
@@ -264,7 +319,11 @@ func (service *Service) EndSessions(ctx context.Context, requester identity.Requ
 	if err != nil {
 		return err
 	}
-	return service.sessions.EndSessions(ctx, account.ID)
+	if err := service.sessions.EndSessions(ctx, account.ID); err != nil {
+		return err
+	}
+	service.record(ctx, requester, auditdomain.ActionUserSessionsEnded, *account, nil)
+	return nil
 }
 
 func (service *Service) adminTarget(ctx context.Context, requester identity.Requester, userID string) (*authdomain.User, error) {

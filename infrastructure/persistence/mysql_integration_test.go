@@ -574,3 +574,122 @@ func TestMySQLShareLinks(t *testing.T) {
 		t.Fatalf("%d redeems succeeded, want exactly 1 (%v)", succeeded, results)
 	}
 }
+
+func TestMySQLAuditEvents(t *testing.T) {
+	mysqlURL := os.Getenv("RETROXIDE_TEST_MYSQL_URL")
+	if mysqlURL == "" {
+		t.Skip("RETROXIDE_TEST_MYSQL_URL is not set")
+	}
+	ctx := context.Background()
+	db, err := OpenDatabase(ctx, "mysql", "", mysqlURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sqlDB, err := db.DB()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sqlDB.Close()
+	repositories := NewRepositories(db)
+	// Other runs may have left events behind; start from an empty table.
+	if err := db.Exec("DELETE FROM audit_event").Error; err != nil {
+		t.Fatal(err)
+	}
+	exercisePruneAudit(t, ctx, repositories)
+}
+
+func TestMySQLCompressionFailures(t *testing.T) {
+	mysqlURL := os.Getenv("RETROXIDE_TEST_MYSQL_URL")
+	if mysqlURL == "" {
+		t.Skip("RETROXIDE_TEST_MYSQL_URL is not set")
+	}
+	ctx := context.Background()
+	db, err := OpenDatabase(ctx, "mysql", "", mysqlURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sqlDB, err := db.DB()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sqlDB.Close()
+	exerciseCompressionFailures(t, ctx, NewRepositories(db), fmt.Sprintf("cf%d", time.Now().UnixNano()))
+}
+
+func TestMySQLJobsOverview(t *testing.T) {
+	mysqlURL := os.Getenv("RETROXIDE_TEST_MYSQL_URL")
+	if mysqlURL == "" {
+		t.Skip("RETROXIDE_TEST_MYSQL_URL is not set")
+	}
+	ctx := context.Background()
+	db, err := OpenDatabase(ctx, "mysql", "", mysqlURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sqlDB, err := db.DB()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sqlDB.Close()
+	// The queue counts are exact, so start from empty queues.
+	for _, table := range []string{"job_queue", "job_dead_letter"} {
+		if err := db.Exec("DELETE FROM " + table).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	exerciseJobsOverview(t, ctx, NewRepositories(db), fmt.Sprintf("jo%d", time.Now().UnixNano()))
+}
+
+func TestMySQLWebhookEndpoints(t *testing.T) {
+	mysqlURL := os.Getenv("RETROXIDE_TEST_MYSQL_URL")
+	if mysqlURL == "" {
+		t.Skip("RETROXIDE_TEST_MYSQL_URL is not set")
+	}
+	ctx := context.Background()
+	db, err := OpenDatabase(ctx, "mysql", "", mysqlURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sqlDB, err := db.DB()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sqlDB.Close()
+	if err := db.Exec("DELETE FROM webhook_delivery").Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Exec("DELETE FROM webhook_endpoint").Error; err != nil {
+		t.Fatal(err)
+	}
+	exerciseWebhookEndpoints(t, ctx, NewRepositories(db))
+	if err := db.Exec("DELETE FROM webhook_delivery").Error; err != nil {
+		t.Fatal(err)
+	}
+	exerciseWebhookDeliveries(t, ctx, NewRepositories(db))
+}
+
+func TestMySQLStorageVolumes(t *testing.T) {
+	mysqlURL := os.Getenv("RETROXIDE_TEST_MYSQL_URL")
+	if mysqlURL == "" {
+		t.Skip("RETROXIDE_TEST_MYSQL_URL is not set")
+	}
+	ctx := context.Background()
+	db, err := OpenDatabase(ctx, "mysql", "", mysqlURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sqlDB, err := db.DB()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sqlDB.Close()
+	for _, table := range []string{"storage_object", "storage_sample"} {
+		if err := db.Exec("DELETE FROM " + table).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := db.Exec("DELETE FROM storage_volume WHERE id <> 'main'").Error; err != nil {
+		t.Fatal(err)
+	}
+	exerciseStorageVolumes(t, ctx, NewRepositories(db), fmt.Sprintf("sv%d", time.Now().UnixNano()))
+}

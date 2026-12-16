@@ -2,9 +2,12 @@ package settings
 
 import (
 	"context"
+	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/lcmps/retroxide/application/fault"
+	auditdomain "github.com/lcmps/retroxide/domain/audit"
 	"github.com/lcmps/retroxide/domain/identity"
 )
 
@@ -122,5 +125,31 @@ func TestLiveSettingsApplyImmediatelyAndAppearanceIsPublic(t *testing.T) {
 	store.settings = append(store.settings, Setting{Key: UIThemeKey, Value: UIThemeLight, Configured: UIThemeLight})
 	if themed, _ := service.Appearance(context.Background()); themed.Theme != UIThemeLight || themed.Font != UIFontUbuntu {
 		t.Fatalf("Appearance() = %+v, want the light theme and the ubuntu font", themed)
+	}
+}
+
+type recordedEvents []auditdomain.Event
+
+func (events *recordedEvents) Record(_ context.Context, event auditdomain.Event) {
+	*events = append(*events, event)
+}
+
+func TestSettingsUpdateRecordsKeysNotValues(t *testing.T) {
+	var events recordedEvents
+	service := NewService(newFakeStore()).WithAudit(&events)
+	if _, err := service.Update(context.Background(), admin, UpdateRequest{Values: map[string]string{"UPLOAD": "secret-looking-value"}}); err != nil {
+		t.Fatal(err)
+	}
+	if len(events) != 1 || events[0].Action != auditdomain.ActionSettingsUpdated || events[0].ActorID != admin.UserID {
+		t.Fatalf("events = %+v", events)
+	}
+	if keys := events[0].Details["keys"]; fmt.Sprint(keys) != "[UPLOAD]" {
+		t.Fatalf("keys = %v", keys)
+	}
+	if strings.Contains(fmt.Sprint(events), "secret-looking-value") {
+		t.Fatalf("an event holds a setting's value: %+v", events)
+	}
+	if _, err := service.Update(context.Background(), member, UpdateRequest{Values: map[string]string{"UPLOAD": "x"}}); err == nil || len(events) != 1 {
+		t.Fatalf("refused update: err %v, %d events", err, len(events))
 	}
 }

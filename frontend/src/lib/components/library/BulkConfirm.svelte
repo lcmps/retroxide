@@ -1,0 +1,246 @@
+<script lang="ts">
+	import { Dialog } from 'bits-ui';
+	import { untrack } from 'svelte';
+	import ActionButton from '#lib/components/ActionButton.svelte';
+	import TextInput from '#lib/components/TextInput.svelte';
+	import { downloadSelection, previewSelection, runBulkAction } from '#lib/api/client.js';
+	import type { BulkPreview, BulkResult, BulkSkipCode, RomSelection } from '#lib/api/types.js';
+	import { getErrorMessage } from '#lib/helpers/error.js';
+	import { formatBytes } from '#lib/helpers/format.js';
+	import { useTranslate } from '#lib/i18n/helpers.js';
+	import { i18n } from '#lib/i18n/store.svelte.js';
+	import { skippedByReason, TYPED_DELETE_THRESHOLD } from '#lib/library/selection.svelte.js';
+	import type { SelectionBarAction } from './SelectionBar.svelte';
+
+	type Props = {
+		open: boolean;
+		action: SelectionBarAction;
+		/** How many ROMs the page shows as selected. */
+		count: number;
+		selection: RomSelection;
+		/** Called once an action has run (not for a download), with what it did. */
+		onfinished?: (action: SelectionBarAction, result: BulkResult) => void;
+	};
+
+	let { open = $bindable(), action, count, selection, onfinished }: Props = $props();
+
+	const t = useTranslate(i18n);
+	let preview = $state<BulkPreview | null>(null);
+	let result = $state<BulkResult | null>(null);
+	let error = $state('');
+	let running = $state(false);
+	let typed = $state('');
+	/** The count as the dialog opened: the page clears its selection once an action is done. */
+	let shownCount = $state(0);
+	let generation = 0;
+
+	// Each opening starts over and asks the server what the selection covers.
+	$effect(() => {
+		if (!open) return;
+		untrack(() => void load());
+	});
+
+	async function load(): Promise<void> {
+		const current = ++generation;
+		shownCount = count;
+		preview = null;
+		result = null;
+		error = '';
+		typed = '';
+		try {
+			const loaded = await previewSelection(selection);
+			if (current === generation) preview = loaded;
+		} catch (cause) {
+			if (current === generation) error = getErrorMessage(cause, 'library.bulk.errors.preview', "Couldn't check the selection", t);
+		}
+	}
+
+	const roms = $derived(preview?.roms ?? 0);
+	const needsTyping = $derived(action === 'delete' && roms > TYPED_DELETE_THRESHOLD);
+	const confirmable = $derived(
+		preview !== null &&
+			!running &&
+			roms > 0 &&
+			!(action === 'compress' && preview.compressible === 0) &&
+			!(needsTyping && typed.trim() !== String(roms))
+	);
+
+	const title = $derived.by(() => {
+		const count = shownCount;
+		const values = { count };
+		if (result) return t('library.bulk.result.title', 'Finished');
+		switch (action) {
+			case 'download':
+				return count === 1 ? t('library.bulk.confirm.download.one', 'Download 1 ROM as a zip?') : t('library.bulk.confirm.download.other', 'Download {count} ROMs as a zip?', values);
+			case 'rescrape':
+				return count === 1 ? t('library.bulk.confirm.rescrape.one', 'Fetch metadata for 1 ROM?') : t('library.bulk.confirm.rescrape.other', 'Fetch metadata for {count} ROMs?', values);
+			case 'compress':
+				return count === 1 ? t('library.bulk.confirm.compress.one', 'Compress the discs of 1 ROM?') : t('library.bulk.confirm.compress.other', 'Compress the discs of {count} ROMs?', values);
+			case 'delete':
+				return count === 1 ? t('library.bulk.confirm.delete.one', 'Delete 1 ROM?') : t('library.bulk.confirm.delete.other', 'Delete {count} ROMs?', values);
+		}
+	});
+
+	const description = $derived.by(() => {
+		if (!preview) return '';
+		const values = { roms: preview.roms, discs: preview.discs, size: formatBytes(preview.bytes, i18n.locale), compressible: preview.compressible };
+		switch (action) {
+			case 'download':
+				return t('library.bulk.describe.download', '{roms} ROMs, {discs} discs, about {size}. Each platform gets its own folder.', values);
+			case 'rescrape':
+				return t('library.bulk.describe.rescrape', 'Missing details and artwork are filled in, in the background. Titles you edited are kept.', values);
+			case 'compress':
+				return preview.compressible === 0
+					? t('library.bulk.describe.compressNone', 'None of the selected discs can be compressed, or they are already waiting to be.')
+					: t('library.bulk.describe.compress', '{compressible} discs are compressed to CHD in the background. The originals stay until each CHD is checked.', values);
+			case 'delete':
+				return t('library.bulk.describe.delete', '{roms} ROMs, {discs} discs and {size} are deleted for good.', values);
+		}
+	});
+
+	function reason(code: BulkSkipCode): string {
+		switch (code) {
+			case 'not_found':
+				return t('library.bulk.skipped.notFound', 'no longer available');
+			case 'not_compressible':
+				return t('library.bulk.skipped.notCompressible', 'nothing to compress');
+			case 'already_requested':
+				return t('library.bulk.skipped.alreadyRequested', 'already waiting');
+			case 'not_in_library':
+				return t('library.bulk.skipped.notInLibrary', 'not in the library');
+			case 'failed':
+				return t('library.bulk.skipped.failed', 'failed (the server log says why)');
+		}
+	}
+
+	async function confirm(): Promise<void> {
+		running = true;
+		error = '';
+		try {
+			if (action === 'download') {
+				await downloadSelection(selection);
+				open = false;
+				return;
+			}
+			result = await runBulkAction(action, selection);
+			onfinished?.(action, result);
+		} catch (cause) {
+			error = getErrorMessage(cause, 'library.bulk.errors.action', "Couldn't finish. Some ROMs may already be done.", t);
+		} finally {
+			running = false;
+		}
+	}
+</script>
+
+<Dialog.Root bind:open>
+	<Dialog.Portal>
+		<Dialog.Overlay class="bulk-dialog-overlay" />
+		<Dialog.Content class="bulk-dialog">
+			<Dialog.Title class="bulk-dialog-title">{title}</Dialog.Title>
+			{#if result}
+				<div class="bulk-dialog-body" role="status">
+					<p>{t('library.bulk.result.done', 'Done for {count}.', { count: result.done })}</p>
+					{#if result.skipped.length > 0}
+						<ul>
+							{#each skippedByReason(result) as [code, skipped] (code)}
+								<li>{t('library.bulk.result.skipped', 'Skipped {count}: {reason}', { count: skipped, reason: reason(code) })}</li>
+							{/each}
+						</ul>
+					{/if}
+				</div>
+				<div class="bulk-dialog-actions">
+					<ActionButton type="button" onclick={() => (open = false)}>{t('common.actions.close', 'Close')}</ActionButton>
+				</div>
+			{:else}
+				<Dialog.Description class="bulk-dialog-body">
+					{#if preview}
+						{description}
+						{#if preview.skipped > 0}
+							{' '}{t('library.bulk.describe.skipped', '{count} of the selected ROMs are no longer available and are left out.', { count: preview.skipped })}
+						{/if}
+					{:else if !error}
+						{t('library.bulk.checking', 'Checking the selection…')}
+					{/if}
+				</Dialog.Description>
+				{#if needsTyping}
+					<label class="bulk-dialog-typed">
+						<span>{t('library.bulk.typeCount', 'Type {count} to confirm', { count: roms })}</span>
+						<TextInput bind:value={typed} inputmode="numeric" autocomplete="off" disabled={running} />
+					</label>
+				{/if}
+				{#if error}<p class="bulk-dialog-error" role="alert">{error}</p>{/if}
+				<div class="bulk-dialog-actions">
+					<ActionButton type="button" variant="secondary" disabled={running} onclick={() => (open = false)}>
+						{t('common.actions.cancel', 'Cancel')}
+					</ActionButton>
+					<ActionButton type="button" variant={action === 'delete' ? 'danger' : 'primary'} disabled={!confirmable} onclick={() => void confirm()}>
+						{action === 'delete' ? t('library.bulk.actions.delete', 'Delete') : action === 'download' ? t('library.bulk.actions.download', 'Download zip') : action === 'compress' ? t('library.bulk.actions.compress', 'Compress') : t('library.bulk.actions.rescrape', 'Fetch metadata')}
+					</ActionButton>
+				</div>
+			{/if}
+		</Dialog.Content>
+	</Dialog.Portal>
+</Dialog.Root>
+
+<style>
+	:global(.bulk-dialog-overlay) {
+		position: fixed;
+		inset: 0;
+		z-index: 50;
+		background: rgb(0 0 0 / 75%);
+	}
+
+	:global(.bulk-dialog) {
+		position: fixed;
+		inset: 50% auto auto 50%;
+		transform: translate(-50%, -50%);
+		z-index: 51;
+		width: min(34rem, calc(100% - 2rem));
+		padding: 1.5rem;
+		border-radius: 0.4rem;
+		background: var(--pixel-window, var(--pixel-panel));
+		color: var(--pixel-text);
+		box-shadow: var(--pixel-window-frame, none);
+	}
+
+	:global(.bulk-dialog-title) {
+		margin: 0;
+		font-size: 0.85rem;
+		line-height: 1.6;
+	}
+
+	:global(.bulk-dialog-body) {
+		margin: 1rem 0;
+		font-size: 0.6rem;
+		line-height: 1.8;
+	}
+
+	.bulk-dialog-body ul {
+		margin: 0.5rem 0 0;
+		padding-left: 1.2rem;
+	}
+
+	.bulk-dialog-typed {
+		display: grid;
+		gap: 0.4rem;
+		margin-bottom: 1rem;
+		font-size: 0.6rem;
+	}
+
+	.bulk-dialog-typed :global(.text-input) {
+		box-shadow: inset 0 0 0 2px var(--pixel-border, currentColor);
+	}
+
+	.bulk-dialog-error {
+		margin: 0 0 1rem;
+		color: var(--pixel-danger, #e06c5a);
+		font-size: 0.6rem;
+	}
+
+	.bulk-dialog-actions {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: flex-end;
+		gap: 0.75rem;
+	}
+</style>

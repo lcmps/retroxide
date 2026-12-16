@@ -226,6 +226,15 @@ func TestRouterRegistersEveryMountedRustRoute(t *testing.T) {
 		"POST /api/v1/library/:library_id/item", "DELETE /api/v1/library/:library_id/item/:rom_id",
 		"GET /api/v1/client", "POST /api/v1/client", "DELETE /api/v1/client/:id",
 		"GET /api/v1/users", "POST /api/v1/users", "PATCH /api/v1/users/:user_id", "DELETE /api/v1/users/:user_id", "DELETE /api/v1/users/:user_id/sessions",
+		"GET /api/v1/audit", "GET /api/v1/audit/export.csv",
+		"GET /api/v1/jobs", "GET /api/v1/jobs/summary", "POST /api/v1/jobs/failed/retry", "DELETE /api/v1/jobs/failed",
+		"POST /api/v1/jobs/:id/retry", "POST /api/v1/jobs/:id/cancel", "DELETE /api/v1/jobs/:id",
+		"POST /api/v1/rom/bulk", "POST /api/v1/rom/bulk/preview", "POST /api/v1/rom/bulk/download-token", "POST /api/v1/rom/bulk/download",
+		"GET /api/v1/webhooks", "POST /api/v1/webhooks", "PATCH /api/v1/webhooks/:id", "DELETE /api/v1/webhooks/:id",
+		"POST /api/v1/webhooks/:id/rotate-secret", "POST /api/v1/webhooks/:id/test", "GET /api/v1/webhooks/:id/deliveries",
+		"POST /api/v1/webhooks/deliveries/:id/retry",
+		"GET /api/v1/storage", "GET /api/v1/storage/history", "POST /api/v1/storage/volumes", "PATCH /api/v1/storage/volumes/:id",
+		"DELETE /api/v1/storage/volumes/:id", "POST /api/v1/storage/volumes/:id/drain", "POST /api/v1/storage/volumes/:id/undrain",
 		"GET /api/v1/me", "PATCH /api/v1/me", "GET /api/v1/settings", "PATCH /api/v1/settings", "GET /api/v1/appearance",
 	}
 	for _, route := range want {

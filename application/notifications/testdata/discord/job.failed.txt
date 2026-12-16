@@ -1,0 +1,23 @@
+POST https://hooks.example.com/in
+Content-Type: application/json
+User-Agent: Retroxide-Webhook/1
+
+{
+  "embeds": [
+    {
+      "color": 14237503,
+      "description": "Could not fetch metadata for Chrono Trigger after retrying: scraper answered 503",
+      "fields": [
+        {
+          "inline": true,
+          "name": "Attempts",
+          "value": "3"
+        }
+      ],
+      "timestamp": "2026-12-16T09:30:00Z",
+      "title": "Job failed",
+      "url": "https://roms.example.com/rom/rom_01"
+    }
+  ],
+  "username": "Retroxide"
+}

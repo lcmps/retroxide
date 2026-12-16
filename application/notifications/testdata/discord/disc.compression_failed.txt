@@ -1,0 +1,16 @@
+POST https://hooks.example.com/in
+Content-Type: application/json
+User-Agent: Retroxide-Webhook/1
+
+{
+  "embeds": [
+    {
+      "color": 14237503,
+      "description": "Chrono Trigger could not be compressed: chdman exited with status 1",
+      "timestamp": "2026-12-16T09:30:00Z",
+      "title": "Compression failed",
+      "url": "https://roms.example.com/rom/rom_01"
+    }
+  ],
+  "username": "Retroxide"
+}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	appstorage "github.com/lcmps/retroxide/application/storage"
 	"log/slog"
 	"net/http"
 	"os"
@@ -55,7 +56,7 @@ func assembleApplication(ctx context.Context, settings config.Config, logger *sl
 		}
 		return nil, buildErr
 	}
-	storage := NewStorage(settings)
+	storage := NewStorage(settings, repositories, logger)
 	if err := prepareStorage(ctx, logger, repositories, storage); err != nil {
 		return fail(err)
 	}
@@ -67,6 +68,14 @@ func assembleApplication(ctx context.Context, settings config.Config, logger *sl
 	identifyNotifier, scrapeNotifier := jobs.NewNotifier(), jobs.NewNotifier()
 	queue := jobs.NewNotifyingQueue(repositories, identifyNotifier, scrapeNotifier)
 	services := NewServices(settings, repositories, queue, storage, hasher, tokens, logger)
+	// Volumes going offline or coming back are recorded from now on; those already offline are
+	// recorded once, so a webhook hears of a share that was not mounted at startup.
+	storage.OnHealthChange(appstorage.RecordHealth(services.Audit))
+	for _, status := range storage.Volumes() {
+		if !status.Health.Online {
+			appstorage.RecordHealth(services.Audit)(ctx, status.Volume, status.Health)
+		}
+	}
 	pools := newJobPools(settings, queue, services, identifyNotifier, scrapeNotifier)
 	router, err := NewRouter(settings, services, logger)
 	if err != nil {
@@ -78,6 +87,11 @@ func assembleApplication(ctx context.Context, settings config.Config, logger *sl
 		Maintenance: func(ctx context.Context) {
 			var chores sync.WaitGroup
 			chores.Go(func() { runDiscCompression(ctx, logger, services.Discs, services.DiscsUploaded) })
+			watcher := appstorage.NewSpaceWatcher(settings.LowSpaceWarningBytes, storage.RoomForNewFiles, services.Audit)
+			chores.Go(func() { watcher.Run(ctx) })
+			chores.Go(func() { storage.RunHealthChecks(ctx) })
+			chores.Go(func() { services.Drainer.Run(ctx) })
+			chores.Go(func() { services.WebhookSender.Run(ctx) })
 			tasks := []maintenanceTask{
 				indexPendingFiles(services.Discs),
 				expireUploadSessions(services.Uploads),
@@ -85,6 +99,9 @@ func assembleApplication(ctx context.Context, settings config.Config, logger *sl
 				sweepUnreferencedFiles(repositories, storage),
 				backfillThumbnails(services.ROMs),
 				optimizeDatabase(repositories),
+				pruneAudit(repositories, settings.AuditRetentionDays),
+				pruneWebhookDeliveries(repositories),
+				sampleStorage(services.StorageUsage),
 			}
 			if services.BIOSList != nil {
 				tasks = append(tasks, refreshBIOSList(services.BIOSList, services.BIOS))
@@ -126,12 +143,16 @@ func seedAdmin(ctx context.Context, users authfeature.UserRepository, hasher aut
 // A zero scrape worker count (settings not loaded through config.Load) still runs one.
 func newJobPools(settings config.Config, queue jobs.Enqueuer, services *Services, identifyNotifier, scrapeNotifier *jobs.Notifier) []jobs.Pool {
 	handlers := jobs.ROMPipeline(services.Identifier, queue, services.ROMs)
-	scrapes := jobsdomain.KindFilter{Kinds: []string{jobsdomain.KindScrapeROM}}
+	scrapes := jobsdomain.KindFilter{Kinds: []string{jobsdomain.KindScrapeROM, jobsdomain.KindRescrapeROM}}
+	var failed func(context.Context, jobsdomain.Job, uint8, string)
+	if services.Audit != nil {
+		failed = jobs.RecordFailures(services.Audit, services.JobSubjects)
+	}
 	return []jobs.Pool{
 		{
 			Name: "identify", Workers: settings.WorkerCount, Handlers: handlers, Notifier: identifyNotifier,
-			Kinds: jobsdomain.KindFilter{Kinds: scrapes.Kinds, Exclude: true},
+			Kinds: jobsdomain.KindFilter{Kinds: scrapes.Kinds, Exclude: true}, OnDeadLetter: failed,
 		},
-		{Name: "scrape", Workers: max(settings.ScrapeWorkerCount, 1), Handlers: handlers, Notifier: scrapeNotifier, Kinds: scrapes},
+		{Name: "scrape", Workers: max(settings.ScrapeWorkerCount, 1), Handlers: handlers, Notifier: scrapeNotifier, Kinds: scrapes, OnDeadLetter: failed},
 	}
 }

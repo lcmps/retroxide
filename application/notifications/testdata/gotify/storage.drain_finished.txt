@@ -1,0 +1,10 @@
+POST https://hooks.example.com/in/message
+Content-Type: application/json
+User-Agent: Retroxide-Webhook/1
+X-Gotify-Key: tok_123
+
+{
+  "message": "Every file was moved off the storage \"NAS\"; it can now be removed.",
+  "priority": 5,
+  "title": "Storage drained"
+}

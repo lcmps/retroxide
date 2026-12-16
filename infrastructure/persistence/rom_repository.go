@@ -127,6 +127,15 @@ func (repositories *Repositories) CountROMs(ctx context.Context, filter rom.ROMF
 
 // filteredROMs selects the ROMs, joined to their files, that filter's uploader, platform and
 // search match.
+// ListROMIDs returns up to limit IDs of ROMs matching filter, by title and then ID.
+func (repositories *Repositories) ListROMIDs(ctx context.Context, filter rom.ROMFilter, limit int) ([]string, error) {
+	var ids []string
+	if err := repositories.filteredROMs(ctx, filter).Order("r.title ASC, r.id ASC").Limit(limit).Pluck("r.id", &ids).Error; err != nil {
+		return nil, databaseError("listing selected roms", err)
+	}
+	return ids, nil
+}
+
 func (repositories *Repositories) filteredROMs(ctx context.Context, filter rom.ROMFilter) *gorm.DB {
 	query := repositories.DB.WithContext(ctx).
 		Table("rom AS r").
@@ -352,11 +361,20 @@ func romFileEntity(model ROMFileModel) (romdomain.ROMFile, error) {
 	if err != nil {
 		return romdomain.ROMFile{}, fault.Internal(fmt.Errorf("invalid persisted rom hash: %w", err))
 	}
-	return romdomain.ROMFile{
+	file := romdomain.ROMFile{
 		ID: model.ID, Hash: hash, Size: model.Size, StoragePath: model.StoragePath,
 		Format: fileFormat(romdomain.FileFormat(model.Format)), DiscIdentity: model.DiscIdentity,
 		SheetPath: model.SheetPath, CompressRequested: model.CompressRequested,
-	}, nil
+		CompressFailedReason: model.CompressFailedReason,
+	}
+	if model.CompressFailedAt != nil {
+		at, err := parseSQLTimestamp(*model.CompressFailedAt)
+		if err != nil {
+			return romdomain.ROMFile{}, fault.Internal(fmt.Errorf("invalid persisted compression failure time: %w", err))
+		}
+		file.CompressFailedAt = &at
+	}
+	return file, nil
 }
 
 // ListPlatforms groups by the indexed, case-folded platform_key so values differing only in case

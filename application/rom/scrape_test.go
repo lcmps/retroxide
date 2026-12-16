@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/lcmps/retroxide/application/fault"
+	auditdomain "github.com/lcmps/retroxide/domain/audit"
 	"github.com/lcmps/retroxide/domain/identity"
 	romdomain "github.com/lcmps/retroxide/domain/rom"
 )
@@ -364,5 +365,51 @@ func TestBackfillThumbnailsMakesEachMissingThumbnailOnce(t *testing.T) {
 	}
 	if path := repository.roms["rom-1"].Identity.CoverThumbPath; failing.calls != 1 || path == nil || *path != cover {
 		t.Fatalf("unscalable cover: %d scalings, thumbnail %v; want one attempt and the cover itself", failing.calls, path)
+	}
+}
+
+func TestRescrapeOfDeletedROM(t *testing.T) {
+	repository, storage := scrapeFixture(t, romdomain.ROMIdentity{Title: "smw", Platform: "snes", IdentifiedBy: romdomain.IdentifiedByFilename})
+	scraper := &fakeScraper{result: &ScrapeResult{Source: "hasheous", Title: "Super Mario World"}}
+	service := NewService(repository, storage, romTestAudit{}, scraper)
+	ctx := context.Background()
+	if err := service.ScrapeROM(ctx, "rom-1"); err != nil || repository.roms["rom-1"].Identity.Title != "Super Mario World" {
+		t.Fatalf("ScrapeROM = %v, title %q", err, repository.roms["rom-1"].Identity.Title)
+	}
+	if err := service.ScrapeROM(ctx, "rom-gone"); err != nil {
+		t.Errorf("ScrapeROM of a deleted ROM = %v, want nil", err)
+	}
+	scraper.result = nil
+	if err := service.ScrapeROM(ctx, "rom-1"); err != nil {
+		t.Errorf("ScrapeROM with no match = %v, want nil", err)
+	}
+	scraper.err = fault.UpstreamUnavailable("down", nil)
+	if err := service.ScrapeROM(ctx, "rom-1"); !fault.IsCode(err, fault.CodeUpstreamUnavailable) {
+		t.Errorf("ScrapeROM with upstream down = %v, want an error so the job retries", err)
+	}
+}
+
+func TestBackgroundScrapeWithNoMatchIsRecorded(t *testing.T) {
+	repository, storage := scrapeFixture(t, romdomain.ROMIdentity{Title: "smw", Platform: "snes", IdentifiedBy: romdomain.IdentifiedByFilename})
+	repository.uploadROMs = map[string]string{"upl-1": "rom-1"}
+	service := NewService(repository, storage, romTestAudit{}, &fakeScraper{})
+	recorded := &recordedEvents{}
+	service.WithAudit(recorded)
+	if err := service.ScrapeUpload(context.Background(), "upl-1"); err != nil {
+		t.Fatal(err)
+	}
+	if err := service.ScrapeROM(context.Background(), "rom-1"); err != nil {
+		t.Fatal(err)
+	}
+	if got := recorded.actions(); got != "rom.scrape_no_match,rom.scrape_no_match" {
+		t.Fatalf("recorded %s", got)
+	}
+	if event := recorded.events[0]; event.ActorKind != auditdomain.ActorSystem || event.TargetID != "rom-1" || event.TargetName != "smw" {
+		t.Errorf("event = %+v", event)
+	}
+	// Asking on the ROM page reports no match to the person asking instead.
+	recorded.events = nil
+	if _, err := service.Scrape(context.Background(), romOwner, "rom-1"); !fault.IsCode(err, fault.CodeNotFound) || len(recorded.events) != 0 {
+		t.Errorf("manual scrape: %v, %d events", err, len(recorded.events))
 	}
 }

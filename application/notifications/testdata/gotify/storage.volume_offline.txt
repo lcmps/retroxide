@@ -1,0 +1,10 @@
+POST https://hooks.example.com/in/message
+Content-Type: application/json
+User-Agent: Retroxide-Webhook/1
+X-Gotify-Key: tok_123
+
+{
+  "message": "The storage \"NAS\" is offline (it is not mounted). Its files cannot be downloaded, and new files go elsewhere, until it is back.",
+  "priority": 8,
+  "title": "Storage offline"
+}

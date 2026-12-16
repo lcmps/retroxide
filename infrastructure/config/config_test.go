@@ -33,6 +33,20 @@ func TestLoadUsesRustDefaultsAndSingleWorker(t *testing.T) {
 	if len(config.TrustedProxies) != 0 {
 		t.Fatalf("trusted proxies default = %v, want none", config.TrustedProxies)
 	}
+	if config.AuditRetentionDays != 90 {
+		t.Fatalf("audit retention default = %d, want 90", config.AuditRetentionDays)
+	}
+}
+
+func TestLoadAcceptsAuditRetentionOfZero(t *testing.T) {
+	values := map[string]string{"RETROXIDE_JWT_SECRET": strings.Repeat("s", 32), AuditRetentionKey: "0"}
+	config, err := Load(func(key string) (string, bool) {
+		value, ok := values[key]
+		return value, ok
+	})
+	if err != nil || config.AuditRetentionDays != 0 {
+		t.Fatalf("Load = %d, %v", config.AuditRetentionDays, err)
+	}
 }
 
 func TestLoadParsesTrustedProxies(t *testing.T) {
@@ -146,6 +160,8 @@ func TestLoadRejectsInvalidExplicitValues(t *testing.T) {
 		{name: "zero port", values: map[string]string{"RETROXIDE_JWT_SECRET": strings.Repeat("s", 32), "RETROXIDE_PORT": "0"}},
 		{name: "unknown driver", values: map[string]string{"RETROXIDE_JWT_SECRET": strings.Repeat("s", 32), "RETROXIDE_DB_DRIVER": "postgres"}},
 		{name: "worker count exceeds bound", values: map[string]string{"RETROXIDE_JWT_SECRET": strings.Repeat("s", 32), "RETROXIDE_WORKER_COUNT": "65"}},
+		{name: "audit retention exceeds bound", values: map[string]string{"RETROXIDE_JWT_SECRET": strings.Repeat("s", 32), AuditRetentionKey: "3651"}},
+		{name: "negative audit retention", values: map[string]string{"RETROXIDE_JWT_SECRET": strings.Repeat("s", 32), AuditRetentionKey: "-1"}},
 		{name: "zero scrape workers", values: map[string]string{"RETROXIDE_JWT_SECRET": strings.Repeat("s", 32), "RETROXIDE_SCRAPE_WORKER_COUNT": "0"}},
 		{name: "malformed trusted proxy", values: map[string]string{"RETROXIDE_JWT_SECRET": strings.Repeat("s", 32), "RETROXIDE_TRUSTED_PROXIES": "10.0.0.0/8,proxy.local"}},
 	}
@@ -220,5 +236,40 @@ func TestLoadAcceptsOnlyLongMetricsTokens(t *testing.T) {
 	}
 	if config, err := load(" " + strings.Repeat("m", 16) + " "); err != nil || config.MetricsToken != strings.Repeat("m", 16) {
 		t.Fatalf("token = %q, %v", config.MetricsToken, err)
+	}
+}
+
+func loadWith(values map[string]string) (Config, error) {
+	values["RETROXIDE_JWT_SECRET"] = strings.Repeat("s", 32)
+	return Load(func(key string) (string, bool) { value, ok := values[key]; return value, ok })
+}
+
+func TestLowSpaceWarning(t *testing.T) {
+	for raw, want := range map[string]int64{"": 10 << 30, "0": 0, "512MB": 512 << 20, "2GB": 2 << 30} {
+		values := map[string]string{}
+		if raw != "" {
+			values[LowSpaceWarningKey] = raw
+		}
+		config, err := loadWith(values)
+		if err != nil || config.LowSpaceWarningBytes != want {
+			t.Errorf("%q: %d, %v; want %d", raw, config.LowSpaceWarningBytes, err, want)
+		}
+	}
+	if _, err := loadWith(map[string]string{LowSpaceWarningKey: "lots"}); err == nil || !strings.Contains(err.Error(), LowSpaceWarningKey) {
+		t.Errorf("invalid size: %v", err)
+	}
+}
+
+func TestPublicURL(t *testing.T) {
+	for raw, want := range map[string]string{"": "", "https://roms.example.com/": "https://roms.example.com", "http://10.0.0.5:8080/retro": "http://10.0.0.5:8080/retro"} {
+		config, err := loadWith(map[string]string{PublicURLKey: raw})
+		if err != nil || config.PublicURL != want {
+			t.Errorf("%q: %q, %v; want %q", raw, config.PublicURL, err, want)
+		}
+	}
+	for _, raw := range []string{"roms.example.com", "ftp://roms", "https://user:pass@roms", "https://roms/?a=1", "https://roms/#x"} {
+		if _, err := loadWith(map[string]string{PublicURLKey: raw}); err == nil || !strings.Contains(err.Error(), PublicURLKey) {
+			t.Errorf("%q: %v, want a validation error", raw, err)
+		}
 	}
 }

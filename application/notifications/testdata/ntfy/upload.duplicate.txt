@@ -1,0 +1,9 @@
+POST https://hooks.example.com/in
+Authorization: Bearer tok_123
+Content-Type: text/plain; charset=utf-8
+Priority: 3
+Tags: recycle
+Title: Duplicate upload
+User-Agent: Retroxide-Webhook/1
+
+player@example.com uploaded a file already in the library, so it was not added again.

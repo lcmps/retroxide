@@ -1,0 +1,29 @@
+POST https://hooks.example.com/in
+Content-Type: application/json
+User-Agent: Retroxide-Webhook/1
+X-Retroxide-Delivery: 42
+X-Retroxide-Event: disc.compressed
+X-Retroxide-Signature: sha256=a56c8c0102511518f324f20a51ea3704bfa144db24460dbf50c2fd429536c8f0
+X-Retroxide-Timestamp: 1797413400
+
+{
+  "actor": {
+    "kind": "system"
+  },
+  "at": "2026-12-16T09:30:00Z",
+  "details": {
+    "bytes_after": 314572800,
+    "bytes_before": 734003200,
+    "bytes_saved": 419430400
+  },
+  "event": "disc.compressed",
+  "id": "42",
+  "link": "https://roms.example.com/rom/rom_01",
+  "target": {
+    "id": "rom_01",
+    "name": "Chrono Trigger",
+    "type": "rom"
+  },
+  "text": "Chrono Trigger was compressed to CHD, saving 400 MB.",
+  "title": "Disc compressed"
+}

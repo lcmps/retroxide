@@ -161,6 +161,31 @@ ALTER TABLE upload_session ADD COLUMN bios_platform TEXT;`},
 	{26, "add_rom_share_links", `CREATE TABLE rom_share_link (token_hash TEXT PRIMARY KEY, rom_id TEXT NOT NULL, created_by TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, used_by TEXT, used_at TEXT);
 CREATE INDEX idx_rom_share_link_rom_id ON rom_share_link(rom_id);`},
 	{27, "add_user_theme", `ALTER TABLE user ADD COLUMN theme TEXT;`},
+	{28, "add_audit_event", `CREATE TABLE audit_event (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, actor_kind TEXT NOT NULL, actor_id TEXT, actor_name TEXT, action TEXT NOT NULL, target_type TEXT, target_id TEXT, target_name TEXT, ip TEXT, request_id TEXT, details TEXT);
+CREATE INDEX idx_audit_event_at ON audit_event (at);
+CREATE INDEX idx_audit_event_actor ON audit_event (actor_id, id);
+CREATE INDEX idx_audit_event_action ON audit_event (action, id);
+CREATE INDEX idx_audit_event_target ON audit_event (target_type, target_id, id);`},
+	// A compression that fails keeps its reason on the file until it is retried or dismissed.
+	{29, "add_compress_failure", `ALTER TABLE rom_file ADD COLUMN compress_failed_reason TEXT;
+ALTER TABLE rom_file ADD COLUMN compress_failed_at TEXT;
+CREATE INDEX idx_rom_file_compress_failed_at ON rom_file (compress_failed_at);`},
+	// A job about a ROM rather than an upload (fetching its metadata again) names the ROM.
+	{30, "add_job_rom_id", `ALTER TABLE job_queue ADD COLUMN rom_id TEXT;
+ALTER TABLE job_dead_letter ADD COLUMN rom_id TEXT;
+CREATE INDEX idx_job_queue_rom_id ON job_queue (rom_id);`},
+	// Webhook endpoints keep their address and tokens sealed; a delivery keeps the event it
+	// carries, formatted only when it is sent.
+	{31, "add_webhooks", `CREATE TABLE webhook_endpoint (id TEXT PRIMARY KEY, name TEXT NOT NULL, format TEXT NOT NULL, url_host TEXT NOT NULL, secret BLOB NOT NULL, events TEXT NOT NULL, enabled INTEGER NOT NULL, created_by TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+CREATE TABLE webhook_delivery (id INTEGER PRIMARY KEY AUTOINCREMENT, endpoint_id TEXT NOT NULL, event_action TEXT NOT NULL, payload TEXT NOT NULL, attempt INTEGER NOT NULL, status TEXT NOT NULL, next_at TEXT NOT NULL, claimed_at TEXT, last_status INTEGER, last_error TEXT, created_at TEXT NOT NULL, delivered_at TEXT);
+CREATE INDEX idx_webhook_delivery_due ON webhook_delivery (status, next_at);
+CREATE INDEX idx_webhook_delivery_endpoint ON webhook_delivery (endpoint_id, id);
+CREATE INDEX idx_webhook_delivery_created_at ON webhook_delivery (created_at);`},
+	{32, "add_storage_volumes", `CREATE TABLE storage_volume (id TEXT PRIMARY KEY, name TEXT NOT NULL, path TEXT NOT NULL, position INTEGER NOT NULL, state TEXT NOT NULL, reserve_bytes INTEGER NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+INSERT INTO storage_volume (id, name, path, position, state, reserve_bytes, created_at, updated_at) VALUES ('main', 'Main', '', 0, 'active', 0, strftime('%Y-%m-%d %H:%M:%S', 'now'), strftime('%Y-%m-%d %H:%M:%S', 'now'));
+CREATE TABLE storage_object (storage_key TEXT PRIMARY KEY, volume_id TEXT NOT NULL, size INTEGER NOT NULL, pending_delete INTEGER NOT NULL DEFAULT 0, placed_at TEXT NOT NULL);
+CREATE INDEX idx_storage_object_volume ON storage_object (volume_id, storage_key);
+CREATE TABLE storage_sample (day TEXT NOT NULL, volume_id TEXT NOT NULL, total_bytes INTEGER NOT NULL, free_bytes INTEGER NOT NULL, rom_bytes INTEGER NOT NULL, image_bytes INTEGER NOT NULL, other_bytes INTEGER NOT NULL, PRIMARY KEY (day, volume_id));`},
 }
 
 var mysqlMigrations = []migration{
@@ -274,6 +299,19 @@ ALTER TABLE upload ADD COLUMN bios BOOLEAN NOT NULL DEFAULT FALSE, ADD COLUMN bi
 ALTER TABLE upload_session ADD COLUMN bios BOOLEAN NOT NULL DEFAULT FALSE, ADD COLUMN bios_platform VARCHAR(64) NULL;`},
 	{26, "add_rom_share_links", `CREATE TABLE rom_share_link (token_hash CHAR(64) PRIMARY KEY, rom_id VARCHAR(64) NOT NULL, created_by VARCHAR(64) NOT NULL, created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, used_by VARCHAR(64) NULL, used_at TIMESTAMP NULL, KEY idx_rom_share_link_rom_id (rom_id), CONSTRAINT fk_rom_share_link_rom FOREIGN KEY (rom_id) REFERENCES rom(id));`},
 	{27, "add_user_theme", `ALTER TABLE user ADD COLUMN theme VARCHAR(16) NULL;`},
+	// audit_event has no foreign keys: events outlive the users and ROMs they name.
+	{28, "add_audit_event", `CREATE TABLE audit_event (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, at DATETIME NOT NULL, actor_kind VARCHAR(16) NOT NULL, actor_id VARCHAR(255) NULL, actor_name VARCHAR(255) NULL, action VARCHAR(64) NOT NULL, target_type VARCHAR(32) NULL, target_id VARCHAR(255) NULL, target_name VARCHAR(255) NULL, ip VARCHAR(45) NULL, request_id VARCHAR(64) NULL, details TEXT NULL, KEY idx_audit_event_at (at), KEY idx_audit_event_actor (actor_id, id), KEY idx_audit_event_action (action, id), KEY idx_audit_event_target (target_type, target_id, id));`},
+	{29, "add_compress_failure", `ALTER TABLE rom_file ADD COLUMN compress_failed_reason TEXT NULL, ADD COLUMN compress_failed_at DATETIME NULL;
+CREATE INDEX idx_rom_file_compress_failed_at ON rom_file (compress_failed_at);`},
+	{30, "add_job_rom_id", `ALTER TABLE job_queue ADD COLUMN rom_id VARCHAR(64) NULL;
+ALTER TABLE job_dead_letter ADD COLUMN rom_id VARCHAR(64) NULL;
+CREATE INDEX idx_job_queue_rom_id ON job_queue (rom_id);`},
+	{31, "add_webhooks", `CREATE TABLE webhook_endpoint (id VARCHAR(64) PRIMARY KEY, name VARCHAR(255) NOT NULL, format VARCHAR(16) NOT NULL, url_host VARCHAR(255) NOT NULL, secret BLOB NOT NULL, events TEXT NOT NULL, enabled TINYINT(1) NOT NULL, created_by VARCHAR(64) NULL, created_at DATETIME NOT NULL, updated_at DATETIME NOT NULL);
+CREATE TABLE webhook_delivery (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, endpoint_id VARCHAR(64) NOT NULL, event_action VARCHAR(64) NOT NULL, payload MEDIUMTEXT NOT NULL, attempt TINYINT UNSIGNED NOT NULL, status VARCHAR(16) NOT NULL, next_at DATETIME NOT NULL, claimed_at DATETIME NULL, last_status SMALLINT NULL, last_error TEXT NULL, created_at DATETIME NOT NULL, delivered_at DATETIME NULL, KEY idx_webhook_delivery_due (status, next_at), KEY idx_webhook_delivery_endpoint (endpoint_id, id), KEY idx_webhook_delivery_created_at (created_at));`},
+	{32, "add_storage_volumes", `CREATE TABLE storage_volume (id VARCHAR(64) PRIMARY KEY, name VARCHAR(255) NOT NULL, path TEXT NOT NULL, position INT NOT NULL, state VARCHAR(16) NOT NULL, reserve_bytes BIGINT NOT NULL, created_at DATETIME NOT NULL, updated_at DATETIME NOT NULL);
+INSERT INTO storage_volume (id, name, path, position, state, reserve_bytes, created_at, updated_at) VALUES ('main', 'Main', '', 0, 'active', 0, UTC_TIMESTAMP(), UTC_TIMESTAMP());
+CREATE TABLE storage_object (storage_key VARCHAR(67) PRIMARY KEY, volume_id VARCHAR(64) NOT NULL, size BIGINT NOT NULL, pending_delete TINYINT(1) NOT NULL DEFAULT 0, placed_at DATETIME NOT NULL, KEY idx_storage_object_volume (volume_id, storage_key));
+CREATE TABLE storage_sample (day CHAR(10) NOT NULL, volume_id VARCHAR(64) NOT NULL, total_bytes BIGINT NOT NULL, free_bytes BIGINT NOT NULL, rom_bytes BIGINT NOT NULL, image_bytes BIGINT NOT NULL, other_bytes BIGINT NOT NULL, PRIMARY KEY (day, volume_id));`},
 }
 
 func RunMigrations(ctx context.Context, db *gorm.DB) error {
