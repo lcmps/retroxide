@@ -19,6 +19,8 @@ export type RomSummary = {
   cover_thumb_url?: string | null;
   /** How many discs the ROM has; 1 when the API sends none. */
   disc_count: number;
+  /** The first disc's check against its platform's DAT; null until it was checked. */
+  verification?: DatStatus | null;
 };
 
 export type RomListResponse = {
@@ -135,6 +137,8 @@ export type RomDetail = {
   downloads?: DownloadOption[];
   /** Each disc of the title, in order; a single-disc ROM has one, and an old cached response none. */
   discs?: RomDiscEntry[];
+  /** The check against the platform's DAT; for several discs, the worst of theirs. Absent until checked. */
+  verification?: RomVerification | null;
 };
 
 /** One disc of a title, with its own file, tracks and download formats. */
@@ -146,6 +150,99 @@ export type RomDiscEntry = {
   hash: RomHash;
   disc?: RomDisc | null;
   downloads?: DownloadOption[];
+  /** This disc's own check against the DAT; absent until checked. */
+  verification?: FileVerification | null;
+};
+
+/** How a file's check against its platform's DAT went; pending until it was checked. */
+export type DatStatus = 'verified' | 'mismatch' | 'unknown' | 'no_dat' | 'unsupported' | 'pending';
+
+/** What a DAT says of a game besides its match. */
+export type DatFlag = 'bad' | 'unlicensed' | 'aftermarket' | 'pirate' | 'prototype' | 'beta' | 'demo' | 'sample' | 'hack';
+
+export type DatSource = 'libretro' | 'upload';
+
+/** The DAT a result comes from. tracks is first when it lists only a disc's first track. */
+export type DatSummary = {
+  name: string;
+  version: string;
+  source: DatSource;
+  tracks: 'first' | 'all';
+};
+
+export type FileVerification = {
+  status: DatStatus;
+  /** The DAT's name for the game matched. */
+  dat_game?: string;
+  flags: DatFlag[];
+  dat?: DatSummary | null;
+  verified_at?: string | null;
+};
+
+export type RomVerification = FileVerification & { tracks?: 'first' | 'all' };
+
+/** A DAT as administrators see it. */
+export type DatFile = {
+  id: number;
+  platform: string;
+  platform_name: string;
+  source: DatSource;
+  kind: 'no-intro' | 'redump' | 'other';
+  name: string;
+  version: string;
+  state: 'pending' | 'importing' | 'active' | 'failed' | 'retired';
+  /** Why the import failed. */
+  error?: string;
+  games: number;
+  entries: number;
+  tracks: 'first' | 'all';
+  imported_at: string | null;
+  updated_at: string;
+};
+
+export type DatListing = {
+  items: DatFile[];
+  /** Platforms in use without a DAT; libretro says whether one can be downloaded. */
+  missing: { platform: string; platform_name: string; libretro: boolean }[];
+  /** Whether DATs are downloaded from libretro. */
+  download: boolean;
+};
+
+export type PlatformCompleteness = {
+  platform: string;
+  platform_name: string;
+  owned: number;
+  total: number;
+  dat: DatSummary;
+};
+
+export type MissingGame = {
+  name: string;
+  regions: string[];
+  flags: DatFlag[];
+  /** The disc number, absent for a game of one file. */
+  disc?: number;
+};
+
+/** A title missing, or missing some of its discs. */
+export type MissingTitle = {
+  title: string;
+  discs?: number;
+  missing_discs?: number[];
+  games: MissingGame[];
+};
+
+export type MissingPage = {
+  platform: string;
+  dat: DatSummary;
+  items: MissingTitle[];
+  next_cursor: string | null;
+};
+
+/** Filters for completeness and the missing list. include adds flagged games back. */
+export type CompletenessFilters = {
+  region?: string;
+  include?: DatFlag[];
 };
 
 export type DownloadFormat = 'file' | 'chd' | 'tracks' | 'iso' | 'all';

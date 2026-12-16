@@ -13,9 +13,11 @@
 		oncancel: () => void;
 		/** True while something else, such as a disc change, is changing the ROM. */
 		disabled?: boolean;
+		/** A title to start from instead of the ROM's, such as the DAT's name for it. */
+		title?: string;
 	};
 
-	let { rom, onsaved, oncancel, disabled = false }: Props = $props();
+	let { rom, onsaved, oncancel, disabled = false, title }: Props = $props();
 
 	const t = useTranslate(i18n);
 	const id = $props.id();
@@ -23,7 +25,7 @@
 	// The form edits a copy of the ROM as it was when editing started.
 	// svelte-ignore state_referenced_locally
 	let values = $state({
-		title: rom.title,
+		title: title ?? rom.title,
 		platform: rom.platform,
 		region: rom.region ?? '',
 		version: rom.version ?? '',

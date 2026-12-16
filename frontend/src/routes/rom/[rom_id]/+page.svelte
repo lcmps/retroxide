@@ -23,6 +23,8 @@
   import { getErrorMessage, getValidationAwareErrorMessage } from '#lib/helpers/error.js';
   import { useTranslate } from '#lib/i18n/helpers.js';
   import type { RomDetail } from '#lib';
+  import VerificationBadge from '#lib/components/dat/VerificationBadge.svelte';
+  import { plainTitle } from '#lib/dat/labels.js';
 
   let { data }: PageProps = $props();
 
@@ -35,6 +37,8 @@
   let discBusy = $state(false);
   let deleteOpen = $state(false);
   let editing = $state(false);
+  /** The title the editor starts from when opened by "Use the DAT name". */
+  let editTitle = $state<string | undefined>();
   let editButton = $state<HTMLButtonElement>();
   let message = $state('');
   let coverInput = $state<HTMLInputElement>();
@@ -254,6 +258,7 @@
 
   async function closeEditor(): Promise<void> {
     editing = false;
+    editTitle = undefined;
     coverMessage = '';
     // Return focus to where editing started, for keyboard and screen-reader users.
     await tick();
@@ -377,7 +382,7 @@
           {/if}
         </div>
         {#if editing}
-          <RomEditForm {rom} disabled={discBusy} onsaved={(updated) => void saveEdits(updated)} oncancel={() => void closeEditor()} />
+          <RomEditForm {rom} title={editTitle} disabled={discBusy} onsaved={(updated) => void saveEdits(updated)} oncancel={() => void closeEditor()} />
           {#if rom.discs?.length}
             <DiscManager {rom} locked={scraping || deleting || uploadingCover} onbusy={(busy) => (discBusy = busy)} onchanged={discsChanged} />
           {/if}
@@ -393,6 +398,54 @@
               </div>
             {/each}
           </dl>
+          {#if rom.verification}
+            {@const check = rom.verification}
+            {@const datName = check.dat_game ? plainTitle(check.dat_game) : ''}
+            <section class="rom-verification" aria-labelledby="rom-verification-title">
+              <h2 id="rom-verification-title">{t('rom.verification.title', 'Verification')}</h2>
+              <VerificationBadge verification={check} />
+              {#if check.dat_game}
+                <p class="rom-verification__game">
+                  {t('rom.verification.game', 'DAT game: {game}', { game: check.dat_game })}
+                </p>
+              {/if}
+              {#if check.dat}
+                <p class="rom-verification__dat">
+                  {check.dat.version
+                    ? t('rom.verification.datVersion', 'Checked against {name}, version {version}', { name: check.dat.name, version: check.dat.version })
+                    : t('rom.verification.dat', 'Checked against {name}', { name: check.dat.name })}
+                </p>
+              {/if}
+              {#if multiDisc && rom.discs}
+                <ul class="rom-verification__discs">
+                  {#each rom.discs as disc (disc.number)}
+                    <li>
+                      <span>{t('rom.verification.disc', 'Disc {number}', { number: disc.number })}</span>
+                      {#if disc.verification}
+                        <VerificationBadge verification={disc.verification} compact />
+                      {:else}
+                        <VerificationBadge verification={{ status: 'pending', flags: [] }} compact />
+                      {/if}
+                    </li>
+                  {/each}
+                </ul>
+              {/if}
+              {#if check.status === 'verified' && datName && datName !== rom.title}
+                <ActionButton
+                  type="button"
+                  variant="secondary"
+                  disabled={discBusy}
+                  title={t('rom.verification.useNameHint', 'Open the editor with the DAT\'s name as the title; nothing changes until you save')}
+                  onclick={() => {
+                    editTitle = datName;
+                    editing = true;
+                  }}
+                >
+                  {t('rom.verification.useName', 'Use the DAT name')}
+                </ActionButton>
+              {/if}
+            </section>
+          {/if}
           {#if rom.description}<p class="rom-description">{rom.description}</p>{/if}
           <!-- Every ROM shows its files' formats and sizes; a title of several discs lists each disc. -->
           <RomMedia title={rom.title} titleScreenUrl={rom.title_screen_url} screenshotUrl={rom.screenshot_url} />
@@ -470,6 +523,40 @@
 </section>
 
 <style>
+  .rom-verification {
+    display: grid;
+    justify-items: start;
+    gap: 0.6rem;
+  }
+
+  .rom-verification h2 {
+    margin: 0;
+    font-size: 0.65rem;
+  }
+
+  .rom-verification p {
+    margin: 0;
+    font-size: 0.55rem;
+    line-height: 1.6;
+    color: var(--pixel-muted);
+    overflow-wrap: anywhere;
+  }
+
+  .rom-verification__discs {
+    display: grid;
+    gap: 0.4rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 0.55rem;
+  }
+
+  .rom-verification__discs li {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+  }
+
   .rom-download {
     display: flex;
     flex-wrap: wrap;

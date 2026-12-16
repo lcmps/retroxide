@@ -50,6 +50,10 @@ const ACTION_LABELS: Record<string, string> = {
 	'storage.drain_started': 'Storage emptying started',
 	'storage.drain_stopped': 'Storage emptying stopped',
 	'storage.drain_finished': 'Storage emptied',
+	'dat.imported': 'DAT imported',
+	'dat.import_failed': 'DAT import failed',
+	'dat.deleted': 'DAT deleted',
+	'rom.bad_dump': 'Bad dump found',
 	'webhook.created': 'Webhook added',
 	'webhook.updated': 'Webhook changed',
 	'webhook.deleted': 'Webhook deleted',
@@ -69,6 +73,7 @@ const GROUP_LABELS: Record<ActionGroup, string> = {
 	'job.': 'Jobs',
 	'disc.': 'Discs',
 	'storage.': 'Storage',
+	'dat.': 'DATs',
 	'webhook.': 'Webhooks'
 };
 
