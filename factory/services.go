@@ -7,6 +7,7 @@ import (
 	"github.com/lcmps/retroxide/application/notifications"
 	appstorage "github.com/lcmps/retroxide/application/storage"
 	"github.com/lcmps/retroxide/infrastructure/crypto"
+	infradat "github.com/lcmps/retroxide/infrastructure/dat"
 	"github.com/lcmps/retroxide/infrastructure/discimage"
 	"github.com/lcmps/retroxide/infrastructure/imaging"
 	"github.com/lcmps/retroxide/infrastructure/metrics"
@@ -96,8 +97,11 @@ type Services struct {
 	StorageUsage *appstorage.Usage
 	// StorageAdmin lets administrators see the storage and manage its volumes.
 	StorageAdmin *appstorage.Admin
-	// Verifier checks ROM files against their platform's DAT of known good dumps.
-	Verifier *appdat.Verifier
+	// Verifier checks ROM files against their platform's DAT of known good dumps; DATImporter
+	// imports those DATs, and DATAdmin lets administrators manage them.
+	Verifier    *appdat.Verifier
+	DATImporter *appdat.Importer
+	DATAdmin    *appdat.Admin
 }
 
 // imageLinkWindow is how long the signed image URLs in API responses stay the same (and so
@@ -126,7 +130,15 @@ func NewServices(settings config.Config, repositories *persistence.Repositories,
 	// services that change users clear it, so a logout or role change still applies at once.
 	authenticator := auth.NewAuthenticator(tokens, repositories, repositories).WithUserCache(authenticatedUserCacheTTL)
 	sessions := auth.NewSessionService(repositories, hasher, tokens, repositories).WithUserChangeListener(authenticator).WithAudit(recorder)
+	scraperClient := NewScraper(settings)
+	datFiles := infradat.NewFiles(filepath.Join(settings.StorageRoot, ".cache", "dat-uploads"))
 	verifier := appdat.NewVerifier(repositories, pool, logger).WithAudit(recorder)
+	var remote appdat.Remote
+	if settings.DATDownload {
+		remote = infradat.NewLibretro(scraperClient)
+	}
+	importer := appdat.NewImporter(repositories, datFiles, remote, verifier, logger).WithAudit(recorder)
+	verifier.OnMissingDAT(importer.Missing)
 	discService := discs.NewService(repositories, pool, hashadapter.New(), discimage.NewImages(hashadapter.New()), discimage.NewCompressor()).WithAudit(recorder, repositories).
 		OnDiscChanged(func(ctx context.Context, romFileID string) {
 			if err := queue.Enqueue(ctx, jobsdomain.Payload{Kind: jobsdomain.KindVerifyROM, ROMFileID: romFileID}); err != nil {
@@ -167,7 +179,7 @@ func NewServices(settings config.Config, repositories *persistence.Repositories,
 				AllowedExtensions: settings.AllowedUploadExtensions,
 			},
 		).WithSessions(repositories, pool, hashadapter.New()).WithDiscAssembly(discService, wakeCompressor, settings.CompressDiscs),
-		ROMs:          rom.NewService(repositories, pool, uploadAudit, metrics.NewCountingScraper(NewScraper(settings), registry)).WithThumbnails(imaging.NewThumbnailer()).WithDiscs(discService, wakeCompressor).WithImageLinks(imageLinks).WithAudit(recorder),
+		ROMs:          rom.NewService(repositories, pool, uploadAudit, metrics.NewCountingScraper(scraperClient, registry)).WithThumbnails(imaging.NewThumbnailer()).WithDiscs(discService, wakeCompressor).WithImageLinks(imageLinks).WithAudit(recorder),
 		Libraries:     libraries.NewService(repositories, repositories),
 		Sessions:      sessions,
 		Metrics:       registry,
@@ -196,6 +208,8 @@ func NewServices(settings config.Config, repositories *persistence.Repositories,
 		return volumes
 	})
 	services.Verifier = verifier
+	services.DATImporter = importer
+	services.DATAdmin = appdat.NewAdmin(repositories, datFiles, importer).WithAudit(recorder)
 	services.StorageAdmin = appstorage.NewAdmin(repositories, pool, services.StorageUsage, services.Drainer).WithAudit(recorder)
 	if settings.DBDriver == "sqlite" {
 		// No volume may hold, or be held in, the database's folder.

@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"os"
 	"regexp"
 	"strconv"
 	"strings"
@@ -602,4 +603,47 @@ func (client *Client) get(ctx context.Context, target string, limit int64) ([]by
 		return nil, fmt.Errorf("GET %s: response exceeds %d bytes", target, limit)
 	}
 	return body, nil
+}
+
+// ErrNoDatabase reports that libretro has no such database.
+var ErrNoDatabase = errors.New("libretro has no such database")
+
+// Database returns the path of libretro's database name (such as "no-intro/Nintendo - Game
+// Boy") in the disk cache, downloading it when missing or stale. With revalidate, even a fresh
+// copy is checked with the server. A stale copy is used when the server cannot be reached.
+func (client *Client) Database(ctx context.Context, name string, revalidate bool) (string, error) {
+	cache := client.diskCache
+	if cache == nil {
+		return "", errors.New("libretro databases are not cached on disk")
+	}
+	cached := cache.lookup(name)
+	if cached.missing && !revalidate {
+		return "", ErrNoDatabase
+	}
+	if cached.exists && cached.fresh && !revalidate {
+		return cached.path, nil
+	}
+	body, etag, err := client.getConditional(ctx, client.endpoints.LibretroDatabase+"/"+escapePath(name)+".dat", cached.etag, maxDATBytes)
+	switch {
+	case errors.Is(err, errNotModified):
+		cache.touch(name)
+		return cached.path, nil
+	case errors.Is(err, errUpstreamNoHit):
+		cache.storeMissing(name)
+		return "", ErrNoDatabase
+	case err != nil:
+		if cached.exists {
+			return cached.path, nil
+		}
+		return "", fmt.Errorf("downloading libretro database %q: %w", name, err)
+	}
+	cache.store(name, body, etag)
+	if _, err := os.Stat(cached.path); err != nil {
+		return "", fmt.Errorf("caching libretro database %q: %w", name, err)
+	}
+	// The scraper reads the new copy next time it loads this database.
+	client.mu.Lock()
+	delete(client.datCache, name)
+	client.mu.Unlock()
+	return cached.path, nil
 }

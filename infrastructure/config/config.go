@@ -51,6 +51,8 @@ type Config struct {
 	// CompressDiscs is the initial choice, on the upload page, to compress discs uploaded as
 	// CUE/BIN or GDI to CHD.
 	CompressDiscs bool
+	// DATDownload fetches the DATs of known good dumps from libretro for the platforms in use.
+	DATDownload bool
 	// UIFont is the interface font: pixel, ubuntu, or system.
 	UIFont string
 	// UITheme is the interface colour theme; see appearance.Themes.
@@ -160,6 +162,10 @@ func Load(lookup Lookup) (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	datDownload, err := boolean(lookup, DATDownloadKey, true)
+	if err != nil {
+		return Config{}, err
+	}
 	adminEmail, hasEmail := lookup("RETROXIDE_ADMIN_EMAIL")
 	adminPassword, hasPassword := lookup("RETROXIDE_ADMIN_PASSWORD")
 	if hasEmail != hasPassword {
@@ -179,7 +185,7 @@ func Load(lookup Lookup) (Config, error) {
 		JWTAccessExpirySecs: accessExpiry, JWTRefreshExpirySecs: refreshExpiry,
 		CORSAllowedOrigins: origins, TrustedProxies: trustedProxies, WorkerCount: int(workerCount),
 		ScrapeWorkerCount: int(scrapeWorkerCount), UIFont: uiFont, UITheme: uiTheme, MetricsToken: metricsToken,
-		CompressDiscs: compressDiscs, AuditRetentionDays: int(auditRetention),
+		CompressDiscs: compressDiscs, DATDownload: datDownload, AuditRetentionDays: int(auditRetention),
 		LowSpaceWarningBytes: lowSpace, PublicURL: publicURL,
 		AdminEmail: adminEmail, AdminPassword: adminPassword,
 	}, nil
@@ -234,6 +240,8 @@ const maxAuditRetentionDays = 3650
 // Keys of the disc settings.
 const (
 	CompressDiscsKey = "RETROXIDE_COMPRESS_DISCS"
+	// DATDownloadKey turns downloading DATs from libretro on or off.
+	DATDownloadKey = "RETROXIDE_DAT_DOWNLOAD"
 )
 
 // boolean reads a true/false setting.

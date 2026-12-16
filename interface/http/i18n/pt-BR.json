@@ -501,6 +501,8 @@
   "settings.items.RETROXIDE_COMPRESS_DISCS.description": "Se a página de envios começa com \"Compactar em CHD\" marcado para discos enviados como CUE/BIN. Discos GDI são mantidos como enviados. As faixas de cada disco são conferidas byte a byte antes de o CHD substituí-las, e o arquivo enviado é mantido.",
   "settings.items.RETROXIDE_COMPRESS_DISCS.options.true": "Sim",
   "settings.items.RETROXIDE_COMPRESS_DISCS.options.false": "Não",
+  "settings.items.RETROXIDE_DAT_DOWNLOAD.label": "Baixar DATs",
+  "settings.items.RETROXIDE_DAT_DOWNLOAD.description": "Se os DATs de dumps conhecidos são baixados do libretro para as plataformas em uso, para conferir os arquivos de ROM. Desative em servidores sem acesso à internet; DATs enviados continuam funcionando.",
   "uploads.form.compress": "Compactar discos em CHD",
   "uploads.form.compressHint": "Para discos selecionados como .cue com seus arquivos de faixa. Os arquivos enviados continuam podendo ser baixados exatamente como são. Discos GDI são mantidos como enviados.",
   "uploads.form.compressHintNoDisc": "Vale para discos selecionados como .cue com seus arquivos de faixa.",

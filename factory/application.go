@@ -92,6 +92,7 @@ func assembleApplication(ctx context.Context, settings config.Config, logger *sl
 			chores.Go(func() { storage.RunHealthChecks(ctx) })
 			chores.Go(func() { services.Drainer.Run(ctx) })
 			chores.Go(func() { services.WebhookSender.Run(ctx) })
+			chores.Go(func() { services.DATImporter.Run(ctx) })
 			tasks := []maintenanceTask{
 				indexPendingFiles(services.Discs),
 				expireUploadSessions(services.Uploads),
@@ -102,6 +103,7 @@ func assembleApplication(ctx context.Context, settings config.Config, logger *sl
 				pruneAudit(repositories, settings.AuditRetentionDays),
 				pruneWebhookDeliveries(repositories),
 				sampleStorage(services.StorageUsage),
+				refreshDATs(services.DATImporter),
 			}
 			if services.BIOSList != nil {
 				tasks = append(tasks, refreshBIOSList(services.BIOSList, services.BIOS))

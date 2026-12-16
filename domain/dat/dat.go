@@ -277,3 +277,15 @@ func IsSheet(name string) bool {
 	lower := strings.ToLower(name)
 	return strings.HasSuffix(lower, ".cue") || strings.HasSuffix(lower, ".gdi")
 }
+
+// KindOf tells a DAT's source from its header.
+func KindOf(header Header) Kind {
+	text := strings.ToLower(header.Name + " " + header.Description + " " + header.Homepage)
+	switch {
+	case strings.Contains(text, "redump") || strings.Contains(text, "datfile"):
+		return KindRedump
+	case strings.Contains(text, "no-intro") || strings.Contains(text, "dat-o-matic"):
+		return KindNoIntro
+	}
+	return KindOther
+}
