@@ -19,32 +19,41 @@ var headerPlatforms = map[string]bool{"nes": true, "fds": true, "a7800": true, "
 // HasHeaderRules reports whether platform's files may carry a header.
 func HasHeaderRules(platform string) bool { return headerPlatforms[platform] }
 
+// HeaderLength is the size of the header platform's files may carry, or 0.
+func HeaderLength(platform string) int {
+	switch platform {
+	case "nes", "fds":
+		return 16
+	case "a7800":
+		return 128
+	case "lynx":
+		return 64
+	case "snes":
+		return 512
+	}
+	return 0
+}
+
 // HeaderSize returns how many bytes of header a file of platform starts with, judging by its
 // first HeaderProbe bytes and its size, or 0 when it has none.
 func HeaderSize(platform string, head []byte, size int64) int {
-	header := 0
+	present := false
 	switch platform {
 	case "nes":
-		if bytes.HasPrefix(head, []byte("NES\x1a")) {
-			header = 16
-		}
+		present = bytes.HasPrefix(head, []byte("NES\x1a"))
 	case "fds":
-		if bytes.HasPrefix(head, []byte("FDS\x1a")) {
-			header = 16
-		}
+		present = bytes.HasPrefix(head, []byte("FDS\x1a"))
 	case "a7800":
-		if len(head) >= 10 && string(head[1:10]) == "ATARI7800" {
-			header = 128
-		}
+		present = len(head) >= 10 && string(head[1:10]) == "ATARI7800"
 	case "lynx":
-		if bytes.HasPrefix(head, []byte("LYNX")) {
-			header = 64
-		}
+		present = bytes.HasPrefix(head, []byte("LYNX"))
 	case "snes":
 		// A copier header makes the size 512 bytes over a whole number of kilobytes.
-		if size%1024 == 512 {
-			header = 512
-		}
+		present = size%1024 == 512
+	}
+	header := 0
+	if present {
+		header = HeaderLength(platform)
 	}
 	if int64(header) >= size {
 		return 0

@@ -2,6 +2,7 @@ package factory
 
 import (
 	"context"
+	appdat "github.com/lcmps/retroxide/application/dat"
 	"github.com/lcmps/retroxide/application/discs"
 	"github.com/lcmps/retroxide/application/notifications"
 	appstorage "github.com/lcmps/retroxide/application/storage"
@@ -23,6 +24,7 @@ import (
 	"github.com/lcmps/retroxide/application/share"
 	"github.com/lcmps/retroxide/application/uploads"
 	"github.com/lcmps/retroxide/application/users"
+	jobsdomain "github.com/lcmps/retroxide/domain/jobs"
 	infraauth "github.com/lcmps/retroxide/infrastructure/auth"
 	"github.com/lcmps/retroxide/infrastructure/biosdat"
 	"github.com/lcmps/retroxide/infrastructure/config"
@@ -94,6 +96,8 @@ type Services struct {
 	StorageUsage *appstorage.Usage
 	// StorageAdmin lets administrators see the storage and manage its volumes.
 	StorageAdmin *appstorage.Admin
+	// Verifier checks ROM files against their platform's DAT of known good dumps.
+	Verifier *appdat.Verifier
 }
 
 // imageLinkWindow is how long the signed image URLs in API responses stay the same (and so
@@ -122,7 +126,13 @@ func NewServices(settings config.Config, repositories *persistence.Repositories,
 	// services that change users clear it, so a logout or role change still applies at once.
 	authenticator := auth.NewAuthenticator(tokens, repositories, repositories).WithUserCache(authenticatedUserCacheTTL)
 	sessions := auth.NewSessionService(repositories, hasher, tokens, repositories).WithUserChangeListener(authenticator).WithAudit(recorder)
-	discService := discs.NewService(repositories, pool, hashadapter.New(), discimage.NewImages(hashadapter.New()), discimage.NewCompressor()).WithAudit(recorder, repositories)
+	verifier := appdat.NewVerifier(repositories, pool, logger).WithAudit(recorder)
+	discService := discs.NewService(repositories, pool, hashadapter.New(), discimage.NewImages(hashadapter.New()), discimage.NewCompressor()).WithAudit(recorder, repositories).
+		OnDiscChanged(func(ctx context.Context, romFileID string) {
+			if err := queue.Enqueue(ctx, jobsdomain.Payload{Kind: jobsdomain.KindVerifyROM, ROMFileID: romFileID}); err != nil {
+				logger.WarnContext(ctx, "could not queue a DAT check", "rom_file_id", romFileID, "error", err)
+			}
+		})
 	discsUploaded := make(chan struct{}, 1)
 	wakeCompressor := func() {
 		select {
@@ -185,6 +195,7 @@ func NewServices(settings config.Config, repositories *persistence.Repositories,
 		}
 		return volumes
 	})
+	services.Verifier = verifier
 	services.StorageAdmin = appstorage.NewAdmin(repositories, pool, services.StorageUsage, services.Drainer).WithAudit(recorder)
 	if settings.DBDriver == "sqlite" {
 		// No volume may hold, or be held in, the database's folder.

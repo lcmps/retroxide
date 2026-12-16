@@ -403,6 +403,19 @@ func (repositories *Repositories) VerifiableFile(ctx context.Context, romFileID 
 	if model.DATFlags != nil {
 		file.Flags = datdomain.SplitFlags(*model.DATFlags)
 	}
+	var names []string
+	// Every ROM has a disc row; only a disc's has a name.
+	if err := db.Model(&ROMDiscModel{}).Where("rom_file_id = ? AND filename <> ''", romFileID).Limit(1).Pluck("filename", &names).Error; err != nil {
+		return nil, databaseError("finding a disc's name", err)
+	}
+	if len(names) == 0 {
+		if err := db.Model(&UploadModel{}).Where("rom_id = ?", roms[0].ID).Order("id").Limit(1).Pluck("original_filename", &names).Error; err != nil {
+			return nil, databaseError("finding a ROM file's name", err)
+		}
+	}
+	if len(names) > 0 {
+		file.Filename = names[0]
+	}
 	var tracks []DiscTrackModel
 	if err := db.Where("rom_file_id = ?", romFileID).Order("number").Find(&tracks).Error; err != nil {
 		return nil, databaseError("loading a disc's tracks", err)

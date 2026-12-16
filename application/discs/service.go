@@ -125,6 +125,21 @@ type Service struct {
 
 	events audit.Recorder
 	names  CompressionNames
+	// changed is told of each disc whose tracks were read or rewritten.
+	changed func(ctx context.Context, romFileID string)
+}
+
+// OnDiscChanged calls changed for each disc indexed after its upload, or compressed, so it can
+// be checked again.
+func (service *Service) OnDiscChanged(changed func(ctx context.Context, romFileID string)) *Service {
+	service.changed = changed
+	return service
+}
+
+func (service *Service) discChanged(ctx context.Context, romFileID string) {
+	if service.changed != nil {
+		service.changed(ctx, romFileID)
+	}
 }
 
 // CompressionNames names the ROM a disc being compressed belongs to, for its events.
@@ -867,6 +882,7 @@ func (service *Service) CompressPending(ctx context.Context) (int, error) {
 		case err == nil:
 			compressed++
 			service.recordCompression(ctx, files[0], nil)
+			service.discChanged(ctx, id)
 		case ctx.Err() != nil:
 			// The server is stopping: the request stays, to resume after the restart.
 			return compressed, ctx.Err()
@@ -991,6 +1007,7 @@ func (service *Service) IndexPending(ctx context.Context) (int, error) {
 			if err != nil {
 				return indexed, err
 			}
+			service.discChanged(ctx, file.ID)
 			indexed++
 		}
 	}

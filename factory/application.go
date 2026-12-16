@@ -142,7 +142,7 @@ func seedAdmin(ctx context.Context, users authfeature.UserRepository, hasher aut
 // identifying new uploads: one pool takes every job except scrapes, the other only scrapes.
 // A zero scrape worker count (settings not loaded through config.Load) still runs one.
 func newJobPools(settings config.Config, queue jobs.Enqueuer, services *Services, identifyNotifier, scrapeNotifier *jobs.Notifier) []jobs.Pool {
-	handlers := jobs.ROMPipeline(services.Identifier, queue, services.ROMs)
+	handlers := jobs.WithVerification(jobs.ROMPipeline(services.Identifier, queue, services.ROMs), queue, services.Verifier)
 	scrapes := jobsdomain.KindFilter{Kinds: []string{jobsdomain.KindScrapeROM, jobsdomain.KindRescrapeROM}}
 	var failed func(context.Context, jobsdomain.Job, uint8, string)
 	if services.Audit != nil {

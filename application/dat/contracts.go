@@ -64,9 +64,11 @@ type VerifiableFile struct {
 	Platform    string
 	Format      string
 	StoragePath string
-	Size        int64
-	SHA1        string
-	CRC32       string
+	// Filename is the name the file was uploaded with, or its disc's name.
+	Filename string
+	Size     int64
+	SHA1     string
+	CRC32    string
 	// Headerless hashes are set once computed, for a file with a header.
 	HeaderlessSHA1  string
 	HeaderlessCRC32 string
