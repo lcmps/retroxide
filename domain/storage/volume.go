@@ -1,0 +1,77 @@
+// Package storage describes the volumes the library is kept on: the main storage folder, and
+// any further disks or mounted network shares an administrator adds.
+package storage
+
+import "time"
+
+// MainVolumeID names the main volume, whose folder is RETROXIDE_STORAGE_ROOT.
+const MainVolumeID = "main"
+
+// MaxVolumes is the most volumes an installation may have, the main one included.
+const MaxVolumes = 16
+
+// MaxReserve is the largest reserve a volume may keep free.
+const MaxReserve int64 = 1 << 40
+
+// DefaultReserve is the free space a new volume keeps unless told otherwise.
+const DefaultReserve int64 = 10 << 30
+
+// State says whether a volume takes new files.
+type State string
+
+const (
+	// StateActive volumes take new files in their order.
+	StateActive State = "active"
+	// StateDraining volumes take no new files, and their files are moved to the others.
+	StateDraining State = "draining"
+	// StateRetired volumes were removed; their row is kept so their folder can be recognised
+	// and added back.
+	StateRetired State = "retired"
+)
+
+// Volume is one place stored files are kept.
+type Volume struct {
+	ID   string
+	Name string
+	// Path is the volume's folder. The main volume's comes from the configuration.
+	Path     string
+	Position int
+	State    State
+	// Reserve is the free space new files must leave on the volume.
+	Reserve   int64
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+// Main reports whether the volume is the main one.
+func (volume Volume) Main() bool { return volume.ID == MainVolumeID }
+
+// Reasons a volume is offline.
+const (
+	ReasonMissing     = "missing"
+	ReasonNoMarker    = "no_marker"
+	ReasonWrongMarker = "wrong_marker"
+	ReasonReadOnly    = "read_only"
+	ReasonError       = "error"
+)
+
+// Health is what the last check of a volume found.
+type Health struct {
+	Online bool
+	// Reason says why an offline volume is offline.
+	Reason string
+	// Total and Free are the size of the volume's disk and the bytes free on it; Measured is
+	// false when they could not be read.
+	Total, Free int64
+	Measured    bool
+	CheckedAt   time.Time
+}
+
+// Room is how many bytes new files may take on the volume: its free space beyond its reserve,
+// never below 0. A volume whose space cannot be measured has no known room.
+func (health Health) Room(reserve int64) int64 {
+	if !health.Measured {
+		return 0
+	}
+	return max(health.Free-reserve, 0)
+}
