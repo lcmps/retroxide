@@ -23,7 +23,8 @@ describe('webhook form', () => {
 		expect(emptyForm().events).toEqual(defaultEvents());
 		expect(defaultEvents()).not.toContain('auth.login_failed');
 		expect(defaultEvents()).not.toContain('rom.scrape_no_match');
-		expect(NOTIFIABLE_EVENTS).toHaveLength(11);
+		expect(NOTIFIABLE_EVENTS).toHaveLength(12);
+		expect(defaultEvents()).toContain('rom.bad_dump');
 		expect(defaultEvents()).not.toContain('storage.drain_finished');
 	});
 

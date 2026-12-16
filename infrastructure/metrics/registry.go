@@ -37,6 +37,9 @@ type Counts struct {
 	JobsQueued map[string]int64
 	// WebhooksPending counts deliveries waiting to be sent; WebhooksFailed those given up on.
 	WebhooksPending, WebhooksFailed int64
+	// DATFiles counts active DATs by source; ROMFilesByDATStatus counts files by their last check
+	// against a DAT, "pending" for those not checked yet.
+	DATFiles, ROMFilesByDATStatus map[string]int64
 }
 
 // Registry holds the counters the server updates as it works, and reads the rest on request.
@@ -241,6 +244,10 @@ func (registry *Registry) Write(ctx context.Context, out io.Writer) error {
 				queued = append(queued, sample{labels: `kind="` + escapeLabel(kind) + `"`, value: float64(counts.JobsQueued[kind])})
 			}
 			writer.metric("retroxide_jobs_queued", "gauge", "Background jobs waiting or running, by kind.", queued...)
+			writer.metric("retroxide_dat_files", "gauge", "Active DATs of known good dumps, by source.",
+				labelled("source", counts.DATFiles, "libretro", "upload")...)
+			writer.metric("retroxide_rom_files_by_dat_status", "gauge", "ROM files by their last check against their platform's DAT.",
+				labelled("status", counts.ROMFilesByDATStatus, "verified", "mismatch", "unknown", "no_dat", "unsupported", "pending")...)
 		}
 	}
 	if registry.freeSpace != nil {
@@ -299,4 +306,25 @@ func formatValue(value float64) string {
 
 func escapeLabel(value string) string {
 	return strings.NewReplacer(`\`, `\\`, `"`, `\"`, "\n", `\n`).Replace(value)
+}
+
+// labelled gives one sample per key, those given first, in order and even when zero, then any
+// other keys counts holds, sorted.
+func labelled(label string, counts map[string]int64, keys ...string) []sample {
+	seen := map[string]bool{}
+	for _, key := range keys {
+		seen[key] = true
+	}
+	var others []string
+	for key := range counts {
+		if !seen[key] {
+			others = append(others, key)
+		}
+	}
+	sort.Strings(others)
+	samples := make([]sample, 0, len(keys)+len(others))
+	for _, key := range append(keys, others...) {
+		samples = append(samples, sample{labels: label + `="` + escapeLabel(key) + `"`, value: float64(counts[key])})
+	}
+	return samples
 }

@@ -101,6 +101,30 @@ CD and GD-ROM images are understood track by track. Disc databases (Redump, whic
 
 Multi-file disc uploads use upload sessions with `"part": true` for each track file (the last part's response carries a `part_id`), then `POST /api/v1/upload/disc` with `sheet_name`, the `sheet` text, the `parts`, and optionally `"compress": true`. `GET /api/v1/upload/options` says whether compression is available, and `POST /api/v1/rom/{id}/compress` asks for a stored disc to be compressed. While it runs, the ROM's details carry `disc.compression_percent`: how far along it is, and 100 while the result is being checked. It is absent while the disc waits its turn. Multi-disc titles add `discs` to the ROM's details and `disc_count` to the list's summaries. `download`, `download-link` and `compress` take `disc=N` to pick a disc, and `download` takes `format=all` for the zip of every disc. Titles are fixed with `POST /api/v1/rom/{id}/merge`, `POST /api/v1/rom/{id}/discs/{n}/split`, `PUT /api/v1/rom/{id}/discs/order` and `DELETE /api/v1/rom/{id}/discs/{n}?rom_file_id=`.
 
+### Verification
+
+Every ROM file is checked against a DAT, a list of known good dumps for its platform, right after it is identified and again whenever its platform's DAT changes or a disc is compressed. Retroxide downloads libretro's DAT for each platform it holds ROMs for (No-Intro for cartridges, Redump for discs) and checks for newer ones with the periodic maintenance. An administrator can upload a No-Intro or Redump DAT (`.dat`, `.xml`, or a `.zip` holding one; at most 128 MB) under **DAT files** on the Collection page: the platform is told from the DAT's name, or chosen if it can't be. An uploaded DAT is used instead of libretro's for its platform; deleting it goes back to libretro's. Set `RETROXIDE_DAT_DOWNLOAD=false` to never download DATs, and only uploaded ones are used. Imports run in the background, and a failed one keeps its reason.
+
+A file matches a DAT entry by SHA-1, then by CRC32 and size. For platforms whose dumps carry a header (NES, Famicom Disk System, SNES copier dumps, Atari 7800, Atari Lynx), the header is skipped as well, so headered and headerless dumps both match. Each file ends up with one status:
+
+| Status | Meaning |
+|---|---|
+| `verified` | it matches a known dump |
+| `mismatch` | some of a disc's tracks match a dump and others don't |
+| `unknown` | it is not in the DAT: a hack, translation, bad dump, or a game the DAT lacks |
+| `no_dat` | its platform has no DAT yet |
+| `unsupported` | it is stored compressed (CSO, RVZ, PBP, WBFS, or a zip or 7z archive), so its contents can't be compared |
+
+The DAT's own tags on the matched game are kept as flags: `bad` (a known bad dump), `unlicensed`, `aftermarket`, `pirate`, `prototype`, `beta`, `demo`, `sample` and `hack`. A file that turns out to be a known bad dump, or a `mismatch`, is recorded in the audit log as `rom.bad_dump` (once, not each time it is checked again) and can be sent as a notification.
+
+For discs, libretro's Redump DATs list only each game's first track, so under them a disc is verified when its data track matches, and the page says **Data track verified**. An uploaded Redump DAT lists every track, and then every track must match and the disc must have no more tracks than the dump. A CHD is checked by the tracks it holds.
+
+The ROM page shows the result, the DAT game it matched, and which DAT and version it was checked against; a title of several discs shows each disc's. **Use the DAT name** opens the editor with the DAT's name for the game, without its tags, as the title; nothing changes until you save. The library can be filtered by verification.
+
+The **Collection** page shows, for each platform with a DAT, how many of the DAT's titles you own, and lists the missing ones. Administrators see the whole library; everyone else sees their own uploads. A title is owned when every one of its games (each disc, for a game on several) has a verified file that isn't a bad dump; versions of a game are separate titles. Games flagged as unlicensed, pirate, prototype, beta, demo, sample, hack or bad are left out unless ticked under **Also count**, and the list can be narrowed to a region.
+
+The API is `GET /api/v1/dat/completeness` and `GET /api/v1/dat/missing?platform=` (with `region`, `include` as a comma-separated list of flags, `q`, `limit` up to 200 and `cursor`), for signed-in users, and `GET /api/v1/dat`, `POST /api/v1/dat` (multipart, with an optional `platform` part before the `file` part; `422 platform_required` when it can't be told), `POST /api/v1/dat/refresh` and `DELETE /api/v1/dat/{id}`, for administrators. API client tokens are refused all of them. ROM details carry `verification` (`status`, `dat_game`, `flags`, `dat`), each disc its own, and the list's summaries a `verification` status; `GET /api/v1/rom?verification=` takes a status or `flagged`. Monitoring gets `retroxide_dat_files{source}` and `retroxide_rom_files_by_dat_status{status}`.
+
 Covers are kept at full size for the ROM page, plus a 256-pixel copy (typically 15–30 KB instead of up to a few MB) for the library grid, made when the cover is scraped or uploaded. Covers stored by earlier versions get theirs from the periodic maintenance, or the first time the library shows them. Image URLs in API responses carry a signed `token` tied to the requester and the ROM, so the web app shows covers with plain `<img>` tags; a URL stays the same for a day (so the browser caches it) and works until the end of the next day, and access is checked again when the image is served. Bearer tokens still work on image routes. Images and downloads are streamed from disk; on Linux, downloads are sent by the kernel (`sendfile`) without passing through the application.
 
 Uploads are identified by `RETROXIDE_WORKER_COUNT` background workers (default 1), and each new ROM is then scraped for metadata and artwork by `RETROXIDE_SCRAPE_WORKER_COUNT` separate workers (default 2), so slow metadata services never delay identification.
@@ -129,7 +153,7 @@ The **Audit log** (in the user menu, for administrators) records who did what, f
 - share links created and redeemed
 - BIOS files added, relabelled and deleted
 - webhooks added, changed, deleted and tested
-- what the server does by itself, recorded as **Retroxide**: uploads identified, jobs that failed for good, metadata fetches that found nothing, discs compressed (with the space saved) or not, and free disk space falling low
+- what the server does by itself, recorded as **Retroxide**: uploads identified, jobs that failed for good, metadata fetches that found nothing, discs compressed (with the space saved) or not, DATs imported or deleted, bad dumps found, and free disk space falling low
 
 Downloads are not recorded. Nothing secret is stored:
 - a failed sign-in keeps only the email or username that was tried
@@ -172,6 +196,7 @@ A compression that fails now keeps its reason, which the ROM page shows next to 
 | `storage.volume_offline` | a storage went offline, such as a network share that is not mounted, with why | yes |
 | `storage.volume_online` | a storage came back online | yes |
 | `storage.drain_finished` | every file was moved off a storage being emptied | no |
+| `rom.bad_dump` | a ROM file matched a known bad dump in its DAT, or a disc's tracks only partly matched a dump | yes |
 | `auth.login_failed` | someone failed to sign in | no |
 
 The room left for new files is checked every 10 minutes against `RETROXIDE_LOW_SPACE_WARNING` (default `10GB`; `0` turns it off). It is reported once as it falls below, then again only after recovering past 110% of the warning, or after a day still below it. Set `RETROXIDE_PUBLIC_URL` to the address people open Retroxide at (such as `https://roms.example.com`) and messages link to the ROM page they are about; without it they carry no links. Messages are written in English.

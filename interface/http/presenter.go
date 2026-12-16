@@ -66,6 +66,8 @@ func httpStatusForError(code fault.Code) int {
 		return http.StatusRequestEntityTooLarge
 	case fault.CodeUnsupportedUpload, fault.CodeUnsupportedMediaType:
 		return http.StatusUnsupportedMediaType
+	case fault.CodePlatformRequired:
+		return http.StatusUnprocessableEntity
 	case fault.CodeUpstreamUnavailable:
 		return http.StatusBadGateway
 	case fault.CodeRateLimited:

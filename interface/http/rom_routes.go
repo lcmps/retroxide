@@ -67,8 +67,10 @@ func parseROMListRequest(c *gin.Context) (rom.ListRequest, error) {
 		Cursor:   optionalQuery(c, "cursor"),
 		Platform: optionalQuery(c, "platform"),
 		Search:   optionalQuery(c, "q"),
-		Sort:     c.Query("sort"),
-		Order:    c.Query("order"),
+		// verification filters on the check against the DAT; see rom.VerificationFilters.
+		Verification: optionalQuery(c, "verification"),
+		Sort:         c.Query("sort"),
+		Order:        c.Query("order"),
 	}
 	if raw := c.Query("limit"); raw != "" {
 		limit, err := strconv.Atoi(raw)

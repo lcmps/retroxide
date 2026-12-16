@@ -1,0 +1,26 @@
+clrmamepro (
+	name "Nintendo - Nintendo Entertainment System"
+	description "Nintendo - Nintendo Entertainment System"
+	version "2026.01.01"
+	homepage "http://example.com/dats"
+)
+
+game (
+	name "Alpha Quest (USA)"
+	region "USA"
+	rom ( name "Alpha Quest (USA).nes" size 40976 crc 0A0B0C0D md5 0123456789ABCDEF0123456789ABCDEF sha1 1111111111111111111111111111111111111111 )
+)
+game (
+	name "Alpha Quest (USA)"
+	region "USA"
+	rom ( name "Alpha Quest (USA).unh" size 40960 crc 1A1B1C1D md5 FEDCBA9876543210FEDCBA9876543210 sha1 2222222222222222222222222222222222222222 )
+)
+game (
+	name "Beta \"Blast\" (Japan) (Proto 2)"
+	rom (
+		name "Beta \"Blast\" (Japan) (Proto 2) (Aftermarket) (Unl).nes"
+		size 16400
+		crc 2A2B2C2D
+		sha1 3333333333333333333333333333333333333333
+	)
+)

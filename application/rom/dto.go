@@ -3,6 +3,7 @@ package rom
 import (
 	"context"
 	"io"
+	"time"
 )
 
 type ROMSummaryDTO struct {
@@ -17,6 +18,8 @@ type ROMSummaryDTO struct {
 	CoverThumbURL *string `json:"cover_thumb_url"`
 	// DiscCount is how many discs the ROM has.
 	DiscCount int `json:"disc_count"`
+	// Verification is the first disc's check against its platform's DAT; absent until checked.
+	Verification string `json:"verification,omitempty"`
 }
 
 type ROMListResponseDTO struct {
@@ -48,6 +51,34 @@ type ROMDetailDTO struct {
 	// Discs lists every disc in number order; a ROM of one file has one. For a title of several
 	// discs, Hash and Disc are the first disc's and Downloads is only the zip of all of them.
 	Discs []DiscEntryDTO `json:"discs"`
+	// Verification is the check of the ROM's files against its platform's DAT; absent until
+	// one was checked. For a title of several discs it is the worst of theirs.
+	Verification *VerificationDTO `json:"verification,omitempty"`
+}
+
+// VerificationDATDTO names the DAT a file was checked against.
+type VerificationDATDTO struct {
+	Name    string `json:"name"`
+	Version string `json:"version"`
+	Source  string `json:"source"`
+	// Tracks is "first" when the DAT lists only a disc's first track, "all" otherwise.
+	Tracks string `json:"tracks"`
+}
+
+// FileVerification is the last check of one file against its platform's DAT.
+type FileVerification struct {
+	Status     string              `json:"status"`
+	Game       string              `json:"dat_game,omitempty"`
+	Flags      []string            `json:"flags"`
+	DAT        *VerificationDATDTO `json:"dat,omitempty"`
+	VerifiedAt *time.Time          `json:"verified_at,omitempty"`
+}
+
+// VerificationDTO is a ROM's check against its platform's DAT.
+type VerificationDTO struct {
+	FileVerification
+	// Tracks repeats the DAT's, for the badge to say "data track verified".
+	Tracks string `json:"tracks,omitempty"`
 }
 
 // DiscEntryDTO is one disc of a ROM.
@@ -57,6 +88,8 @@ type DiscEntryDTO struct {
 	Filename  string     `json:"filename"`
 	Size      uint64     `json:"size"`
 	Hash      ROMHashDTO `json:"hash"`
+	// Verification is this disc's own check; absent until it was checked.
+	Verification *FileVerification `json:"verification,omitempty"`
 	// Disc describes a CD or GD-ROM image's tracks; absent for other files.
 	Disc      *DiscDTO            `json:"disc,omitempty"`
 	Downloads []DownloadOptionDTO `json:"downloads,omitempty"`

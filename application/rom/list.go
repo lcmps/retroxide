@@ -37,6 +37,9 @@ func (service *ListROMService) WithImageLinks(images ImageSigner) *ListROMServic
 	return service
 }
 
+// VerificationFilters are the values the library can be filtered by verification on.
+var VerificationFilters = []string{"verified", "mismatch", "unknown", "no_dat", "unsupported", "pending", "flagged"}
+
 // List returns the catalog visible to requester: everything for broad-access roles, only their own uploads otherwise.
 func (service *ListROMService) List(ctx context.Context, requester identity.Requester, request ListRequest) (ROMListResponseDTO, error) {
 	limit := request.Limit
@@ -57,7 +60,10 @@ func (service *ListROMService) List(ctx context.Context, requester identity.Requ
 	if err != nil {
 		return ROMListResponseDTO{}, err
 	}
-	filter := ROMFilter{Sort: sort, Platform: request.Platform, Search: request.Search}
+	if request.Verification != nil && !slices.Contains(VerificationFilters, *request.Verification) {
+		return ROMListResponseDTO{}, fault.Validation("verification must be one of " + strings.Join(VerificationFilters, ", "))
+	}
+	filter := ROMFilter{Sort: sort, Platform: request.Platform, Search: request.Search, Verification: request.Verification}
 	if request.Cursor != nil {
 		if filter.After, err = decodeCursor(*request.Cursor, sort); err != nil {
 			return ROMListResponseDTO{}, err
@@ -110,6 +116,7 @@ func Summarize(row romdomain.ROMWithFile, sign ImageSign) ROMSummaryDTO {
 		CoverArtURL:   imageURL(row.ROM.ID, "cover", row.ROM.Identity.CoverArtPath, token),
 		CoverThumbURL: coverThumbURL(row.ROM, token),
 		DiscCount:     row.DiscCount,
+		Verification:  row.DATStatus,
 	}
 }
 

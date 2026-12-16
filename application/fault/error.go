@@ -26,6 +26,7 @@ const (
 	CodeRateLimited          Code = "rate_limited"
 	CodeInsufficientStorage  Code = "insufficient_storage"
 	CodeStorageOffline       Code = "storage_offline"
+	CodePlatformRequired     Code = "platform_required"
 	CodeInternal             Code = "internal_error"
 )
 
@@ -95,6 +96,11 @@ func UnsupportedUploadType(reason string) *Error {
 
 func UnsupportedMediaType(message string) *Error {
 	return &Error{Code: CodeUnsupportedMediaType, Message: message}
+}
+
+// PlatformRequired asks for the platform an upload is for, when it cannot be told.
+func PlatformRequired(message string) *Error {
+	return &Error{Code: CodePlatformRequired, Message: message}
 }
 
 func Internal(cause error) *Error {

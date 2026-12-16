@@ -36,7 +36,8 @@ const KindRescrapeROM = "rescrape_rom"
 
 // queueKinds are the queue job kinds each named kind covers.
 var queueKinds = map[Kind][]string{
-	KindIdentify: {KindIdentifyROM},
+	// Checking a file against its DAT is quick, and follows identifying it.
+	KindIdentify: {KindIdentifyROM, KindVerifyROM},
 	KindScrape:   {KindScrapeROM, KindRescrapeROM},
 }
 

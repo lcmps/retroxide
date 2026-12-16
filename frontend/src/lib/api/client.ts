@@ -8,6 +8,12 @@ import type {
   StorageHistoryPoint,
   StorageSnapshot,
   StorageVolumeInput,
+  CompletenessFilters,
+  DatFile,
+  DatListing,
+  DatStatus,
+  MissingPage,
+  PlatformCompleteness,
   AuditFilters,
   BulkAction,
   BulkPreview,
@@ -69,7 +75,11 @@ import {
   parseWebhookList,
   parseWebhookTestResult,
   parseStorageHistory,
-  parseStorageSnapshot
+  parseStorageSnapshot,
+  parseCompleteness,
+  parseDatFile,
+  parseDatListing,
+  parseMissingPage
 } from './schemas';
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '/api/v1').replace(/\/$/, '');
@@ -446,6 +456,8 @@ export type RomListFilters = {
   q?: string;
   sort?: RomSortField;
   order?: RomSortOrder;
+  /** A verification status, or pending (not checked) or flagged (a flagged game). */
+  verification?: DatStatus | 'flagged';
 };
 
 export function listRoms(limit = 10, cursor?: string, filters: RomListFilters = {}): Promise<RomListResponse> {
@@ -462,6 +474,9 @@ export function listRoms(limit = 10, cursor?: string, filters: RomListFilters = 
   if (filters.sort) {
     params.set('sort', filters.sort);
     params.set('order', filters.order ?? 'asc');
+  }
+  if (filters.verification) {
+    params.set('verification', filters.verification);
   }
 
   return requestJson<unknown>(`/rom?${params.toString()}`, { withAuth: true }).then(parseRomListResponse);
@@ -1157,4 +1172,54 @@ export function undrainStorageVolume(id: string): Promise<StorageSnapshot> {
 /** Removes an emptied volume; its folder and files are left as they are. */
 export function removeStorageVolume(id: string): Promise<StorageSnapshot> {
   return sendStorage(`/storage/volumes/${encodeURIComponent(id)}`, 'DELETE');
+}
+
+/** Every DAT, with the platforms in use that have none; administrators only. */
+export function getDatFiles(): Promise<DatListing> {
+  return requestJson<unknown>('/dat', { withAuth: true }).then(parseDatListing);
+}
+
+/**
+ * Uploads a No-Intro or Redump DAT (or a zip of one) to replace libretro's for its platform.
+ * Without a platform the server tells it from the DAT's name, or answers platform_required.
+ */
+export function uploadDat(file: File, platform?: string): Promise<DatFile> {
+  const formData = new FormData();
+  // The platform goes first: the server reads the form in order and imports the file as it arrives.
+  if (platform) formData.append('platform', platform);
+  formData.append('file', file, file.name);
+  return requestJson<unknown>('/dat', { method: 'POST', withAuth: true, body: formData }).then(parseDatFile);
+}
+
+/** Deletes an uploaded DAT; its platform goes back to libretro's. */
+export function deleteDat(id: number): Promise<void> {
+  return requestNoContent(`/dat/${id}`, { method: 'DELETE', withAuth: true });
+}
+
+/** Asks libretro for newer DATs now; they import in the background. */
+export function refreshDats(): Promise<void> {
+  return requestNoContent('/dat/refresh', { method: 'POST', withAuth: true });
+}
+
+function completenessParams(filters: CompletenessFilters): URLSearchParams {
+  const params = new URLSearchParams();
+  if (filters.region) params.set('region', filters.region);
+  if (filters.include?.length) params.set('include', filters.include.join(','));
+  return params;
+}
+
+/** How much of each platform's DAT the library holds: all of it for administrators, your own uploads otherwise. */
+export function getCompleteness(filters: CompletenessFilters = {}): Promise<PlatformCompleteness[]> {
+  const params = completenessParams(filters);
+  return requestJson<unknown>(`/dat/completeness${params.size ? `?${params}` : ''}`, { withAuth: true }).then(parseCompleteness);
+}
+
+/** A page of the titles a platform's library lacks, by title. */
+export function getMissingGames(platform: string, filters: CompletenessFilters & { q?: string; cursor?: string; limit?: number } = {}): Promise<MissingPage> {
+  const params = completenessParams(filters);
+  params.set('platform', platform);
+  if (filters.q) params.set('q', filters.q);
+  if (filters.cursor) params.set('cursor', filters.cursor);
+  if (filters.limit) params.set('limit', String(filters.limit));
+  return requestJson<unknown>(`/dat/missing?${params}`, { withAuth: true }).then(parseMissingPage);
 }

@@ -1,4 +1,4 @@
-import type { AuditEvent, BulkPreview, BulkResult, BulkSkipCode, AuditPage, CancelOutcome, JobItem, JobKind, JobsPage, JobState, JobsSummary, RomListResponse, SessionResponse, UploadAcceptedResponse, Webhook, WebhookDelivery, WebhookDeliveryPage, WebhookTestResult, StorageHistoryPoint, StorageSnapshot, StorageVolume } from './types';
+import type { AuditEvent, BulkPreview, BulkResult, BulkSkipCode, AuditPage, CancelOutcome, JobItem, JobKind, JobsPage, JobState, JobsSummary, RomListResponse, SessionResponse, UploadAcceptedResponse, Webhook, WebhookDelivery, WebhookDeliveryPage, WebhookTestResult, StorageHistoryPoint, StorageSnapshot, StorageVolume, DatFile, DatFlag, DatListing, DatStatus, DatSummary, MissingPage, PlatformCompleteness } from './types';
 
 function asRecord(value: unknown): Record<string, unknown> | null {
 	return value && typeof value === 'object' && !Array.isArray(value)
@@ -43,7 +43,7 @@ export function parseRomListResponse(value: unknown): RomListResponse {
 		const optionalUrl = (value: unknown) => typeof value === 'string' || value === null || value === undefined;
 		if (!optionalUrl(rom.cover_art_url) || !optionalUrl(rom.cover_thumb_url)) throw new Error('Invalid ROM list response');
 		const platformName = typeof rom.platform_name === 'string' && rom.platform_name ? rom.platform_name : rom.platform;
-		return { rom_id: rom.rom_id, title: rom.title, platform: rom.platform, platform_name: platformName, sha256: rom.sha256, cover_art_url: (rom.cover_art_url as string | null | undefined) ?? null, cover_thumb_url: (rom.cover_thumb_url as string | null | undefined) ?? null, disc_count: typeof rom.disc_count === 'number' && rom.disc_count >= 1 ? rom.disc_count : 1 };
+		return { rom_id: rom.rom_id, title: rom.title, platform: rom.platform, platform_name: platformName, sha256: rom.sha256, cover_art_url: (rom.cover_art_url as string | null | undefined) ?? null, cover_thumb_url: (rom.cover_thumb_url as string | null | undefined) ?? null, disc_count: typeof rom.disc_count === 'number' && rom.disc_count >= 1 ? rom.disc_count : 1, verification: isDatStatus(rom.verification) ? rom.verification : null };
 	});
 
 	const total = typeof payload.total === 'number' && Number.isFinite(payload.total) ? payload.total : null;
@@ -327,4 +327,105 @@ export function parseStorageHistory(value: unknown): StorageHistoryPoint[] {
 		}
 		return item as StorageHistoryPoint;
 	});
+}
+
+const DAT_STATUSES: readonly string[] = ['verified', 'mismatch', 'unknown', 'no_dat', 'unsupported', 'pending'];
+const DAT_FLAGS: readonly string[] = ['bad', 'unlicensed', 'aftermarket', 'pirate', 'prototype', 'beta', 'demo', 'sample', 'hack'];
+
+export function isDatStatus(value: unknown): value is DatStatus {
+	return typeof value === 'string' && DAT_STATUSES.includes(value);
+}
+
+/** Known flags only, so a newer server's flag is left out rather than shown raw. */
+function datFlags(value: unknown): DatFlag[] {
+	return Array.isArray(value) ? (value.filter((flag) => typeof flag === 'string' && DAT_FLAGS.includes(flag)) as DatFlag[]) : [];
+}
+
+function parseDatSummary(value: unknown, error: string): DatSummary {
+	const item = asRecord(value);
+	if (!item || typeof item.name !== 'string' || typeof item.version !== 'string' || typeof item.source !== 'string') {
+		throw new Error(error);
+	}
+	return { name: item.name, version: item.version, source: item.source === 'upload' ? 'upload' : 'libretro', tracks: item.tracks === 'first' ? 'first' : 'all' };
+}
+
+export function parseDatListing(value: unknown): DatListing {
+	const payload = asRecord(value);
+	if (!payload || !Array.isArray(payload.items) || !Array.isArray(payload.missing) || typeof payload.download !== 'boolean') {
+		throw new Error('Invalid DAT list response');
+	}
+	const items = payload.items.map((entry) => {
+		const item = asRecord(entry);
+		if (
+			!item ||
+			typeof item.id !== 'number' ||
+			typeof item.platform !== 'string' ||
+			typeof item.name !== 'string' ||
+			typeof item.state !== 'string' ||
+			!isCount(item.games) ||
+			!isCount(item.entries)
+		) {
+			throw new Error('Invalid DAT list response');
+		}
+		return {
+			...(item as DatFile),
+			platform_name: typeof item.platform_name === 'string' && item.platform_name ? item.platform_name : item.platform
+		};
+	});
+	const missing = payload.missing.map((entry) => {
+		const item = asRecord(entry);
+		if (!item || typeof item.platform !== 'string') throw new Error('Invalid DAT list response');
+		return { platform: item.platform, platform_name: typeof item.platform_name === 'string' ? item.platform_name : item.platform, libretro: item.libretro === true };
+	});
+	return { items, missing, download: payload.download };
+}
+
+export function parseDatFile(value: unknown): DatFile {
+	return parseDatListing({ items: [value], missing: [], download: true }).items[0];
+}
+
+export function parseCompleteness(value: unknown): PlatformCompleteness[] {
+	const payload = asRecord(value);
+	if (!payload || !Array.isArray(payload.items)) throw new Error('Invalid completeness response');
+	return payload.items.map((entry) => {
+		const item = asRecord(entry);
+		if (!item || typeof item.platform !== 'string' || !isCount(item.owned) || !isCount(item.total)) {
+			throw new Error('Invalid completeness response');
+		}
+		return {
+			platform: item.platform,
+			platform_name: typeof item.platform_name === 'string' && item.platform_name ? item.platform_name : item.platform,
+			owned: item.owned,
+			total: item.total,
+			dat: parseDatSummary(item.dat, 'Invalid completeness response')
+		};
+	});
+}
+
+export function parseMissingPage(value: unknown): MissingPage {
+	const payload = asRecord(value);
+	if (!payload || typeof payload.platform !== 'string' || !Array.isArray(payload.items) || !(typeof payload.next_cursor === 'string' || payload.next_cursor === null)) {
+		throw new Error('Invalid missing games response');
+	}
+	const items = payload.items.map((entry) => {
+		const item = asRecord(entry);
+		if (!item || typeof item.title !== 'string' || !Array.isArray(item.games)) throw new Error('Invalid missing games response');
+		const games = item.games.map((gameEntry) => {
+			const game = asRecord(gameEntry);
+			if (!game || typeof game.name !== 'string') throw new Error('Invalid missing games response');
+			return {
+				name: game.name,
+				regions: Array.isArray(game.regions) ? game.regions.filter((region): region is string => typeof region === 'string') : [],
+				flags: datFlags(game.flags),
+				...(typeof game.disc === 'number' && game.disc > 0 ? { disc: game.disc } : {})
+			};
+		});
+		return {
+			title: item.title,
+			...(typeof item.discs === 'number' && item.discs > 0 ? { discs: item.discs } : {}),
+			...(Array.isArray(item.missing_discs) ? { missing_discs: item.missing_discs.filter((disc): disc is number => typeof disc === 'number') } : {}),
+			games
+		};
+	});
+	return { platform: payload.platform, dat: parseDatSummary(payload.dat, 'Invalid missing games response'), items, next_cursor: payload.next_cursor };
 }

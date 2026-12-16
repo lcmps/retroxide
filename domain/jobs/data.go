@@ -35,6 +35,8 @@ const (
 	KindIdentifyROM = "identify_rom"
 	// KindScrapeROM fetches metadata and artwork for the ROM an upload created.
 	KindScrapeROM = "scrape_rom"
+	// KindVerifyROM checks a ROM file against its platform's DAT of known good dumps.
+	KindVerifyROM = "verify_rom"
 )
 
 // KindFilter selects which job kinds a claim may return: those listed, or with Exclude, all

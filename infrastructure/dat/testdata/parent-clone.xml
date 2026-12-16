@@ -1,0 +1,19 @@
+<?xml version="1.0"?>
+<datafile>
+	<header>
+		<name>Nintendo - Game Boy (Parent-Clone)</name>
+		<version>20260101-000000</version>
+		<homepage>No-Intro</homepage>
+	</header>
+	<game name="Delta Racer (USA)">
+		<description>Delta Racer (USA)</description>
+		<rom name="Delta Racer (USA).gb" size="32768" crc="6a6b6c6d" md5="00112233445566778899aabbccddeeff" sha1="7777777777777777777777777777777777777777"/>
+	</game>
+	<game name="Delta Racer (Japan)" cloneof="Delta Racer (USA)">
+		<description>Delta Racer (Japan)</description>
+		<rom name="Delta Racer (Japan).gb" size="32768" crc="7a7b7c7d" sha1="8888888888888888888888888888888888888888" status="baddump"/>
+	</game>
+	<game name="Missing Disk (USA)">
+		<rom name="Missing Disk (USA).gb" size="32768" status="nodump"/>
+	</game>
+</datafile>

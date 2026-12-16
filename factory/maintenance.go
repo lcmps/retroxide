@@ -365,3 +365,18 @@ func sampleStorage(usage storageSampler) maintenanceTask {
 		}
 	}
 }
+
+// datRefresher looks for newer DATs.
+type datRefresher interface {
+	RefreshAll(ctx context.Context, revalidate bool) error
+}
+
+// refreshDATs returns a task looking for newer libretro DATs. A cached DAT is only checked with
+// libretro once it is a week old, so this refreshes each DAT weekly.
+func refreshDATs(importer datRefresher) maintenanceTask {
+	return func(ctx context.Context, logger *slog.Logger) {
+		if err := importer.RefreshAll(ctx, false); err != nil {
+			logger.Warn("could not look for newer DATs", "error", err)
+		}
+	}
+}

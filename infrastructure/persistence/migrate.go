@@ -186,6 +186,25 @@ INSERT INTO storage_volume (id, name, path, position, state, reserve_bytes, crea
 CREATE TABLE storage_object (storage_key TEXT PRIMARY KEY, volume_id TEXT NOT NULL, size INTEGER NOT NULL, pending_delete INTEGER NOT NULL DEFAULT 0, placed_at TEXT NOT NULL);
 CREATE INDEX idx_storage_object_volume ON storage_object (volume_id, storage_key);
 CREATE TABLE storage_sample (day TEXT NOT NULL, volume_id TEXT NOT NULL, total_bytes INTEGER NOT NULL, free_bytes INTEGER NOT NULL, rom_bytes INTEGER NOT NULL, image_bytes INTEGER NOT NULL, other_bytes INTEGER NOT NULL, PRIMARY KEY (day, volume_id));`},
+	// 33: DATs of known good dumps, imported in batches as a pending DAT and swapped in. Each ROM
+	// file keeps its last verification, keyed by the DAT game's name, which survives re-imports.
+	{33, "add_dat_verification", `CREATE TABLE dat_file (id INTEGER PRIMARY KEY AUTOINCREMENT, platform TEXT NOT NULL, source TEXT NOT NULL, kind TEXT NOT NULL, name TEXT NOT NULL, version TEXT NOT NULL, sha256 TEXT NOT NULL, state TEXT NOT NULL, error TEXT NULL, games INTEGER NOT NULL, entries INTEGER NOT NULL, tracks TEXT NOT NULL, created_by TEXT NULL, imported_at TEXT NULL, updated_at TEXT NOT NULL);
+CREATE INDEX idx_dat_file_platform_state ON dat_file (platform, state);
+CREATE TABLE dat_game (id INTEGER PRIMARY KEY, dat_file_id INTEGER NOT NULL, name TEXT NOT NULL, title_key TEXT NOT NULL, parent_name TEXT NULL, regions TEXT NOT NULL, flags TEXT NOT NULL, disc INTEGER NULL);
+CREATE UNIQUE INDEX idx_dat_game_name ON dat_game (dat_file_id, name);
+CREATE INDEX idx_dat_game_title ON dat_game (dat_file_id, title_key);
+CREATE TABLE dat_entry (id INTEGER PRIMARY KEY, dat_game_id INTEGER NOT NULL, dat_file_id INTEGER NOT NULL, rom_name TEXT NOT NULL, size INTEGER NOT NULL, crc32 TEXT NOT NULL, md5 TEXT NOT NULL, sha1 TEXT NOT NULL, bad INTEGER NOT NULL);
+CREATE INDEX idx_dat_entry_sha1 ON dat_entry (dat_file_id, sha1);
+CREATE INDEX idx_dat_entry_crc ON dat_entry (dat_file_id, crc32, size);
+CREATE INDEX idx_dat_entry_game ON dat_entry (dat_game_id);
+ALTER TABLE rom_file ADD COLUMN dat_status TEXT NULL;
+ALTER TABLE rom_file ADD COLUMN dat_game TEXT NULL;
+ALTER TABLE rom_file ADD COLUMN dat_flags TEXT NULL;
+ALTER TABLE rom_file ADD COLUMN dat_file_id INTEGER NULL;
+ALTER TABLE rom_file ADD COLUMN verified_at TEXT NULL;
+ALTER TABLE rom_file ADD COLUMN headerless_sha1 TEXT NULL;
+ALTER TABLE rom_file ADD COLUMN headerless_crc32 TEXT NULL;
+CREATE INDEX idx_rom_file_dat_status ON rom_file (dat_status);`},
 }
 
 var mysqlMigrations = []migration{
@@ -312,6 +331,11 @@ CREATE TABLE webhook_delivery (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, en
 INSERT INTO storage_volume (id, name, path, position, state, reserve_bytes, created_at, updated_at) VALUES ('main', 'Main', '', 0, 'active', 0, UTC_TIMESTAMP(), UTC_TIMESTAMP());
 CREATE TABLE storage_object (storage_key VARCHAR(67) PRIMARY KEY, volume_id VARCHAR(64) NOT NULL, size BIGINT NOT NULL, pending_delete TINYINT(1) NOT NULL DEFAULT 0, placed_at DATETIME NOT NULL, KEY idx_storage_object_volume (volume_id, storage_key));
 CREATE TABLE storage_sample (day CHAR(10) NOT NULL, volume_id VARCHAR(64) NOT NULL, total_bytes BIGINT NOT NULL, free_bytes BIGINT NOT NULL, rom_bytes BIGINT NOT NULL, image_bytes BIGINT NOT NULL, other_bytes BIGINT NOT NULL, PRIMARY KEY (day, volume_id));`},
+	{33, "add_dat_verification", `CREATE TABLE dat_file (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, platform VARCHAR(64) NOT NULL, source VARCHAR(16) NOT NULL, kind VARCHAR(16) NOT NULL, name VARCHAR(255) NOT NULL, version VARCHAR(255) NOT NULL, sha256 CHAR(64) NOT NULL, state VARCHAR(16) NOT NULL, error TEXT NULL, games INT NOT NULL, entries INT NOT NULL, tracks VARCHAR(8) NOT NULL, created_by VARCHAR(64) NULL, imported_at DATETIME NULL, updated_at DATETIME NOT NULL, KEY idx_dat_file_platform_state (platform, state));
+CREATE TABLE dat_game (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, dat_file_id BIGINT UNSIGNED NOT NULL, name VARCHAR(255) NOT NULL, title_key VARCHAR(255) NOT NULL, parent_name VARCHAR(255) NULL, regions VARCHAR(255) NOT NULL, flags VARCHAR(255) NOT NULL, disc INT NULL, UNIQUE KEY idx_dat_game_name (dat_file_id, name), KEY idx_dat_game_title (dat_file_id, title_key));
+CREATE TABLE dat_entry (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, dat_game_id BIGINT UNSIGNED NOT NULL, dat_file_id BIGINT UNSIGNED NOT NULL, rom_name VARCHAR(255) NOT NULL, size BIGINT NOT NULL, crc32 CHAR(8) NOT NULL, md5 CHAR(32) NOT NULL, sha1 CHAR(40) NOT NULL, bad TINYINT(1) NOT NULL, KEY idx_dat_entry_sha1 (dat_file_id, sha1), KEY idx_dat_entry_crc (dat_file_id, crc32, size), KEY idx_dat_entry_game (dat_game_id));
+ALTER TABLE rom_file ADD COLUMN dat_status VARCHAR(16) NULL, ADD COLUMN dat_game VARCHAR(255) NULL, ADD COLUMN dat_flags VARCHAR(255) NULL, ADD COLUMN dat_file_id BIGINT UNSIGNED NULL, ADD COLUMN verified_at DATETIME NULL, ADD COLUMN headerless_sha1 CHAR(40) NULL, ADD COLUMN headerless_crc32 CHAR(8) NULL;
+CREATE INDEX idx_rom_file_dat_status ON rom_file (dat_status);`},
 }
 
 func RunMigrations(ctx context.Context, db *gorm.DB) error {

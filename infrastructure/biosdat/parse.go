@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	biosdomain "github.com/lcmps/retroxide/domain/bios"
+	"github.com/lcmps/retroxide/infrastructure/dat"
 )
 
 //go:embed System.dat
@@ -80,7 +81,7 @@ func Parse(reader io.Reader) ([]biosdomain.Known, error) {
 		}
 		switch {
 		case strings.HasPrefix(line, "comment "):
-			platform = sectionPlatforms[unquote(strings.TrimPrefix(line, "comment "))]
+			platform = sectionPlatforms[dat.Unquote(strings.TrimPrefix(line, "comment "))]
 		case strings.HasPrefix(line, "rom (") && platform != "":
 			if entry, ok := parseROM(line, platform); ok {
 				entries = append(entries, entry)
@@ -105,7 +106,7 @@ func parseROM(line, platform string) (biosdomain.Known, bool) {
 	if name == nil || size == nil || sha1 == nil {
 		return biosdomain.Known{}, false
 	}
-	filePath := unquote(name[1])
+	filePath := dat.Unquote(name[1])
 	extension := strings.ToLower(strings.TrimPrefix(path.Ext(filePath), "."))
 	if supportExtensions[extension] || strings.Contains(filePath, "/resources/") {
 		return biosdomain.Known{}, false
@@ -121,11 +122,4 @@ func parseROM(line, platform string) (biosdomain.Known, bool) {
 		SHA1:     strings.ToLower(sha1[1]),
 		Labels:   biosdomain.Decode(platform, filePath),
 	}, true
-}
-
-func unquote(raw string) string {
-	if value, err := strconv.Unquote(raw); err == nil {
-		return value
-	}
-	return strings.Trim(raw, `"`)
 }

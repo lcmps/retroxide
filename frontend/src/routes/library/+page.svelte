@@ -20,6 +20,7 @@
 	import SelectionBar, { type SelectionBarAction } from '#lib/components/library/SelectionBar.svelte';
 	import { LibrarySelection } from '#lib/library/selection.svelte.js';
 	import type { BulkResult } from '#lib/api/types.js';
+	import { filterLabel, isVerificationFilter, VERIFICATION_FILTERS } from '#lib/dat/labels.js';
 	import { onMount, untrack } from 'svelte';
 
 	/** Wait for typing to pause before searching the server. */
@@ -35,12 +36,17 @@
 	const selectedPlatform = $derived(page.url.searchParams.get('platform')?.trim() ?? '');
 	const searchQuery = $derived(page.url.searchParams.get('q')?.trim().toLowerCase() ?? '');
 	const sort = $derived(sortFromParams(page.url.searchParams));
+	/** Keeps ROMs by their check against the DAT; see VERIFICATION_FILTERS. */
+	const verification = $derived.by(() => {
+		const value = page.url.searchParams.get('verification');
+		return isVerificationFilter(value) ? value : undefined;
+	});
 	const pageTitle = $derived(
 		selectedPlatform
 			? platforms.nameFor(selectedPlatform)
 			: t('library.title', 'Library')
 	);
-	const filtered = $derived(Boolean(selectedPlatform || searchQuery));
+	const filtered = $derived(Boolean(selectedPlatform || searchQuery || verification));
 	/** The library without search or platform, in the same order. */
 	const clearFiltersHref = $derived.by(() => {
 		const params = applySortToParams(new URLSearchParams(), sort);
@@ -65,7 +71,8 @@
 			platform: selectedPlatform || undefined,
 			q: searchQuery || undefined,
 			sort: sort?.field,
-			order: sort?.order
+			order: sort?.order,
+			verification
 		};
 		if (!ready) {
 			return;
@@ -88,6 +95,7 @@
 	$effect(() => {
 		void searchQuery;
 		void selectedPlatform;
+		void verification;
 		untrack(() => selection.clear());
 	});
 
@@ -104,7 +112,7 @@
 	function finished(action: SelectionBarAction, result: BulkResult): void {
 		if (action !== 'delete' || result.done === 0) return;
 		if (selection.allMatching) {
-			void pager.reset({ platform: selectedPlatform || undefined, q: searchQuery || undefined, sort: sort?.field, order: sort?.order });
+			void pager.reset({ platform: selectedPlatform || undefined, q: searchQuery || undefined, sort: sort?.field, order: sort?.order, verification });
 		} else {
 			const skipped = new Set(result.skipped.map((item) => item.id));
 			pager.remove([...selection.ids].filter((id) => !skipped.has(id)));
@@ -114,6 +122,13 @@
 
 	function leaveOnEscape(event: KeyboardEvent): void {
 		if (event.key === 'Escape' && selection.active && !confirmOpen) selection.exit();
+	}
+
+	function changeVerification(value: string): void {
+		const params = new URLSearchParams(page.url.searchParams.toString());
+		if (isVerificationFilter(value)) params.set('verification', value);
+		else params.delete('verification');
+		void goto(params.size > 0 ? `/library?${params.toString()}` : '/library', { replace: true, reset: false });
 	}
 
 	function changeSort(next: RomSort): void {
@@ -149,9 +164,23 @@
 			{#if countLabel && pager.items.length > 0}<p class="library-count" aria-live="polite">{countLabel}</p>{/if}
 		</div>
 		<div class="library-heading__tools">
-			{#if !selection.active && pager.items.length > 0}
+			<!-- Acting on many ROMs follows the search and platform only, so not while filtering on verification. -->
+			{#if !selection.active && pager.items.length > 0 && !verification}
 				<ActionButton type="button" variant="secondary" onclick={() => selection.enter()}>{t('library.bulk.select', 'Select')}</ActionButton>
 			{/if}
+			<label class="library-filter">
+				<span class="visually-hidden">{t('library.verification.label', 'Verification')}</span>
+				<select
+					value={verification ?? ''}
+					title={t('library.verification.label', 'Verification')}
+					onchange={(event) => changeVerification(event.currentTarget.value)}
+				>
+					<option value="">{t('library.verification.any', 'Any verification')}</option>
+					{#each VERIFICATION_FILTERS as filter (filter)}
+						<option value={filter}>{filterLabel(filter, t)}</option>
+					{/each}
+				</select>
+			</label>
 			<LibrarySort {sort} onchange={changeSort} />
 		</div>
 	</div>
@@ -265,6 +294,31 @@
 	.library-heading__title {
 		display: grid;
 		gap: 0.4rem;
+	}
+
+	.library-filter select {
+		min-height: 2.4rem;
+		padding: 0.4rem 0.6rem;
+		border: 2px solid var(--pixel-border-strong);
+		border-radius: 0.4rem;
+		background: var(--pixel-panel);
+		color: var(--pixel-text);
+		font: inherit;
+		font-size: 0.55rem;
+	}
+
+	.library-filter select:focus-visible {
+		outline: 2px solid var(--pixel-focus);
+		outline-offset: 2px;
+	}
+
+	.visually-hidden {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip: rect(0, 0, 0, 0);
+		white-space: nowrap;
 	}
 
 	.library-count {

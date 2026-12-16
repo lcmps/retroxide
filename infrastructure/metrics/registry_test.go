@@ -14,7 +14,8 @@ import (
 
 func TestRegistryServesMetricsOnlyWithTheToken(t *testing.T) {
 	registry := NewRegistry(func(context.Context) (Counts, error) {
-		return Counts{ROMs: 3, ROMFiles: 2, ROMBytes: 125829120, Users: 1, UploadSessions: 1, UploadSessionBytes: 99, JobsQueued: map[string]int64{"scrape_rom": 2, "identify_rom": 1}}, nil
+		return Counts{ROMs: 3, ROMFiles: 2, ROMBytes: 125829120, Users: 1, UploadSessions: 1, UploadSessionBytes: 99, JobsQueued: map[string]int64{"scrape_rom": 2, "identify_rom": 1},
+			DATFiles: map[string]int64{"libretro": 4}, ROMFilesByDATStatus: map[string]int64{"verified": 5, "pending": 2}}, nil
 	}, func() (int64, bool) { return 123456, true })
 	registry.UploadsAccepted.Inc()
 	registry.UploadedBytes.Add(2048)
@@ -54,6 +55,11 @@ func TestRegistryServesMetricsOnlyWithTheToken(t *testing.T) {
 		`retroxide_jobs_queued{kind="scrape_rom"} 2`,
 		"retroxide_storage_free_bytes 123456",
 		"retroxide_upload_sessions 1",
+		`retroxide_dat_files{source="libretro"} 4`,
+		`retroxide_dat_files{source="upload"} 0`,
+		`retroxide_rom_files_by_dat_status{status="verified"} 5`,
+		`retroxide_rom_files_by_dat_status{status="mismatch"} 0`,
+		`retroxide_rom_files_by_dat_status{status="pending"} 2`,
 		"# TYPE go_goroutines gauge",
 	} {
 		if !strings.Contains(body, line+"\n") {
