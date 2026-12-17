@@ -143,7 +143,7 @@ export function parseCount(value: unknown): number {
 	return count;
 }
 
-const BULK_SKIP_CODES: readonly BulkSkipCode[] = ['not_found', 'not_compressible', 'already_requested', 'not_in_library', 'failed'];
+const BULK_SKIP_CODES: readonly BulkSkipCode[] = ['not_found', 'not_compressible', 'already_requested', 'not_in_library', 'not_verified', 'already_named', 'failed'];
 
 function isCount(value: unknown): value is number {
 	return typeof value === 'number' && Number.isInteger(value) && value >= 0;
@@ -167,11 +167,14 @@ export function parseBulkPreview(value: unknown): BulkPreview {
 	if (!payload || ![payload.roms, payload.discs, payload.bytes, payload.compressible, payload.skipped].every(isCount)) {
 		throw new Error('Invalid bulk preview');
 	}
+	// Servers before DAT names leave it out.
+	const datNames = isCount(payload.dat_names) ? payload.dat_names : 0;
 	return {
 		roms: payload.roms as number,
 		discs: payload.discs as number,
 		bytes: payload.bytes as number,
 		compressible: payload.compressible as number,
+		dat_names: datNames,
 		skipped: payload.skipped as number
 	};
 }

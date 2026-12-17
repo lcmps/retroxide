@@ -30,6 +30,7 @@
 	const actions: { action: SelectionBarAction; label: () => string; variant: 'secondary' | 'danger' }[] = [
 		{ action: 'download', label: () => t('library.bulk.actions.download', 'Download zip'), variant: 'secondary' },
 		{ action: 'rescrape', label: () => t('library.bulk.actions.rescrape', 'Fetch metadata'), variant: 'secondary' },
+		{ action: 'dat_name', label: () => t('library.bulk.actions.datName', 'Use DAT names'), variant: 'secondary' },
 		{ action: 'compress', label: () => t('library.bulk.actions.compress', 'Compress'), variant: 'secondary' },
 		{ action: 'delete', label: () => t('library.bulk.actions.delete', 'Delete'), variant: 'danger' }
 	];

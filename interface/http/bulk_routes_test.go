@@ -54,6 +54,9 @@ func (bulk *fakeBulk) Compress(_ context.Context, requester identity.Requester, 
 func (bulk *fakeBulk) Rescrape(_ context.Context, requester identity.Requester, selection rom.Selection) (rom.BulkResultDTO, error) {
 	return bulk.result("rescrape", requester, selection)
 }
+func (bulk *fakeBulk) ApplyDATNames(_ context.Context, requester identity.Requester, selection rom.Selection) (rom.BulkResultDTO, error) {
+	return bulk.result("dat names", requester, selection)
+}
 func (bulk *fakeBulk) AddToLibrary(_ context.Context, requester identity.Requester, libraryID string, selection rom.Selection) (rom.BulkResultDTO, error) {
 	return bulk.result("add to "+libraryID, requester, selection)
 }
@@ -128,6 +131,7 @@ func TestBulkActions(t *testing.T) {
 	for _, body := range []string{
 		`{"action":"compress","selection":{"filter":{"search":"mario"},"exclude":["c"]}}`,
 		`{"action":"rescrape","selection":{"rom_ids":["a"]}}`,
+		`{"action":"dat_name","selection":{"rom_ids":["a"]}}`,
 		`{"action":"library_add","library_id":"lib","selection":{"rom_ids":["a"]}}`,
 		`{"action":"library_remove","library_id":"lib","selection":{"rom_ids":["a"]}}`,
 	} {
@@ -143,7 +147,7 @@ func TestBulkActions(t *testing.T) {
 		t.Errorf("preview = %d %s", response.Code, response.Body)
 	}
 	want := []string{
-		"delete by usr_member: a,b", "compress by usr_member:  search mario except c", "rescrape by usr_member: a",
+		"delete by usr_member: a,b", "compress by usr_member:  search mario except c", "rescrape by usr_member: a", "dat names by usr_member: a",
 		"add to lib by usr_member: a", "remove from lib by usr_member: a", "preview by usr_member: a",
 	}
 	if !slices.Equal(bulk.calls, want) {

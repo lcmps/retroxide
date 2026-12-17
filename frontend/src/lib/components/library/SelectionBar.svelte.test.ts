@@ -10,7 +10,7 @@ describe('SelectionBar', () => {
 	it('waits for a pick before offering actions', () => {
 		render(SelectionBar, { props: { count: 0, total: 12, allMatching: false, ...handlers() } });
 		expect(screen.getByText('0 selected')).toBeTruthy();
-		for (const name of ['Download zip', 'Fetch metadata', 'Compress', 'Delete']) {
+		for (const name of ['Download zip', 'Fetch metadata', 'Use DAT names', 'Compress', 'Delete']) {
 			expect((screen.getByRole('button', { name }) as HTMLButtonElement).disabled).toBe(true);
 		}
 		expect(screen.queryByRole('button', { name: 'Clear' })).toBeNull();

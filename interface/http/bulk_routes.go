@@ -87,12 +87,14 @@ func (handler bulkHandler) act(c *gin.Context) {
 		result, err = handler.bulk.Compress(ctx, requester, selection)
 	case "rescrape":
 		result, err = handler.bulk.Rescrape(ctx, requester, selection)
+	case "dat_name":
+		result, err = handler.bulk.ApplyDATNames(ctx, requester, selection)
 	case "library_add":
 		result, err = handler.bulk.AddToLibrary(ctx, requester, input.LibraryID, selection)
 	case "library_remove":
 		result, err = handler.bulk.RemoveFromLibrary(ctx, requester, input.LibraryID, selection)
 	default:
-		err = fault.Validation("action must be delete, compress, rescrape, library_add or library_remove")
+		err = fault.Validation("action must be delete, compress, rescrape, dat_name, library_add or library_remove")
 	}
 	respondJSON(c, http.StatusOK, result, err)
 }
