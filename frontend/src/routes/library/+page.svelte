@@ -171,6 +171,7 @@
 			<label class="library-filter">
 				<span class="visually-hidden">{t('library.verification.label', 'Verification')}</span>
 				<select
+					class:active={Boolean(verification)}
 					value={verification ?? ''}
 					title={t('library.verification.label', 'Verification')}
 					onchange={(event) => changeVerification(event.currentTarget.value)}
@@ -296,20 +297,26 @@
 		gap: 0.4rem;
 	}
 
+	/* Drawn like the sort buttons beside it. */
 	.library-filter select {
-		min-height: 2.4rem;
-		padding: 0.4rem 0.6rem;
-		border: 2px solid var(--pixel-border-strong);
+		min-height: 2.25rem;
+		padding: 0.35rem 0.5rem;
+		border: 2px solid var(--pixel-border);
 		border-radius: 0.4rem;
-		background: var(--pixel-panel);
-		color: var(--pixel-text);
-		font: inherit;
+		background: transparent;
+		color: var(--pixel-muted);
 		font-size: 0.55rem;
+		cursor: pointer;
 	}
 
-	.library-filter select:focus-visible {
-		outline: 2px solid var(--pixel-focus);
-		outline-offset: 2px;
+	.library-filter select:hover,
+	.library-filter select.active {
+		border-color: var(--pixel-border-strong);
+		color: var(--pixel-text);
+	}
+
+	.library-filter select.active {
+		background: var(--pixel-panel-strong);
 	}
 
 	.visually-hidden {

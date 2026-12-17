@@ -68,131 +68,152 @@
 	<title>{t('collection.title', 'Collection')} · Retroxide</title>
 </svelte:head>
 
-<section class="page-shell stack" aria-labelledby="collection-title">
-	<div class="heading">
-		<h1 id="collection-title">{t('collection.title', 'Collection')}</h1>
-		<p class="subtitle">
+<section class="page-shell" aria-labelledby="collection-title">
+	<div class="collection-layout stack">
+		<div class="collection-heading">
+			<h1 id="collection-title">{t('collection.title', 'Collection')}</h1>
+			{#if items.length > 0}
+				<p class="collection-total" aria-live="polite">
+					{t('collection.total', '{owned} of {total} titles across {platforms} platforms', { owned, total, platforms: items.length })}
+				</p>
+			{/if}
+		</div>
+		<p class="collection-intro">
 			{admin
 				? t('collection.subtitleAdmin', "How much of each platform's known games the whole library holds, checked against the platform's DAT.")
 				: t('collection.subtitle', "How much of each platform's known games your uploads hold, checked against the platform's DAT.")}
 		</p>
-	</div>
 
-	<fieldset class="filters">
-		<legend class="visually-hidden">{t('collection.filters', 'Filters')}</legend>
-		<label class="field">
-			<span>{t('collection.region', 'Region')}</span>
-			<select bind:value={region}>
-				<option value="">{t('collection.regionAny', 'Any region')}</option>
-				{#each REGIONS as name (name)}
-					<option value={name}>{name}</option>
-				{/each}
-			</select>
-		</label>
-		<div class="flags">
-			<span>{t('collection.include', 'Also count')}</span>
-			{#each HIDDEN_BY_DEFAULT as flag (flag)}
-				<label class="flag">
-					<input type="checkbox" checked={include.includes(flag)} onchange={(event) => toggle(flag, event.currentTarget.checked)} />
-					{flagLabel(flag, t)}
-				</label>
-			{/each}
+		<div class="collection-filters">
+			<label class="collection-filter">
+				<span>{t('collection.region', 'Region')}</span>
+				<select bind:value={region}>
+					<option value="">{t('collection.regionAny', 'Any region')}</option>
+					{#each REGIONS as name (name)}
+						<option value={name}>{name}</option>
+					{/each}
+				</select>
+			</label>
+			<fieldset class="collection-filter collection-flags">
+				<legend>{t('collection.include', 'Also count')}</legend>
+				<div class="collection-flags__options">
+					{#each HIDDEN_BY_DEFAULT as flag (flag)}
+						<label class="collection-flag">
+							<input type="checkbox" checked={include.includes(flag)} onchange={(event) => toggle(flag, event.currentTarget.checked)} />
+							{flagLabel(flag, t)}
+						</label>
+					{/each}
+				</div>
+			</fieldset>
 		</div>
-	</fieldset>
 
-	{#if loading && items.length === 0}
-		<p class="state" role="status">{t('collection.loading', 'Loading...')}</p>
-	{:else if error}
-		<p class="state state--error" role="alert">{error}</p>
-	{:else if items.length === 0}
-		<p class="state" role="status">{t('collection.empty', 'No platform has a DAT yet. DATs are fetched for the platforms of your ROMs, so upload a ROM first.')}</p>
-	{:else}
-		<p class="total" aria-live="polite">
-			{t('collection.total', '{owned} of {total} titles across {platforms} platforms', { owned, total, platforms: items.length })}
-		</p>
-		<CompletenessList {items} {selected} onselect={(platform) => (selected = selected === platform ? undefined : platform)} />
-		{#if selectedItem}
-			<MissingList platform={selectedItem.platform} platformName={selectedItem.platform_name} {filters} />
+		{#if error}
+			<p class="page-state page-state--error" role="alert">{error}</p>
+		{:else if loading && items.length === 0}
+			<p class="page-state" role="status">{t('collection.loading', 'Loading...')}</p>
+		{:else if items.length === 0}
+			<p class="page-state" role="status">{t('collection.empty', 'No platform has a DAT yet. DATs are fetched for the platforms of your ROMs, so upload a ROM first.')}</p>
+		{:else}
+			<CompletenessList {items} {selected} onselect={(platform) => (selected = selected === platform ? undefined : platform)} />
+			{#if selectedItem}
+				<MissingList platform={selectedItem.platform} platformName={selectedItem.platform_name} {filters} />
+			{/if}
 		{/if}
-	{/if}
 
-	{#if admin}
-		<DatFiles onchanged={() => void load()} />
-	{/if}
+		{#if admin}
+			<DatFiles onchanged={() => void load()} />
+		{/if}
+	</div>
 </section>
 
 <style>
 	h1 {
 		margin: 0;
 		font-size: 1.5rem;
-		line-height: 1.35;
 	}
 
-	.heading {
-		display: grid;
-		gap: 0.5rem;
+	/* Centred as a block like the other pages; text inside stays left-aligned. */
+	.collection-layout {
+		width: 100%;
+		max-width: 80rem;
+		margin-inline: auto;
 	}
 
-	.subtitle,
-	.total,
-	.state {
+	.collection-heading {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 1rem;
+	}
+
+	.collection-intro,
+	.collection-total {
 		margin: 0;
 		font-size: 0.55rem;
-		line-height: 1.7;
+		line-height: 1.8;
 		color: var(--pixel-muted);
 	}
 
-	.state--error {
-		color: var(--pixel-danger-text);
-	}
-
-	.filters {
+	.collection-filters {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: end;
-		gap: 1rem 1.5rem;
+		gap: 0.75rem 1rem;
+	}
+
+	.collection-filter {
+		display: grid;
+		gap: 0.4rem;
+		min-width: min(100%, 11rem);
+	}
+
+	.collection-filter > span,
+	.collection-flags legend {
+		padding: 0;
+		font-size: 0.5rem;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		color: var(--pixel-muted);
+	}
+
+	.collection-filter select {
+		font-size: 0.6rem;
+	}
+
+	.collection-flags {
 		margin: 0;
 		padding: 0;
 		border: 0;
 	}
 
-	.field {
-		display: grid;
-		gap: 0.4rem;
-		font-size: 0.55rem;
+	.collection-flags legend {
+		margin-bottom: 0.4rem;
 	}
 
-	.field select {
-		min-height: 2.4rem;
-		padding: 0.4rem 0.6rem;
-		border: 2px solid var(--pixel-border-strong);
-		border-radius: 0.4rem;
-		background: var(--pixel-panel);
-		color: var(--pixel-text);
-		font: inherit;
-	}
-
-	.flags {
+	.collection-flags__options {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 0.5rem 0.9rem;
+		min-height: var(--pixel-control-height);
 		font-size: 0.55rem;
 	}
 
-	.flag {
+	.collection-flag {
 		display: inline-flex;
 		align-items: center;
-		gap: 0.35rem;
+		gap: 0.4rem;
 	}
 
-	.visually-hidden {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		overflow: hidden;
-		clip: rect(0, 0, 0, 0);
-		white-space: nowrap;
+	.page-state {
+		margin: 0;
+		font-size: 0.6rem;
+		color: var(--pixel-muted);
+	}
+
+	.page-state--error {
+		color: var(--pixel-danger-text);
 	}
 
 	@media (max-width: 640px) {

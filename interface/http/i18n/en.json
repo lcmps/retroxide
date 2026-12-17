@@ -948,11 +948,10 @@
   "library.verification.label": "Verification",
   "nav.collection": "Collection",
   "notifications.events.rom.bad_dump": "A ROM file was found to be a bad dump, or not to match its DAT.",
-  "rom.verification.dat": "Checked against {name}",
-  "rom.verification.datVersion": "Checked against {name}, version {version}",
   "rom.verification.disc": "Disc {number}",
-  "rom.verification.game": "DAT game: {game}",
   "rom.verification.title": "Verification",
   "rom.verification.useName": "Use the DAT name",
-  "rom.verification.useNameHint": "Open the editor with the DAT's name as the title; nothing changes until you save"
+  "rom.verification.useNameHint": "Open the editor with the DAT's name as the title; nothing changes until you save",
+  "rom.verification.gameLabel": "DAT game",
+  "rom.verification.datLabel": "Checked against"
 }

@@ -97,30 +97,40 @@
 </section>
 
 <style>
+	.missing {
+		--layout-gap: 1.25rem;
+		min-width: 0;
+		padding: 1.25rem;
+		border: 2px solid var(--pixel-window-border, var(--pixel-border));
+		border-radius: 0.35rem;
+		background: var(--pixel-window, var(--pixel-panel));
+		box-shadow: var(--pixel-window-frame, none);
+	}
+
 	h2 {
 		margin: 0;
-		font-size: 0.8rem;
+		font-size: 0.85rem;
 	}
 
 	.missing__search {
 		display: grid;
 		gap: 0.4rem;
 		max-width: 24rem;
-		font-size: 0.55rem;
+	}
+
+	.missing__search span {
+		font-size: 0.5rem;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		color: var(--pixel-muted);
 	}
 
 	.missing__search input {
-		padding: 0.5rem 0.6rem;
-		border: 2px solid var(--pixel-border-strong);
-		border-radius: 0.4rem;
-		background: var(--pixel-field);
-		color: var(--pixel-text);
-		font: inherit;
+		font-size: 0.6rem;
 	}
 
 	.missing__list {
 		display: grid;
-		gap: 0.25rem;
 		margin: 0;
 		padding: 0;
 		list-style: none;
@@ -131,9 +141,10 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 0.4rem 0.75rem;
-		padding: 0.5rem 0;
-		border-bottom: 1px solid var(--pixel-divider-subtle, var(--pixel-border));
+		padding: 0.45rem 0.5rem;
+		border-bottom: 1px solid var(--pixel-divider-subtle);
 		font-size: 0.55rem;
+		line-height: 1.6;
 	}
 
 	.missing__name {
@@ -151,26 +162,24 @@
 	}
 
 	.tag {
-		padding: 0.2rem 0.4rem;
-		border-radius: 0.3rem;
-		background: var(--pixel-field);
+		padding: 0.15rem 0.4rem;
+		border: 1px solid var(--pixel-border);
+		font-size: 0.45rem;
 		color: var(--pixel-muted);
-		font-size: 0.5rem;
 	}
 
 	.tag--flag {
 		color: var(--pixel-text);
 	}
 
-	.missing__state {
+	.missing__state,
+	.missing__error {
 		margin: 0;
-		font-size: 0.55rem;
+		font-size: 0.6rem;
 		color: var(--pixel-muted);
 	}
 
 	.missing__error {
-		margin: 0;
-		font-size: 0.55rem;
 		color: var(--pixel-danger-text);
 	}
 </style>
