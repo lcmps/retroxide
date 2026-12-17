@@ -12,7 +12,7 @@ vi.mock('#lib/api/client.js', () => client);
 import BulkConfirm from './BulkConfirm.svelte';
 
 function preview(overrides: Partial<BulkPreview> = {}): BulkPreview {
-	return { roms: 3, discs: 4, bytes: 3 * 1024 * 1024, compressible: 2, skipped: 0, ...overrides };
+	return { roms: 3, discs: 4, bytes: 3 * 1024 * 1024, compressible: 2, dat_names: 2, skipped: 0, ...overrides };
 }
 
 const selection = { rom_ids: ['a', 'b', 'c'] };
@@ -34,6 +34,25 @@ describe('BulkConfirm', () => {
 		expect(screen.getByText('Skipped 1: already waiting')).toBeTruthy();
 		expect(client.runBulkAction).toHaveBeenCalledWith('compress', selection);
 		expect(onfinished).toHaveBeenCalledWith('compress', { done: 2, skipped: [{ id: 'c', code: 'already_requested' }] });
+	});
+
+	it('applies DAT names, and says why ROMs were left out', async () => {
+		client.previewSelection.mockResolvedValue(preview());
+		client.runBulkAction.mockResolvedValue({ done: 1, skipped: [{ id: 'b', code: 'not_verified' }, { id: 'c', code: 'already_named' }] });
+		render(BulkConfirm, { props: { open: true, action: 'dat_name', count: 3, selection } });
+		expect(await screen.findByText(/2 ROMs are renamed after the game/)).toBeTruthy();
+		expect(screen.getByRole('heading', { name: 'Name 3 ROMs after their DAT games?' })).toBeTruthy();
+		await fireEvent.click(screen.getByRole('button', { name: 'Use DAT names' }));
+		expect(await screen.findByText('Skipped 1: not verified against a DAT')).toBeTruthy();
+		expect(screen.getByText('Skipped 1: already has its DAT name')).toBeTruthy();
+		expect(client.runBulkAction).toHaveBeenCalledWith('dat_name', selection);
+	});
+
+	it('cannot apply DAT names when none would change', async () => {
+		client.previewSelection.mockResolvedValue(preview({ dat_names: 0 }));
+		render(BulkConfirm, { props: { open: true, action: 'dat_name', count: 3, selection } });
+		expect(await screen.findByText(/None of the selected ROMs has a verified DAT name/)).toBeTruthy();
+		expect((screen.getByRole('button', { name: 'Use DAT names' }) as HTMLButtonElement).disabled).toBe(true);
 	});
 
 	it('cannot compress when nothing can be', async () => {

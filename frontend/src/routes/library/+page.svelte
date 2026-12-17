@@ -110,7 +110,14 @@
 
 	/** Deleted ROMs leave the grid; with everything matching selected, the server chose them. */
 	function finished(action: SelectionBarAction, result: BulkResult): void {
-		if (action !== 'delete' || result.done === 0) return;
+		if (result.done === 0) return;
+		// Renamed ROMs are read again, in their new order.
+		if (action === 'dat_name') {
+			void pager.reset({ platform: selectedPlatform || undefined, q: searchQuery || undefined, sort: sort?.field, order: sort?.order, verification });
+			selection.clear();
+			return;
+		}
+		if (action !== 'delete') return;
 		if (selection.allMatching) {
 			void pager.reset({ platform: selectedPlatform || undefined, q: searchQuery || undefined, sort: sort?.field, order: sort?.order, verification });
 		} else {

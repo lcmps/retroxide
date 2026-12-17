@@ -557,10 +557,17 @@ export type RomSelection =
   | { filter: { search?: string; platform?: string }; exclude?: string[] };
 
 /** What the library can do to many ROMs at once. */
-export type BulkAction = 'delete' | 'compress' | 'rescrape';
+export type BulkAction = 'delete' | 'compress' | 'rescrape' | 'dat_name';
 
 /** Why a bulk action left a ROM out. */
-export type BulkSkipCode = 'not_found' | 'not_compressible' | 'already_requested' | 'not_in_library' | 'failed';
+export type BulkSkipCode =
+  | 'not_found'
+  | 'not_compressible'
+  | 'already_requested'
+  | 'not_in_library'
+  | 'not_verified'
+  | 'already_named'
+  | 'failed';
 
 export type BulkResult = {
   done: number;
@@ -575,6 +582,8 @@ export type BulkPreview = {
   bytes: number;
   /** Discs that can be compressed and are not already waiting to be. */
   compressible: number;
+  /** ROMs applying DAT names would change. */
+  dat_names: number;
   /** Selected ROMs that are gone or not the requester's. */
   skipped: number;
 };

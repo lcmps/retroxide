@@ -63,3 +63,17 @@ func TestPlainTitle(t *testing.T) {
 		}
 	}
 }
+
+func TestRevision(t *testing.T) {
+	for name, want := range map[string]string{
+		"Pocket Quest (USA, Europe) (Rev 1)": "Rev 1",
+		"Racer (Europe) (v1.10)":             "v1.10",
+		"Racer (Europe) (En,Fr) (Rev A)":     "Rev A",
+		"Plain (USA)":                        "",
+		"Virtua (Japan) (Demo)":              "",
+	} {
+		if got := Revision(name); got != want {
+			t.Errorf("Revision(%q) = %q, want %q", name, got, want)
+		}
+	}
+}
