@@ -80,6 +80,9 @@ func expectedTracks(t *testing.T, path string) map[string]string {
 		sum, name, _ := strings.Cut(scanner.Text(), "  ")
 		sums[name] = sum
 	}
+	if err := scanner.Err(); err != nil {
+		t.Fatal(err)
+	}
 	return sums
 }
 

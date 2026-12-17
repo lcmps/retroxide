@@ -150,8 +150,7 @@ func (identifier *Identifier) inTransaction(ctx context.Context, uploadID, romFi
 		return identify(service)
 	})
 	if err != nil {
-		var appError *fault.Error
-		if errors.As(err, &appError) {
+		if _, ok := errors.AsType[*fault.Error](err); ok {
 			return err
 		}
 		return databaseError("identifying ROM transactionally", err)
@@ -240,8 +239,7 @@ func (identifier *Identifier) refuseDuplicateDisc(ctx context.Context, uploadID,
 		return repositories.DeleteUnusedROMFile(ctx, romFileID)
 	})
 	if err != nil {
-		var appError *fault.Error
-		if errors.As(err, &appError) {
+		if _, ok := errors.AsType[*fault.Error](err); ok {
 			return err
 		}
 		return databaseError("refusing a duplicate disc", err)

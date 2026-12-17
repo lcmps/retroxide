@@ -212,11 +212,11 @@ func InferIdentityFromFilename(filename string) romdomain.ROMIdentity {
 }
 
 func splitFilename(filename string) (string, string) {
-	index := strings.LastIndexByte(filename, '.')
-	if index < 0 {
+	base, extension, found := strings.CutLast(filename, ".")
+	if !found {
 		return filename, ""
 	}
-	return filename[:index], filename[index+1:]
+	return base, extension
 }
 
 func inferPlatform(extension string) string {

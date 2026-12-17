@@ -85,7 +85,7 @@ func TestLogoutAndRefreshReplayAreRecorded(t *testing.T) {
 	refreshes := &authTestRefreshRepository{records: map[string]authdomain.RefreshToken{
 		"jti-old": {JTI: "jti-old", UserID: user.ID, ExpiresAt: uint64(time.Now().Add(time.Hour).Unix()), Revoked: true},
 	}}
-	tokens := &authTestTokenService{claims: map[string]AccessClaims{"replayed": {UserID: user.ID, JTI: authStringPointer("jti-old")}}}
+	tokens := &authTestTokenService{claims: map[string]AccessClaims{"replayed": {UserID: user.ID, JTI: new("jti-old")}}}
 	recorded := &recordedEvents{}
 	service := NewSessionService(users, &authTestHasher{}, tokens, refreshes).WithAudit(recorded)
 
@@ -107,7 +107,7 @@ func TestProfileChangesRecordFieldNamesNotSecrets(t *testing.T) {
 	recorded := &recordedEvents{}
 	service.WithAudit(recorded)
 	_, err := service.UpdateProfile(context.Background(), alice, UpdateProfileRequest{
-		Email: ptr("alice2@example.com"), CurrentPassword: "old-password", NewPassword: ptr("brand-new-password"), Theme: ptr("amber"),
+		Email: new("alice2@example.com"), CurrentPassword: "old-password", NewPassword: new("brand-new-password"), Theme: new("amber"),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -125,7 +125,7 @@ func TestProfileChangesRecordFieldNamesNotSecrets(t *testing.T) {
 	}
 
 	// Saving the same preference again changes nothing and records nothing.
-	if _, err := service.UpdateProfile(context.Background(), alice, UpdateProfileRequest{Theme: ptr("amber")}); err != nil {
+	if _, err := service.UpdateProfile(context.Background(), alice, UpdateProfileRequest{Theme: new("amber")}); err != nil {
 		t.Fatal(err)
 	}
 	if len(recorded.events) != 1 {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"testing"
 
 	"github.com/gin-gonic/gin"
@@ -62,10 +63,8 @@ func (service *libraryRouteService) RemoveItem(_ context.Context, requester iden
 	if err := service.owned(requester, libraryID); err != nil {
 		return err
 	}
-	for _, item := range service.items[libraryID] {
-		if item == romID {
-			return nil
-		}
+	if slices.Contains(service.items[libraryID], romID) {
+		return nil
 	}
 	return fault.NotFound()
 }

@@ -3,6 +3,7 @@ package config
 import (
 	"bufio"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -77,9 +78,7 @@ func UpdateFile(path string, values map[string]string, remove []string) error {
 	if err != nil {
 		return err
 	}
-	for key, value := range values {
-		merged[key] = value
-	}
+	maps.Copy(merged, values)
 	for _, key := range remove {
 		delete(merged, key)
 	}
@@ -90,7 +89,10 @@ func UpdateFile(path string, values map[string]string, remove []string) error {
 	slices.Sort(keys)
 	var contents strings.Builder
 	for _, key := range keys {
-		contents.WriteString(key + "=" + strconv.Quote(merged[key]) + "\n")
+		contents.WriteString(key)
+		contents.WriteByte('=')
+		contents.WriteString(strconv.Quote(merged[key]))
+		contents.WriteByte('\n')
 	}
 
 	directory := filepath.Dir(path)

@@ -60,8 +60,8 @@ func TestMigrationGivesEveryExistingROMOneDisc(t *testing.T) {
 		}
 	}
 	for _, upload := range []UploadModel{
-		{ID: "u1", UploaderID: "u", OriginalFilename: "Older.cue", Status: "completed", ROMID: ptr("A")},
-		{ID: "u2", UploaderID: "u", OriginalFilename: "Newer.cue", Status: "completed", ROMID: ptr("A")},
+		{ID: "u1", UploaderID: "u", OriginalFilename: "Older.cue", Status: "completed", ROMID: new("A")},
+		{ID: "u2", UploaderID: "u", OriginalFilename: "Newer.cue", Status: "completed", ROMID: new("A")},
 	} {
 		if err := db.Create(&upload).Error; err != nil {
 			t.Fatal(err)
@@ -85,8 +85,6 @@ func TestMigrationGivesEveryExistingROMOneDisc(t *testing.T) {
 		}
 	}
 }
-
-func ptr(value string) *string { return &value }
 
 func TestSavingAROMKeepsItsDiscAndPrimary(t *testing.T) {
 	repositories, ctx := openTestRepositories(t)

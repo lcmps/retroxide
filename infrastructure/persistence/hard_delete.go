@@ -89,8 +89,7 @@ func (repositories *Repositories) HardDeleteROM(ctx context.Context, romID strin
 		return err
 	})
 	if err != nil {
-		var appError *fault.Error
-		if errors.As(err, &appError) {
+		if _, ok := errors.AsType[*fault.Error](err); ok {
 			return err
 		}
 		return databaseError("hard deleting ROM", err)
@@ -157,8 +156,7 @@ func (repositories *Repositories) HardDeleteROMDisc(ctx context.Context, romID, 
 		return err
 	})
 	if err != nil {
-		var appError *fault.Error
-		if errors.As(err, &appError) {
+		if _, ok := errors.AsType[*fault.Error](err); ok {
 			return err
 		}
 		return databaseError("hard deleting ROM disc", err)

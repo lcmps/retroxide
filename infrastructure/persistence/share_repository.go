@@ -120,8 +120,7 @@ func (repositories *Repositories) RedeemShareLink(ctx context.Context, tokenHash
 		return nil
 	})
 	if err != nil {
-		var appError *fault.Error
-		if errors.As(err, &appError) {
+		if _, ok := errors.AsType[*fault.Error](err); ok {
 			return "", err
 		}
 		return "", databaseError("redeeming share link", err)

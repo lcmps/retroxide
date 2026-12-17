@@ -39,7 +39,7 @@ func (repository *listROMRepository) ListROMsWithFiles(_ context.Context, limit 
 func TestListROMServiceReturnsCursorAtLastIncludedROM(t *testing.T) {
 	repository := &listROMRepository{rows: []romdomain.ROMWithFile{
 		{ROM: romdomain.ROM{ID: "rom-1", Identity: romdomain.ROMIdentity{Title: "One", Platform: "snes"}}, SHA256: "sha-1"},
-		{ROM: romdomain.ROM{ID: "rom-2", Identity: romdomain.ROMIdentity{Title: "Two", Platform: "snes", CoverArtPath: stringPointer("/cover")}}, SHA256: "sha-2"},
+		{ROM: romdomain.ROM{ID: "rom-2", Identity: romdomain.ROMIdentity{Title: "Two", Platform: "snes", CoverArtPath: new("/cover")}}, SHA256: "sha-2"},
 		{ROM: romdomain.ROM{ID: "rom-3", Identity: romdomain.ROMIdentity{Title: "Three", Platform: "nes"}}, SHA256: "sha-3"},
 	}}
 	service := NewListROMService(repository)
@@ -77,10 +77,6 @@ func TestListROMServiceClampsAndSkipsUnidentifiedFalse(t *testing.T) {
 	if repository.limit != 100 {
 		t.Fatalf("repository limit = %d, want 100", repository.limit)
 	}
-}
-
-func stringPointer(value string) *string {
-	return &value
 }
 
 func TestListROMServiceScopesRegularUsersToTheirOwnUploads(t *testing.T) {
@@ -161,7 +157,7 @@ func TestListROMServiceSortedCursorsRoundTripAndAreBoundToTheirOrder(t *testing.
 	for _, request := range []ListRequest{
 		{Limit: 1, Sort: "genre", Cursor: first.NextCursor},                // other direction
 		{Limit: 1, Sort: "title", Order: "desc", Cursor: first.NextCursor}, // other field
-		{Limit: 1, Sort: "genre", Order: "desc", Cursor: stringPointer("rom-1")},
+		{Limit: 1, Sort: "genre", Order: "desc", Cursor: new("rom-1")},
 		{Limit: 1, Sort: "rating"},
 		{Limit: 1, Sort: "title", Order: "sideways"},
 		{Limit: 1, Order: "desc"},
@@ -184,7 +180,7 @@ func TestListROMServiceCountsOnlyOnTheFirstPage(t *testing.T) {
 		t.Fatalf("first page total = %v, counted with %+v", first.Total, repository.counted)
 	}
 	repository.counted = nil
-	later, err := service.List(context.Background(), adminRequester, ListRequest{Limit: 10, Cursor: stringPointer("rom-9")})
+	later, err := service.List(context.Background(), adminRequester, ListRequest{Limit: 10, Cursor: new("rom-9")})
 	if err != nil {
 		t.Fatal(err)
 	}

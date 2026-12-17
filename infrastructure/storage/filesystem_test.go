@@ -54,14 +54,12 @@ func TestStorageConcurrentWritesRemainComplete(t *testing.T) {
 	var workers sync.WaitGroup
 	errors := make(chan error, 8)
 	for range 8 {
-		workers.Add(1)
-		go func() {
-			defer workers.Done()
+		workers.Go(func() {
 			_, err := filesystem.Write(context.Background(), address, content)
 			if err != nil {
 				errors <- err
 			}
-		}()
+		})
 	}
 	workers.Wait()
 	close(errors)

@@ -1064,7 +1064,7 @@ func safeEntryName(name string) bool {
 	if name == "" || strings.HasPrefix(name, "/") || strings.Contains(name, "\\") {
 		return false
 	}
-	for _, segment := range strings.Split(name, "/") {
+	for segment := range strings.SplitSeq(name, "/") {
 		if segment == "" || segment == "." || segment == ".." {
 			return false
 		}
@@ -1184,7 +1184,8 @@ func (service *Service) writeDiscs(ctx context.Context, archive *zipWriter, pref
 		if err != nil {
 			return err
 		}
-		playlist.WriteString(line + "\n")
+		playlist.WriteString(line)
+		playlist.WriteByte('\n')
 	}
 	text := playlist.String()
 	return archive.add(prefix+title+".m3u", int64(len(text)), func(w io.Writer) error {

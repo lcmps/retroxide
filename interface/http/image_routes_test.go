@@ -27,7 +27,7 @@ func (roms *imageTestROMs) OpenCover(_ context.Context, requester identity.Reque
 	if romID != "rom-1" || requester.UserID == "" {
 		return rom.Image{}, fault.NotFound()
 	}
-	return rom.Image{StoredContent: rom.StoredContent{ReadSeekCloser: nopSeekCloser{strings.NewReader(testPNG)}, Size: int64(len(testPNG))}}, nil
+	return rom.Image{ReadSeekCloser: nopSeekCloser{strings.NewReader(testPNG)}, Size: int64(len(testPNG))}, nil
 }
 
 // PlatformCatalog gives the logging test an authenticated API request that succeeds.

@@ -99,8 +99,7 @@ func uploadNamedForDisc(tx *gorm.DB, romID string, disc ROMDiscModel, discs []RO
 }
 
 func asDatabaseError(action string, err error) error {
-	var appError *fault.Error
-	if errors.As(err, &appError) {
+	if _, ok := errors.AsType[*fault.Error](err); ok {
 		return err
 	}
 	return databaseError(action, err)

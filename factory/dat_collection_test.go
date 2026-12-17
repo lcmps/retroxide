@@ -256,7 +256,7 @@ func TestCompletenessSpeed(t *testing.T) {
 	var romModels []persistence.ROMModel
 	var discModels []persistence.ROMDiscModel
 	status := string(datdomain.StatusVerified)
-	for index := 0; index < 5000; index++ {
+	for index := range 5000 {
 		id := fmt.Sprintf("speed%05d", index)
 		game := names[index*3]
 		file := fakeFile("rf_" + id)

@@ -37,14 +37,14 @@ func (tokens *tokenizer) next() (token, error) {
 		if err != nil {
 			return token{}, err
 		}
-		switch {
-		case char == ' ' || char == '\t' || char == '\r' || char == '\n' || char == 0xFEFF:
+		switch char {
+		case ' ', '\t', '\r', '\n', 0xFEFF:
 			continue
-		case char == '(':
+		case '(':
 			return token{kind: tokenOpen}, nil
-		case char == ')':
+		case ')':
 			return token{kind: tokenClose}, nil
-		case char == '"':
+		case '"':
 			return tokens.quoted()
 		default:
 			return tokens.word(char)

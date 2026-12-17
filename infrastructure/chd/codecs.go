@@ -246,7 +246,7 @@ func (cdFLACCodec) decompress(src, dest []byte) error {
 	if err := (deflateCodec{}).decompress(src[used:], subcode); err != nil {
 		return err
 	}
-	for frame := 0; frame < frames; frame++ {
+	for frame := range frames {
 		copy(dest[frame*frameBytes:], sectors[frame*sectorBytes:(frame+1)*sectorBytes])
 		copy(dest[frame*frameBytes+sectorBytes:(frame+1)*frameBytes], subcode[frame*subcodeBytes:])
 	}
