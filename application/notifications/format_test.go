@@ -47,7 +47,7 @@ func sampleEvents() map[string]auditdomain.Event {
 			TargetID: "vol_1", TargetName: "NAS", Details: map[string]any{"name": "NAS"}},
 		"storage.drain_finished": {At: formatAt, ActorKind: auditdomain.ActorSystem, Action: auditdomain.ActionStorageDrainFinished, TargetType: auditdomain.TargetStorage,
 			TargetID: "vol_1", TargetName: "NAS", Details: map[string]any{"name": "NAS", "files": float64(12), "bytes": float64(3 << 30)}},
-		"rom.bad_dump": rom(auditdomain.ActionROMBadDump, map[string]any{"status": "verified", "dat_game": "Chrono Trigger (USA) [b]", "flags": []any{"bad"}, "platform": "snes"}),
+		"rom.bad_dump":      rom(auditdomain.ActionROMBadDump, map[string]any{"status": "verified", "dat_game": "Chrono Trigger (USA) [b]", "flags": []any{"bad"}, "platform": "snes"}),
 		"auth.login_failed": {At: formatAt, ActorKind: auditdomain.ActorAnonymous, Action: auditdomain.ActionLoginFailed, Details: map[string]any{"identifier": "admin"}},
 	}
 }
