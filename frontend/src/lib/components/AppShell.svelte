@@ -59,6 +59,7 @@
 	const translate = useTranslate(i18n);
 	const navLinks = $derived([
 		{ path: "/library" as const, label: translate("nav.library", "Library") },
+		{ path: "/libraries" as const, label: translate("nav.libraries", "Libraries") },
 		{ path: "/collection" as const, label: translate("nav.collection", "Collection") },
 		{ path: "/downloads" as const, label: translate("nav.downloads", "Downloads") },
 		{ path: "/uploads" as const, label: translate("nav.uploads", "Uploads") },

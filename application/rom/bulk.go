@@ -31,6 +31,8 @@ type Selection struct {
 type SelectionFilter struct {
 	Search   *string
 	Platform *string
+	// Library keeps the ROMs in this library, as the library's listing does.
+	Library *string
 }
 
 // SelectionRepository finds the ROMs a filter selects.
@@ -87,7 +89,7 @@ func (service *BulkService) Resolve(ctx context.Context, requester identity.Requ
 		if search := selection.Filter.Search; search != nil && len([]rune(*search)) > maxSearchLength {
 			return nil, fault.Validation("search must be at most 100 characters")
 		}
-		filter := ROMFilter{Search: selection.Filter.Search, Platform: selection.Filter.Platform}
+		filter := ROMFilter{Search: selection.Filter.Search, Platform: selection.Filter.Platform, Library: selection.Filter.Library}
 		if !requester.HasBroadAccess() {
 			filter.UploaderID = &requester.UserID
 		}

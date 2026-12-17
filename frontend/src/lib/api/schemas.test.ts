@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { parseAuditPage, parseBulkDownloadToken, parseBulkPreview, parseBulkResult, parseCancelOutcome, parseJobsPage, parseJobsSummary, parseRomListResponse, parseSessionResponse, parseUploadAcceptedResponse, parseWebhook, parseWebhookDeliveryPage, parseWebhookList, parseWebhookTestResult, parseCompleteness, parseDatListing, parseMissingPage } from './schemas';
+import { parseAuditPage, parseBulkDownloadToken, parseBulkPreview, parseBulkResult, parseCancelOutcome, parseJobsPage, parseJobsSummary, parseRomListResponse, parseSessionResponse, parseUploadAcceptedResponse, parseWebhook, parseWebhookDeliveryPage, parseWebhookList, parseWebhookTestResult, parseCompleteness, parseDatListing, parseMissingPage, parseLibraries } from './schemas';
 
 describe('parseSessionResponse', () => {
 	it('rejects a session payload without a refresh token', () => {
@@ -197,5 +197,16 @@ describe('DAT responses', () => {
 		expect(listing.items[0].error).toBe('cut short');
 		expect(listing.missing[0].libretro).toBe(false);
 		expect(() => parseDatListing({ items: [], missing: [] })).toThrow();
+	});
+});
+
+describe('parseLibraries', () => {
+	it('reads libraries, counting none for a server without counts', () => {
+		expect(parseLibraries([{ library_id: 'lib_a', name: 'A', rom_count: 3 }, { library_id: 'lib_b', name: 'B' }])).toEqual([
+			{ library_id: 'lib_a', name: 'A', rom_count: 3 },
+			{ library_id: 'lib_b', name: 'B', rom_count: 0 }
+		]);
+		expect(() => parseLibraries({})).toThrow();
+		expect(() => parseLibraries([{ name: 'no id' }])).toThrow();
 	});
 });

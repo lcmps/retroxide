@@ -21,6 +21,21 @@ func registerLibraryRoutes(api *gin.RouterGroup, service libraries.API) {
 	group.GET("/:library_id", handler.get)
 	group.POST("/:library_id/item", handler.addItem)
 	group.DELETE("/:library_id/item/:rom_id", handler.removeItem)
+	group.PATCH("/:library_id", handler.rename)
+	group.DELETE("/:library_id", handler.remove)
+}
+
+func (handler libraryHandler) rename(c *gin.Context) {
+	var input libraries.RenameLibraryRequest
+	if !bindJSON(c, &input) {
+		return
+	}
+	renamed, err := handler.libraries.Rename(c.Request.Context(), requesterFromContext(c), c.Param("library_id"), input.Name)
+	respondJSON(c, http.StatusOK, renamed, err)
+}
+
+func (handler libraryHandler) remove(c *gin.Context) {
+	respondNoContent(c, handler.libraries.Delete(c.Request.Context(), requesterFromContext(c), c.Param("library_id")))
 }
 
 func (handler libraryHandler) list(c *gin.Context) {

@@ -68,6 +68,32 @@ func (repository *testLibraryRepository) RemoveLibraryItem(_ context.Context, li
 	return true, nil
 }
 
+func (repository *testLibraryRepository) CountLibraryROMs(_ context.Context, libraryIDs []string, uploaderID *string) (map[string]int, error) {
+	counts := map[string]int{}
+	for key := range repository.items {
+		libraryID, romID, _ := strings.Cut(key, ":")
+		if uploaderID != nil && repository.roms[romID].UploaderID != *uploaderID {
+			continue
+		}
+		counts[libraryID]++
+	}
+	return counts, nil
+}
+
+func (repository *testLibraryRepository) RenameLibrary(_ context.Context, libraryID, name string) error {
+	for index := range repository.libraries {
+		if repository.libraries[index].ID == libraryID {
+			repository.libraries[index].Name = name
+		}
+	}
+	return nil
+}
+
+func (repository *testLibraryRepository) DeleteLibrary(_ context.Context, libraryID string) error {
+	repository.libraries = slices.DeleteFunc(repository.libraries, func(library librariesdomain.Library) bool { return library.ID == libraryID })
+	return nil
+}
+
 type testLibraryROMRepository struct {
 	roms map[string]romdomain.ROM
 }
@@ -184,5 +210,38 @@ func TestLibraryServiceAddItemRequiresAccessToTheROM(t *testing.T) {
 	}
 	if len(repository.items) != 1 || !repository.items["lib-1:rom-mine"] {
 		t.Fatalf("library items = %v, want only rom-mine", repository.items)
+	}
+}
+
+func TestLibraryServiceRenamesAndDeletesOnlyItsOwnersLibraries(t *testing.T) {
+	repository := &testLibraryRepository{
+		libraries: []librariesdomain.Library{{ID: "lib-1", UserID: "user-1", Name: "One"}},
+		items:     map[string]bool{"lib-1:rom-a": true, "lib-1:rom-b": true},
+		roms:      map[string]romdomain.ROM{"rom-a": ownedROM("rom-a", "user-1"), "rom-b": ownedROM("rom-b", "user-2")},
+	}
+	service := NewService(repository, testLibraryROMRepository{})
+	ctx := context.Background()
+	owner := identity.Requester{UserID: "user-1", Role: identity.RoleUser}
+	other := identity.Requester{UserID: "user-2", Role: identity.RoleUser}
+
+	listed, err := service.List(ctx, owner)
+	if err != nil || len(listed) != 1 || listed[0].ROMCount != 1 {
+		t.Fatalf("List() = %+v, %v; want one ROM counted, the other user's left out", listed, err)
+	}
+	if _, err := service.Rename(ctx, other, "lib-1", "Mine"); !fault.IsCode(err, fault.CodeNotFound) {
+		t.Errorf("Rename() by another user = %v, want not found", err)
+	}
+	if _, err := service.Rename(ctx, owner, "lib-1", "   "); !fault.IsCode(err, fault.CodeValidation) {
+		t.Errorf("Rename() to blank = %v, want validation", err)
+	}
+	renamed, err := service.Rename(ctx, owner, "lib-1", "  RPGs ")
+	if err != nil || renamed.Name != "RPGs" || renamed.ROMCount != 1 || repository.libraries[0].Name != "RPGs" {
+		t.Fatalf("Rename() = %+v, %v", renamed, err)
+	}
+	if err := service.Delete(ctx, other, "lib-1"); !fault.IsCode(err, fault.CodeNotFound) {
+		t.Errorf("Delete() by another user = %v, want not found", err)
+	}
+	if err := service.Delete(ctx, owner, "lib-1"); err != nil || len(repository.libraries) != 0 {
+		t.Fatalf("Delete() = %v, libraries %+v", err, repository.libraries)
 	}
 }

@@ -1,7 +1,7 @@
 import type { BulkResult, BulkSkipCode, RomSelection } from '#lib/api/types.js';
 
-/** The library's search and platform, which "select all matching" stands for. */
-export type LibraryFilter = { search?: string; platform?: string };
+/** The library's search, platform and library, which "select all matching" stands for. */
+export type LibraryFilter = { search?: string; platform?: string; library?: string };
 
 /** The most ROMs one bulk action may cover; the server refuses more. */
 export const MAX_BULK_ROMS = 5000;
@@ -82,6 +82,7 @@ export class LibrarySelection {
 		const cleaned: LibraryFilter = {};
 		if (filter.search) cleaned.search = filter.search;
 		if (filter.platform) cleaned.platform = filter.platform;
+		if (filter.library) cleaned.library = filter.library;
 		return this.ids.size > 0 ? { filter: cleaned, exclude: [...this.ids] } : { filter: cleaned };
 	}
 }
