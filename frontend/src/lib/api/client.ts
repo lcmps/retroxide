@@ -1,6 +1,7 @@
 import { browser } from '$app/env';
 
 import type {
+  Library,
   Webhook,
   WebhookDeliveryPage,
   WebhookInput,
@@ -79,7 +80,9 @@ import {
   parseCompleteness,
   parseDatFile,
   parseDatListing,
-  parseMissingPage
+  parseMissingPage,
+  parseLibrary,
+  parseLibraries
 } from './schemas';
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '/api/v1').replace(/\/$/, '');
@@ -458,6 +461,8 @@ export type RomListFilters = {
   order?: RomSortOrder;
   /** A verification status, or pending (not checked) or flagged (a flagged game). */
   verification?: DatStatus | 'flagged';
+  /** A library's ID, keeping the ROMs in it. */
+  library?: string;
 };
 
 export function listRoms(limit = 10, cursor?: string, filters: RomListFilters = {}): Promise<RomListResponse> {
@@ -477,6 +482,9 @@ export function listRoms(limit = 10, cursor?: string, filters: RomListFilters = 
   }
   if (filters.verification) {
     params.set('verification', filters.verification);
+  }
+  if (filters.library) {
+    params.set('library', filters.library);
   }
 
   return requestJson<unknown>(`/rom?${params.toString()}`, { withAuth: true }).then(parseRomListResponse);
@@ -636,14 +644,46 @@ export function clearFailedJobs(kind: JobKind): Promise<number> {
   return requestJson<unknown>(`/jobs/failed?kind=${kind}`, { method: 'DELETE', withAuth: true }).then(parseCount);
 }
 
-/** Deletes, compresses or fetches metadata again for many ROMs, and reports what was done. */
-export function runBulkAction(action: BulkAction, selection: RomSelection): Promise<BulkResult> {
+/**
+ * Runs a bulk action on many ROMs and reports what was done; adding to or removing from a library
+ * names the library.
+ */
+export function runBulkAction(action: BulkAction, selection: RomSelection, libraryId?: string): Promise<BulkResult> {
   return requestJson<unknown>('/rom/bulk', {
     method: 'POST',
     withAuth: true,
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action, selection })
+    body: JSON.stringify(libraryId ? { action, selection, library_id: libraryId } : { action, selection })
   }).then(parseBulkResult);
+}
+
+/** The signed-in user's libraries (everyone's, for administrators), by name. */
+export async function listLibraries(): Promise<Library[]> {
+  const libraries = await requestJson<unknown>('/library', { withAuth: true }).then(parseLibraries);
+  return libraries.sort((a, b) => a.name.localeCompare(b.name) || a.library_id.localeCompare(b.library_id));
+}
+
+export function createLibrary(name: string): Promise<Library> {
+  return requestJson<unknown>('/library', {
+    method: 'POST',
+    withAuth: true,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name })
+  }).then(parseLibrary);
+}
+
+export function renameLibrary(libraryId: string, name: string): Promise<Library> {
+  return requestJson<unknown>(`/library/${encodeURIComponent(libraryId)}`, {
+    method: 'PATCH',
+    withAuth: true,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name })
+  }).then(parseLibrary);
+}
+
+/** Deletes a library; its ROMs stay in the catalog. */
+export function deleteLibrary(libraryId: string): Promise<void> {
+  return requestNoContent(`/library/${encodeURIComponent(libraryId)}`, { method: 'DELETE', withAuth: true });
 }
 
 /** Reports how many ROMs and discs a selection covers, and their size. */
@@ -1222,4 +1262,15 @@ export function getMissingGames(platform: string, filters: CompletenessFilters &
   if (filters.cursor) params.set('cursor', filters.cursor);
   if (filters.limit) params.set('limit', String(filters.limit));
   return requestJson<unknown>(`/dat/missing?${params}`, { withAuth: true }).then(parseMissingPage);
+}
+
+/** A platform's whole missing list, with the same filters and search as the list, as a CSV file. */
+export async function downloadMissingCsv(platform: string, filters: CompletenessFilters & { q?: string } = {}): Promise<{ blob: Blob; filename: string }> {
+  const params = completenessParams(filters);
+  params.set('platform', platform);
+  if (filters.q) params.set('q', filters.q);
+  const response = await requestResponse(`/dat/missing.csv?${params}`, { withAuth: true, headers: { Accept: 'text/csv' } });
+  const disposition = response.headers.get('Content-Disposition') ?? '';
+  const filename = /filename="([^"]+)"/.exec(disposition)?.[1] ?? `retroxide-missing-${platform}.csv`;
+  return { blob: await response.blob(), filename };
 }

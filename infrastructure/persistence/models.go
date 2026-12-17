@@ -181,6 +181,8 @@ type UserModel struct {
 	Font *string `gorm:"column:font;size:16"`
 	// Theme is the user's chosen interface colour theme; nil uses the application default.
 	Theme *string `gorm:"column:theme;size:16"`
+	// CoverBadges is whether library covers show the verification badge; nil is on.
+	CoverBadges *bool `gorm:"column:cover_badges"`
 }
 
 func (UserModel) TableName() string { return "user" }

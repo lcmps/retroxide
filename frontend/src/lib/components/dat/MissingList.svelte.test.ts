@@ -1,8 +1,10 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const client = vi.hoisted(() => ({ getMissingGames: vi.fn() }));
+const client = vi.hoisted(() => ({ getMissingGames: vi.fn(), downloadMissingCsv: vi.fn() }));
 vi.mock('#lib/api/client.js', () => client);
+const save = vi.hoisted(() => ({ saveFile: vi.fn() }));
+vi.mock('#lib/helpers/save.js', () => save);
 
 import MissingList from './MissingList.svelte';
 
@@ -39,5 +41,33 @@ describe('MissingList', () => {
 		await fireEvent.input(screen.getByLabelText('Search titles'), { target: { value: 'zel' } });
 		await waitFor(() => expect(client.getMissingGames).toHaveBeenLastCalledWith('psx', { q: 'zel', cursor: undefined, limit: 50 }));
 		expect(await screen.findByText('No missing title matches.')).toBeTruthy();
+	});
+
+	it('exports the whole list with the filters and search shown', async () => {
+		client.getMissingGames.mockResolvedValue({
+			platform: 'psx',
+			dat,
+			next_cursor: 'Alpha (USA)',
+			items: [{ title: 'Alpha (USA)', games: [{ name: 'Alpha (USA)', regions: ['USA'], flags: [] }] }]
+		});
+		const blob = new Blob(['title\n']);
+		client.downloadMissingCsv.mockResolvedValue({ blob, filename: 'retroxide-missing-psx-2026-12-17.csv' });
+		render(MissingList, { platform: 'psx', platformName: 'PlayStation', filters: { region: 'USA' } });
+		const button = (await screen.findByRole('button', { name: 'Export CSV' })) as HTMLButtonElement;
+		await waitFor(() => expect(button.disabled).toBe(false));
+		await fireEvent.click(button);
+		await waitFor(() => expect(save.saveFile).toHaveBeenCalledWith(blob, 'retroxide-missing-psx-2026-12-17.csv'));
+		expect(client.downloadMissingCsv).toHaveBeenCalledWith('psx', { region: 'USA', q: undefined });
+	});
+
+	it('says when the export fails', async () => {
+		client.getMissingGames.mockResolvedValue({ platform: 'psx', dat, next_cursor: null, items: [{ title: 'Alpha (USA)', games: [] }] });
+		client.downloadMissingCsv.mockRejectedValue(new Error('offline'));
+		render(MissingList, { platform: 'psx', platformName: 'PlayStation', filters: {} });
+		const button = (await screen.findByRole('button', { name: 'Export CSV' })) as HTMLButtonElement;
+		await waitFor(() => expect(button.disabled).toBe(false));
+		await fireEvent.click(button);
+		expect(await screen.findByRole('alert')).toBeTruthy();
+		expect(save.saveFile).not.toHaveBeenCalled();
 	});
 });

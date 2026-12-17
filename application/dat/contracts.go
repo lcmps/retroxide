@@ -43,8 +43,10 @@ type Match struct {
 	GameID    int64
 	GameName  string
 	GameFlags []datdomain.Flag
-	Disc      int
-	Entry     datdomain.Entry
+	// Regions are the game's regions, as the DAT names them.
+	Regions []string
+	Disc    int
+	Entry   datdomain.Entry
 }
 
 // Track is one track of a disc, as stored.
@@ -58,12 +60,15 @@ type Track struct {
 
 // VerifiableFile is what verifying a ROM file needs to know about it.
 type VerifiableFile struct {
-	ID          string
-	ROMID       string
-	ROMTitle    string
-	Platform    string
-	Format      string
-	StoragePath string
+	ID       string
+	ROMID    string
+	ROMTitle string
+	// IdentifiedBy is how the ROM was identified; only a ROM named from its filename is renamed
+	// from its DAT.
+	IdentifiedBy string
+	Platform     string
+	Format       string
+	StoragePath  string
 	// Filename is the name the file was uploaded with, or its disc's name.
 	Filename string
 	Size     int64
@@ -79,6 +84,15 @@ type VerifiableFile struct {
 	Flags  []datdomain.Flag
 }
 
+// DATIdentity is what a DAT says a ROM is.
+type DATIdentity struct {
+	Platform string
+	Title    string
+	// Region is empty when the DAT names none; the ROM's region is then kept.
+	Region     string
+	Confidence uint8
+}
+
 // Verification is the outcome of checking one ROM file.
 type Verification struct {
 	ROMFileID string
@@ -87,6 +101,8 @@ type Verification struct {
 	Flags     []datdomain.Flag
 	DATFileID int64
 	At        time.Time
+	// Regions are the matched game's regions; they are not stored with the result.
+	Regions []string
 	// HeaderlessSHA1 and HeaderlessCRC32 are stored when not empty.
 	HeaderlessSHA1  string
 	HeaderlessCRC32 string
@@ -125,6 +141,12 @@ type Repository interface {
 	FindEntriesByCRC(ctx context.Context, fileID int64, crc32 string, size int64) ([]Match, error)
 	// GameEntries lists a game's files.
 	GameEntries(ctx context.Context, gameID int64) ([]datdomain.Entry, error)
+	// IdentifyROMFromDAT names a ROM after its DAT game: its platform, title and, when known, its
+	// region, marking it identified by the DAT. Only a ROM still identified by its filename
+	// changes, so an edit or a metadata fetch made meanwhile is kept; it reports whether it did.
+	IdentifyROMFromDAT(ctx context.Context, romID string, identity DATIdentity) (bool, error)
+	// ROMFileIDs lists the files of a ROM: one, or one per disc.
+	ROMFileIDs(ctx context.Context, romID string) ([]string, error)
 
 	// VerifiableFile loads a ROM file with its platform and tracks; nil when it has no ROM.
 	VerifiableFile(ctx context.Context, romFileID string) (*VerifiableFile, error)

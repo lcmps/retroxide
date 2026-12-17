@@ -31,6 +31,8 @@ type Selection struct {
 type SelectionFilter struct {
 	Search   *string
 	Platform *string
+	// Library keeps the ROMs in this library, as the library's listing does.
+	Library *string
 }
 
 // SelectionRepository finds the ROMs a filter selects.
@@ -55,6 +57,7 @@ type BulkAPI interface {
 	Delete(ctx context.Context, requester identity.Requester, selection Selection) (BulkResultDTO, error)
 	Compress(ctx context.Context, requester identity.Requester, selection Selection) (BulkResultDTO, error)
 	Rescrape(ctx context.Context, requester identity.Requester, selection Selection) (BulkResultDTO, error)
+	ApplyDATNames(ctx context.Context, requester identity.Requester, selection Selection) (BulkResultDTO, error)
 	AddToLibrary(ctx context.Context, requester identity.Requester, libraryID string, selection Selection) (BulkResultDTO, error)
 	RemoveFromLibrary(ctx context.Context, requester identity.Requester, libraryID string, selection Selection) (BulkResultDTO, error)
 	Download(ctx context.Context, requester identity.Requester, selection Selection) (DownloadOutput, error)
@@ -86,7 +89,7 @@ func (service *BulkService) Resolve(ctx context.Context, requester identity.Requ
 		if search := selection.Filter.Search; search != nil && len([]rune(*search)) > maxSearchLength {
 			return nil, fault.Validation("search must be at most 100 characters")
 		}
-		filter := ROMFilter{Search: selection.Filter.Search, Platform: selection.Filter.Platform}
+		filter := ROMFilter{Search: selection.Filter.Search, Platform: selection.Filter.Platform, Library: selection.Filter.Library}
 		if !requester.HasBroadAccess() {
 			filter.UploaderID = &requester.UserID
 		}
@@ -122,6 +125,10 @@ const (
 	SkipNotCompressible  = "not_compressible"
 	SkipAlreadyRequested = "already_requested"
 	SkipNotInLibrary     = "not_in_library"
+	// SkipNotVerified is a ROM with no disc verified against its DAT, so no DAT name to apply.
+	SkipNotVerified = "not_verified"
+	// SkipAlreadyNamed is a ROM that already carries its DAT game's name.
+	SkipAlreadyNamed = "already_named"
 	// SkipFailed is any other error; it is logged, and the response does not say what it was.
 	SkipFailed = "failed"
 )
@@ -263,6 +270,17 @@ func (service *BulkService) Compress(ctx context.Context, requester identity.Req
 	return result, err
 }
 
+// ApplyDATNames names each selected ROM after the DAT game it was verified as, as the ROM page's
+// "Use the DAT name" does, but saved at once.
+func (service *BulkService) ApplyDATNames(ctx context.Context, requester identity.Requester, selection Selection) (BulkResultDTO, error) {
+	if service.roms.verifications == nil {
+		return BulkResultDTO{}, fault.Validation("this server does not check ROMs against DATs")
+	}
+	return service.each(ctx, requester, "dat_name", selection, func(romID string) (string, error) {
+		return service.roms.ApplyDATName(ctx, requester, romID)
+	})
+}
+
 // AddToLibrary adds the selected ROMs to a library the requester may change; ROMs already in it
 // count as added.
 func (service *BulkService) AddToLibrary(ctx context.Context, requester identity.Requester, libraryID string, selection Selection) (BulkResultDTO, error) {
@@ -309,6 +327,8 @@ type BulkPreviewDTO struct {
 	Bytes uint64 `json:"bytes"`
 	// Compressible counts the discs that can be compressed and are not already waiting to be.
 	Compressible int `json:"compressible"`
+	// DATNames counts the ROMs applying DAT names would change.
+	DATNames int `json:"dat_names"`
 	// Skipped counts selected ROMs the requester cannot see, or that are gone.
 	Skipped int `json:"skipped"`
 }
@@ -324,7 +344,7 @@ func (service *BulkService) Preview(ctx context.Context, requester identity.Requ
 		if err := ctx.Err(); err != nil {
 			return BulkPreviewDTO{}, err
 		}
-		_, subjects, err := service.roms.downloadSubjects(ctx, requester, id)
+		rom, subjects, err := service.roms.downloadSubjects(ctx, requester, id)
 		if fault.IsCode(err, fault.CodeNotFound) {
 			preview.Skipped++
 			continue
@@ -333,6 +353,11 @@ func (service *BulkService) Preview(ctx context.Context, requester identity.Requ
 			return BulkPreviewDTO{}, err
 		}
 		preview.ROMs++
+		if _, code, err := service.roms.datNamed(ctx, *rom, subjects); err != nil {
+			return BulkPreviewDTO{}, err
+		} else if code == "" {
+			preview.DATNames++
+		}
 		preview.Discs += len(subjects)
 		for _, subject := range subjects {
 			preview.Bytes += subject.file.Size

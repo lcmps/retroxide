@@ -162,6 +162,14 @@ func (repositories *Repositories) filteredROMs(ctx context.Context, filter rom.R
 			query = query.Where(discs+"vf.dat_status = ?)", *filter.Verification)
 		}
 	}
+	if filter.Library != nil && *filter.Library != "" {
+		in := "EXISTS (SELECT 1 FROM library_item AS li JOIN library AS l ON l.id = li.library_id WHERE li.rom_id = r.id AND li.library_id = ?"
+		if filter.UploaderID != nil {
+			query = query.Where(in+" AND l.user_id = ?)", *filter.Library, *filter.UploaderID)
+		} else {
+			query = query.Where(in+")", *filter.Library)
+		}
+	}
 	return query
 }
 

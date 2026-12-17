@@ -1,4 +1,4 @@
-import type { AuditEvent, BulkPreview, BulkResult, BulkSkipCode, AuditPage, CancelOutcome, JobItem, JobKind, JobsPage, JobState, JobsSummary, RomListResponse, SessionResponse, UploadAcceptedResponse, Webhook, WebhookDelivery, WebhookDeliveryPage, WebhookTestResult, StorageHistoryPoint, StorageSnapshot, StorageVolume, DatFile, DatFlag, DatListing, DatStatus, DatSummary, MissingPage, PlatformCompleteness } from './types';
+import type { AuditEvent, BulkPreview, BulkResult, BulkSkipCode, AuditPage, CancelOutcome, JobItem, JobKind, JobsPage, JobState, JobsSummary, RomListResponse, SessionResponse, UploadAcceptedResponse, Webhook, WebhookDelivery, WebhookDeliveryPage, WebhookTestResult, StorageHistoryPoint, StorageSnapshot, StorageVolume, DatFile, DatFlag, DatListing, DatStatus, DatSummary, MissingPage, PlatformCompleteness, Library } from './types';
 
 function asRecord(value: unknown): Record<string, unknown> | null {
 	return value && typeof value === 'object' && !Array.isArray(value)
@@ -143,7 +143,7 @@ export function parseCount(value: unknown): number {
 	return count;
 }
 
-const BULK_SKIP_CODES: readonly BulkSkipCode[] = ['not_found', 'not_compressible', 'already_requested', 'not_in_library', 'failed'];
+const BULK_SKIP_CODES: readonly BulkSkipCode[] = ['not_found', 'not_compressible', 'already_requested', 'not_in_library', 'not_verified', 'already_named', 'failed'];
 
 function isCount(value: unknown): value is number {
 	return typeof value === 'number' && Number.isInteger(value) && value >= 0;
@@ -167,11 +167,14 @@ export function parseBulkPreview(value: unknown): BulkPreview {
 	if (!payload || ![payload.roms, payload.discs, payload.bytes, payload.compressible, payload.skipped].every(isCount)) {
 		throw new Error('Invalid bulk preview');
 	}
+	// Servers before DAT names leave it out.
+	const datNames = isCount(payload.dat_names) ? payload.dat_names : 0;
 	return {
 		roms: payload.roms as number,
 		discs: payload.discs as number,
 		bytes: payload.bytes as number,
 		compressible: payload.compressible as number,
+		dat_names: datNames,
 		skipped: payload.skipped as number
 	};
 }
@@ -428,4 +431,16 @@ export function parseMissingPage(value: unknown): MissingPage {
 		};
 	});
 	return { platform: payload.platform, dat: parseDatSummary(payload.dat, 'Invalid missing games response'), items, next_cursor: payload.next_cursor };
+}
+
+export function parseLibrary(value: unknown): Library {
+	const payload = asRecord(value);
+	if (!payload || typeof payload.library_id !== 'string' || typeof payload.name !== 'string') throw new Error('Invalid library response');
+	// Servers before counts leave rom_count out.
+	return { library_id: payload.library_id, name: payload.name, rom_count: isCount(payload.rom_count) ? payload.rom_count : 0 };
+}
+
+export function parseLibraries(value: unknown): Library[] {
+	if (!Array.isArray(value)) throw new Error('Invalid libraries response');
+	return value.map(parseLibrary);
 }

@@ -49,3 +49,31 @@ func TestDiscsAndRegions(t *testing.T) {
 		t.Errorf("stored flags = %q", stored)
 	}
 }
+
+func TestPlainTitle(t *testing.T) {
+	for name, want := range map[string]string{
+		"Final Fantasy VII (USA) (Disc 1)":       "Final Fantasy VII",
+		"Pocket Quest (USA, Europe) (Rev 1) [b]": "Pocket Quest",
+		"Super Game  (Japan)  [T-En by Group]":   "Super Game",
+		"(Unl)":                                  "(Unl)",
+		"Plain":                                  "Plain",
+	} {
+		if got := PlainTitle(name); got != want {
+			t.Errorf("PlainTitle(%q) = %q, want %q", name, got, want)
+		}
+	}
+}
+
+func TestRevision(t *testing.T) {
+	for name, want := range map[string]string{
+		"Pocket Quest (USA, Europe) (Rev 1)": "Rev 1",
+		"Racer (Europe) (v1.10)":             "v1.10",
+		"Racer (Europe) (En,Fr) (Rev A)":     "Rev A",
+		"Plain (USA)":                        "",
+		"Virtua (Japan) (Demo)":              "",
+	} {
+		if got := Revision(name); got != want {
+			t.Errorf("Revision(%q) = %q, want %q", name, got, want)
+		}
+	}
+}

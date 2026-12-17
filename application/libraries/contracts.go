@@ -17,6 +17,11 @@ type Repository interface {
 	ListLibraryROMs(ctx context.Context, libraryID string) ([]romdomain.ROMWithFile, error)
 	AddLibraryItem(context.Context, string, string) error
 	RemoveLibraryItem(context.Context, string, string) (bool, error)
+	// CountLibraryROMs counts the ROMs in each library; a non-nil uploaderID counts only theirs.
+	CountLibraryROMs(ctx context.Context, libraryIDs []string, uploaderID *string) (map[string]int, error)
+	RenameLibrary(ctx context.Context, libraryID, name string) error
+	// DeleteLibrary removes the library and its items; the ROMs stay.
+	DeleteLibrary(ctx context.Context, libraryID string) error
 }
 
 type ROMReader interface {
@@ -29,4 +34,6 @@ type API interface {
 	Get(context.Context, identity.Requester, string) (LibraryDetailDTO, error)
 	AddItem(context.Context, identity.Requester, string, string) error
 	RemoveItem(context.Context, identity.Requester, string, string) error
+	Rename(ctx context.Context, requester identity.Requester, libraryID, name string) (LibraryDTO, error)
+	Delete(ctx context.Context, requester identity.Requester, libraryID string) error
 }

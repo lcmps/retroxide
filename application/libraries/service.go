@@ -26,27 +26,32 @@ func (service *Service) List(ctx context.Context, requester identity.Requester) 
 	if err != nil {
 		return nil, err
 	}
+	ids := make([]string, len(libraries))
+	for index, library := range libraries {
+		ids[index] = library.ID
+	}
+	counts, err := service.libraries.CountLibraryROMs(ctx, ids, ownerFilter(requester))
+	if err != nil {
+		return nil, err
+	}
 	result := make([]LibraryDTO, 0, len(libraries))
 	for _, library := range libraries {
-		result = append(result, LibraryDTO{LibraryID: library.ID, Name: library.Name})
+		result = append(result, LibraryDTO{LibraryID: library.ID, Name: library.Name, ROMCount: counts[library.ID]})
 	}
 	return result, nil
 }
 
 func (service *Service) Create(ctx context.Context, requester identity.Requester, name string) (LibraryDTO, error) {
-	if err := ValidateName(name); err != nil {
+	name, err := cleanName(name)
+	if err != nil {
 		return LibraryDTO{}, err
-	}
-	name = strings.TrimSpace(name)
-	if name == "" {
-		return LibraryDTO{}, fault.Validation("library name cannot be empty")
 	}
 	libraryID, err := id.New("lib")
 	if err != nil {
 		return LibraryDTO{}, fault.Internal(err)
 	}
 	library := librariesdomain.Library{ID: libraryID, UserID: requester.UserID, Name: name}
-	if err := service.libraries.SaveLibrary(ctx, library); err != nil {
+	if err = service.libraries.SaveLibrary(ctx, library); err != nil {
 		return LibraryDTO{}, err
 	}
 	return LibraryDTO{LibraryID: library.ID, Name: library.Name}, nil
@@ -74,6 +79,33 @@ func (service *Service) Get(ctx context.Context, requester identity.Requester, l
 		detail.Items = append(detail.Items, rom.Summarize(row, nil))
 	}
 	return detail, nil
+}
+
+// Rename names the library name; libraries others can't see are not found.
+func (service *Service) Rename(ctx context.Context, requester identity.Requester, libraryID, name string) (LibraryDTO, error) {
+	name, err := cleanName(name)
+	if err != nil {
+		return LibraryDTO{}, err
+	}
+	if err := service.Accessible(ctx, requester, libraryID); err != nil {
+		return LibraryDTO{}, err
+	}
+	if err := service.libraries.RenameLibrary(ctx, libraryID, name); err != nil {
+		return LibraryDTO{}, err
+	}
+	counts, err := service.libraries.CountLibraryROMs(ctx, []string{libraryID}, ownerFilter(requester))
+	if err != nil {
+		return LibraryDTO{}, err
+	}
+	return LibraryDTO{LibraryID: libraryID, Name: name, ROMCount: counts[libraryID]}, nil
+}
+
+// Delete removes the library; its ROMs stay in the catalog.
+func (service *Service) Delete(ctx context.Context, requester identity.Requester, libraryID string) error {
+	if err := service.Accessible(ctx, requester, libraryID); err != nil {
+		return err
+	}
+	return service.libraries.DeleteLibrary(ctx, libraryID)
 }
 
 // Accessible reports not found unless requester may change the library.
@@ -125,6 +157,15 @@ func (service *Service) RemoveItem(ctx context.Context, requester identity.Reque
 }
 
 const MaxNameLength = 255
+
+// cleanName trims name and checks it.
+func cleanName(name string) (string, error) {
+	name = strings.TrimSpace(name)
+	if err := ValidateName(name); err != nil {
+		return "", err
+	}
+	return name, nil
+}
 
 func ValidateName(name string) error {
 	if name == "" {

@@ -5,6 +5,8 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/lcmps/retroxide/application/audit"
+	"github.com/lcmps/retroxide/application/rom"
 	storagedomain "github.com/lcmps/retroxide/domain/storage"
 	"github.com/lcmps/retroxide/infrastructure/persistence"
 	"github.com/lcmps/retroxide/infrastructure/storage"
@@ -377,6 +379,16 @@ func refreshDATs(importer datRefresher) maintenanceTask {
 	return func(ctx context.Context, logger *slog.Logger) {
 		if err := importer.RefreshAll(ctx, false); err != nil {
 			logger.Warn("could not look for newer DATs", "error", err)
+		}
+	}
+}
+
+// movePlatforms returns a task moving ROMs whose platform was stored as a name a metadata
+// source reported onto the catalog platform it names, such as "Xbox 360" onto xbox360.
+func movePlatforms(store rom.PlatformStore, verifier rom.FileVerifier, events audit.Recorder) maintenanceTask {
+	return func(ctx context.Context, logger *slog.Logger) {
+		if _, err := rom.MovePlatforms(ctx, store, verifier, events, logger); err != nil && ctx.Err() == nil {
+			logger.Warn("could not move ROMs onto known platforms", "error", err)
 		}
 	}
 }

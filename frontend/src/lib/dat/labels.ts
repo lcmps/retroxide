@@ -80,3 +80,20 @@ export function plainTitle(name: string): string {
 export function percent(owned: number, total: number): number {
 	return total > 0 ? Math.floor((owned / total) * 1000) / 10 : 0;
 }
+
+/** A library cover's verification mark. */
+export type CoverMark = { icon: string; tone: 'good' | 'warning' | 'muted'; label: string };
+
+/** The mark a cover shows for a ROM's check: only results worth seeing at a glance, none for the rest. */
+export function coverMark(status: string | null | undefined, t: TranslateFunction): CoverMark | null {
+	switch (status) {
+		case 'verified':
+			return { icon: '✓', tone: 'good', label: statusLabel('verified', t) };
+		case 'mismatch':
+			return { icon: '!', tone: 'warning', label: statusLabel('mismatch', t) };
+		case 'unknown':
+			return { icon: '?', tone: 'muted', label: statusLabel('unknown', t) };
+		default:
+			return null;
+	}
+}

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import ActionButton from '#lib/components/ActionButton.svelte';
-	import { getMissingGames } from '#lib/api/client.js';
+	import { downloadMissingCsv, getMissingGames } from '#lib/api/client.js';
+	import { saveFile } from '#lib/helpers/save.js';
 	import type { CompletenessFilters, MissingTitle } from '#lib/api/types.js';
 	import { flagLabel } from '#lib/dat/labels.js';
 	import { getErrorMessage } from '#lib/helpers/error.js';
@@ -44,6 +45,23 @@
 		}
 	}
 
+	let exporting = $state(false);
+	let exportError = $state('');
+
+	/** Saves the whole list, as filtered and searched, not only the pages loaded. */
+	async function exportCsv(): Promise<void> {
+		exporting = true;
+		exportError = '';
+		try {
+			const { blob, filename } = await downloadMissingCsv(platform, { ...filters, q: search.trim() || undefined });
+			saveFile(blob, filename);
+		} catch (caught) {
+			exportError = getErrorMessage(caught, 'collection.missing.exportError', 'Failed to export the missing list', t);
+		} finally {
+			exporting = false;
+		}
+	}
+
 	// A new platform, filter or search starts from the first page.
 	$effect(() => {
 		void platform;
@@ -55,7 +73,12 @@
 </script>
 
 <section class="missing stack" aria-labelledby="missing-title">
-	<h2 id="missing-title">{t('collection.missing.title', 'Missing on {platform}', { platform: platformName })}</h2>
+	<div class="missing__head">
+		<h2 id="missing-title">{t('collection.missing.title', 'Missing on {platform}', { platform: platformName })}</h2>
+		<ActionButton type="button" variant="secondary" disabled={exporting || items.length === 0} aria-busy={exporting} onclick={() => void exportCsv()}>
+			{exporting ? t('collection.missing.exporting', 'Exporting...') : t('collection.missing.export', 'Export CSV')}
+		</ActionButton>
+	</div>
 	<label class="missing__search">
 		<span>{t('collection.missing.search', 'Search titles')}</span>
 		<input type="search" bind:value={search} autocomplete="off" />
@@ -94,6 +117,7 @@
 		{/if}
 	{/if}
 	{#if error}<p class="missing__error" role="alert">{error}</p>{/if}
+	{#if exportError}<p class="missing__error" role="alert">{exportError}</p>{/if}
 </section>
 
 <style>
@@ -105,6 +129,14 @@
 		border-radius: 0.35rem;
 		background: var(--pixel-window, var(--pixel-panel));
 		box-shadow: var(--pixel-window-frame, none);
+	}
+
+	.missing__head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem;
 	}
 
 	h2 {

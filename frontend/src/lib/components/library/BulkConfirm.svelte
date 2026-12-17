@@ -4,7 +4,7 @@
 	import ActionButton from '#lib/components/ActionButton.svelte';
 	import TextInput from '#lib/components/TextInput.svelte';
 	import { downloadSelection, previewSelection, runBulkAction } from '#lib/api/client.js';
-	import type { BulkPreview, BulkResult, BulkSkipCode, RomSelection } from '#lib/api/types.js';
+	import type { BulkPreview, BulkResult, BulkSkipCode, Library, RomSelection } from '#lib/api/types.js';
 	import { getErrorMessage } from '#lib/helpers/error.js';
 	import { formatBytes } from '#lib/helpers/format.js';
 	import { useTranslate } from '#lib/i18n/helpers.js';
@@ -18,11 +18,19 @@
 		/** How many ROMs the page shows as selected. */
 		count: number;
 		selection: RomSelection;
+		/** The libraries ROMs can be added to. */
+		libraries?: Library[];
+		/** The library whose view the selection was made in: removing takes ROMs out of it, and adding offers the others. */
+		currentLibrary?: Library | null;
 		/** Called once an action has run (not for a download), with what it did. */
 		onfinished?: (action: SelectionBarAction, result: BulkResult) => void;
 	};
 
-	let { open = $bindable(), action, count, selection, onfinished }: Props = $props();
+	let { open = $bindable(), action, count, selection, libraries = [], currentLibrary = null, onfinished }: Props = $props();
+
+	/** The libraries the selection can be added to: every one but the one it is shown in. */
+	const targets = $derived(libraries.filter((library) => library.library_id !== currentLibrary?.library_id));
+	let target = $state('');
 
 	const t = useTranslate(i18n);
 	let preview = $state<BulkPreview | null>(null);
@@ -47,6 +55,7 @@
 		result = null;
 		error = '';
 		typed = '';
+		target = targets.length === 1 ? targets[0].library_id : '';
 		try {
 			const loaded = await previewSelection(selection);
 			if (current === generation) preview = loaded;
@@ -62,6 +71,9 @@
 			!running &&
 			roms > 0 &&
 			!(action === 'compress' && preview.compressible === 0) &&
+			!(action === 'dat_name' && preview.dat_names === 0) &&
+			!(action === 'library_add' && !target) &&
+			!(action === 'library_remove' && !currentLibrary) &&
 			!(needsTyping && typed.trim() !== String(roms))
 	);
 
@@ -74,27 +86,64 @@
 				return count === 1 ? t('library.bulk.confirm.download.one', 'Download 1 ROM as a zip?') : t('library.bulk.confirm.download.other', 'Download {count} ROMs as a zip?', values);
 			case 'rescrape':
 				return count === 1 ? t('library.bulk.confirm.rescrape.one', 'Fetch metadata for 1 ROM?') : t('library.bulk.confirm.rescrape.other', 'Fetch metadata for {count} ROMs?', values);
+			case 'dat_name':
+				return count === 1 ? t('library.bulk.confirm.datName.one', 'Name 1 ROM after its DAT game?') : t('library.bulk.confirm.datName.other', 'Name {count} ROMs after their DAT games?', values);
 			case 'compress':
 				return count === 1 ? t('library.bulk.confirm.compress.one', 'Compress the discs of 1 ROM?') : t('library.bulk.confirm.compress.other', 'Compress the discs of {count} ROMs?', values);
 			case 'delete':
 				return count === 1 ? t('library.bulk.confirm.delete.one', 'Delete 1 ROM?') : t('library.bulk.confirm.delete.other', 'Delete {count} ROMs?', values);
+			case 'library_add':
+				return count === 1 ? t('library.bulk.confirm.libraryAdd.one', 'Add 1 ROM to a library?') : t('library.bulk.confirm.libraryAdd.other', 'Add {count} ROMs to a library?', values);
+			case 'library_remove': {
+				const named = { count, library: currentLibrary?.name ?? '' };
+				return count === 1 ? t('library.bulk.confirm.libraryRemove.one', 'Remove 1 ROM from {library}?', named) : t('library.bulk.confirm.libraryRemove.other', 'Remove {count} ROMs from {library}?', named);
+			}
 		}
 	});
 
 	const description = $derived.by(() => {
 		if (!preview) return '';
-		const values = { roms: preview.roms, discs: preview.discs, size: formatBytes(preview.bytes, i18n.locale), compressible: preview.compressible };
+		const values = { roms: preview.roms, discs: preview.discs, size: formatBytes(preview.bytes, i18n.locale), compressible: preview.compressible, named: preview.dat_names };
 		switch (action) {
 			case 'download':
 				return t('library.bulk.describe.download', '{roms} ROMs, {discs} discs, about {size}. Each platform gets its own folder.', values);
 			case 'rescrape':
 				return t('library.bulk.describe.rescrape', 'Missing details and artwork are filled in, in the background. Titles you edited are kept.', values);
+			case 'dat_name':
+				return preview.dat_names === 0
+					? t('library.bulk.describe.datNameNone', 'None of the selected ROMs has a verified DAT name it does not already carry.')
+					: t('library.bulk.describe.datName', '{named} ROMs are renamed after the game their file was verified as, without its tags. An empty region or version is filled in from the DAT; ones you set are kept.', values);
 			case 'compress':
 				return preview.compressible === 0
 					? t('library.bulk.describe.compressNone', 'None of the selected discs can be compressed, or they are already waiting to be.')
 					: t('library.bulk.describe.compress', '{compressible} discs are compressed to CHD in the background. The originals stay until each CHD is checked.', values);
 			case 'delete':
 				return t('library.bulk.describe.delete', '{roms} ROMs, {discs} discs and {size} are deleted for good.', values);
+			case 'library_add':
+				return targets.length === 0
+					? t('library.bulk.describe.libraryAddNone', 'There is no library to add them to yet. Make one on the Libraries page.')
+					: t('library.bulk.describe.libraryAdd', '{roms} ROMs are added to the library you pick. Ones already in it stay as they are.', values);
+			case 'library_remove':
+				return t('library.bulk.describe.libraryRemove', '{roms} ROMs leave this library. They stay in your catalog and in any other library.', values);
+		}
+	});
+
+	const confirmLabel = $derived.by(() => {
+		switch (action) {
+			case 'delete':
+				return t('library.bulk.actions.delete', 'Delete');
+			case 'download':
+				return t('library.bulk.actions.download', 'Download zip');
+			case 'compress':
+				return t('library.bulk.actions.compress', 'Compress');
+			case 'rescrape':
+				return t('library.bulk.actions.rescrape', 'Fetch metadata');
+			case 'dat_name':
+				return t('library.bulk.actions.datName', 'Use DAT names');
+			case 'library_add':
+				return t('library.bulk.add', 'Add');
+			case 'library_remove':
+				return t('library.bulk.remove', 'Remove');
 		}
 	});
 
@@ -108,6 +157,10 @@
 				return t('library.bulk.skipped.alreadyRequested', 'already waiting');
 			case 'not_in_library':
 				return t('library.bulk.skipped.notInLibrary', 'not in the library');
+			case 'not_verified':
+				return t('library.bulk.skipped.notVerified', 'not verified against a DAT');
+			case 'already_named':
+				return t('library.bulk.skipped.alreadyNamed', 'already has its DAT name');
 			case 'failed':
 				return t('library.bulk.skipped.failed', 'failed (the server log says why)');
 		}
@@ -122,7 +175,9 @@
 				open = false;
 				return;
 			}
-			result = await runBulkAction(action, selection);
+			// Only the library actions name a library.
+			const libraryId = action === 'library_add' ? target : action === 'library_remove' ? currentLibrary?.library_id : undefined;
+			result = libraryId ? await runBulkAction(action, selection, libraryId) : await runBulkAction(action, selection);
 			onfinished?.(action, result);
 		} catch (cause) {
 			error = getErrorMessage(cause, 'library.bulk.errors.action', "Couldn't finish. Some ROMs may already be done.", t);
@@ -162,6 +217,17 @@
 						{t('library.bulk.checking', 'Checking the selection…')}
 					{/if}
 				</Dialog.Description>
+				{#if action === 'library_add' && targets.length > 0}
+					<label class="bulk-dialog-typed">
+						<span>{t('library.bulk.library', 'Library')}</span>
+						<select bind:value={target} disabled={running}>
+							{#if targets.length > 1}<option value="" disabled>{t('library.bulk.pickLibrary', 'Pick a library')}</option>{/if}
+							{#each targets as library (library.library_id)}
+								<option value={library.library_id}>{library.name}</option>
+							{/each}
+						</select>
+					</label>
+				{/if}
 				{#if needsTyping}
 					<label class="bulk-dialog-typed">
 						<span>{t('library.bulk.typeCount', 'Type {count} to confirm', { count: roms })}</span>
@@ -174,7 +240,7 @@
 						{t('common.actions.cancel', 'Cancel')}
 					</ActionButton>
 					<ActionButton type="button" variant={action === 'delete' ? 'danger' : 'primary'} disabled={!confirmable} onclick={() => void confirm()}>
-						{action === 'delete' ? t('library.bulk.actions.delete', 'Delete') : action === 'download' ? t('library.bulk.actions.download', 'Download zip') : action === 'compress' ? t('library.bulk.actions.compress', 'Compress') : t('library.bulk.actions.rescrape', 'Fetch metadata')}
+						{confirmLabel}
 					</ActionButton>
 				</div>
 			{/if}

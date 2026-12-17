@@ -5,6 +5,8 @@ import "github.com/lcmps/retroxide/application/rom"
 type LibraryDTO struct {
 	LibraryID string `json:"library_id"`
 	Name      string `json:"name"`
+	// ROMCount is how many of the library's ROMs the requester can see.
+	ROMCount int `json:"rom_count"`
 }
 
 type LibraryDetailDTO struct {
@@ -16,6 +18,10 @@ type LibraryDetailDTO struct {
 }
 
 type CreateLibraryRequest struct {
+	Name string `json:"name"`
+}
+
+type RenameLibraryRequest struct {
 	Name string `json:"name"`
 }
 

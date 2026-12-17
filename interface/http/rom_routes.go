@@ -60,7 +60,7 @@ func registerROMRoutes(api *gin.RouterGroup, roms rom.API, biosService bios.API,
 }
 
 // parseROMListRequest reads GET /rom's query: limit, cursor, platform, q (search), identified,
-// sort (title, release, publisher, or genre), and order (asc or desc).
+// verification, library (a library's ID), sort (title, release, publisher, or genre), and order (asc or desc).
 func parseROMListRequest(c *gin.Context) (rom.ListRequest, error) {
 	request := rom.ListRequest{
 		Limit:    defaultROMPageSize,
@@ -69,6 +69,7 @@ func parseROMListRequest(c *gin.Context) (rom.ListRequest, error) {
 		Search:   optionalQuery(c, "q"),
 		// verification filters on the check against the DAT; see rom.VerificationFilters.
 		Verification: optionalQuery(c, "verification"),
+		Library:      optionalQuery(c, "library"),
 		Sort:         c.Query("sort"),
 		Order:        c.Query("order"),
 	}

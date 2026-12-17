@@ -147,6 +147,8 @@ var (
 	roundGroup  = regexp.MustCompile(`\(([^()]*)\)`)
 	squareGroup = regexp.MustCompile(`\[([^\[\]]*)\]`)
 	discTag     = regexp.MustCompile(`(?i)\s*\(Disc ([0-9]+|[A-Z])(?: of [0-9]+)?\)`)
+	anyTag      = regexp.MustCompile(`\([^()]*\)|\[[^\[\]]*\]`)
+	revisionTag = regexp.MustCompile(`(?i)^(rev [0-9a-z.]+|v[0-9][0-9a-z.]*)$`)
 )
 
 // ParseFlags reads the flags of the names given, such as a game's name and its files' names,
@@ -193,6 +195,27 @@ func isDigits(text string) bool {
 // TitleKey is a game's name without its disc number, so every disc of a game shares it.
 func TitleKey(name string) string {
 	return strings.TrimSpace(discTag.ReplaceAllString(name, ""))
+}
+
+// PlainTitle is a game's name without its tags in round or square brackets: "Final Fantasy VII
+// (USA) (Disc 1)" is "Final Fantasy VII". A name that is only tags is kept whole.
+func PlainTitle(name string) string {
+	plain := strings.Join(strings.Fields(anyTag.ReplaceAllString(name, " ")), " ")
+	if plain == "" {
+		return strings.TrimSpace(name)
+	}
+	return plain
+}
+
+// Revision reads a game's revision from its name, as No-Intro and Redump tag it: "Rev 1" in
+// "Game (USA) (Rev 1)", "v1.1" in "Game (Europe) (v1.1)"; "" when it has none.
+func Revision(name string) string {
+	for _, group := range roundGroup.FindAllStringSubmatch(name, -1) {
+		if tag := strings.TrimSpace(group[1]); revisionTag.MatchString(tag) {
+			return tag
+		}
+	}
+	return ""
 }
 
 // DiscNumber reads the disc number from a name such as "Game (USA) (Disc 2)"; it is 0 for a

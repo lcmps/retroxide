@@ -154,6 +154,34 @@ func TestCompletenessVisibility(t *testing.T) {
 	if _, err := collection.Missing(ctx, memberA, appdat.CompletenessQuery{Platform: "snes"}); !fault.IsCode(err, fault.CodeNotFound) {
 		t.Errorf("platform without a DAT = %v", err)
 	}
+
+	// The export holds the whole list, whatever the limit and cursor say.
+	var exported []string
+	var dat appdat.DATSummary
+	err = collection.ExportMissing(ctx, memberA, appdat.CompletenessQuery{Platform: " PSX ", Limit: 1, Cursor: "Z"},
+		func(platform string, summary appdat.DATSummary) error {
+			if platform != "psx" || len(exported) != 0 {
+				t.Errorf("started(%q) after %v", platform, exported)
+			}
+			dat = summary
+			return nil
+		},
+		func(title appdat.MissingTitle) error {
+			exported = append(exported, title.Title)
+			return nil
+		})
+	if want := []string{"Beta (USA)", "Eta (USA)", "Gamma (Europe)", "Zeta (World) (Aftermarket)"}; err != nil || !slices.Equal(exported, want) || dat.Source != "upload" {
+		t.Errorf("export = %v, %+v, %v; want %v", exported, dat, err, want)
+	}
+	err = collection.ExportMissing(ctx, memberA, appdat.CompletenessQuery{Platform: "snes"},
+		func(string, appdat.DATSummary) error {
+			t.Error("an export without a DAT was started")
+			return nil
+		},
+		func(appdat.MissingTitle) error { return nil })
+	if !fault.IsCode(err, fault.CodeNotFound) {
+		t.Errorf("export without a DAT = %v", err)
+	}
 }
 
 func TestVerificationInLibrary(t *testing.T) {
@@ -266,5 +294,20 @@ func TestCompletenessSpeed(t *testing.T) {
 		if elapsed := time.Since(started); elapsed > budget {
 			t.Errorf("missing list took %s, want under %s", elapsed, budget)
 		}
+	}
+
+	// The export reads the 10000 missing titles a page at a time, each once and in order.
+	exported, previous := 0, ""
+	err := collection.ExportMissing(ctx, memberA, appdat.CompletenessQuery{Platform: "gba"},
+		func(string, appdat.DATSummary) error { return nil },
+		func(title appdat.MissingTitle) error {
+			if title.Title <= previous {
+				return fmt.Errorf("%q after %q", title.Title, previous)
+			}
+			exported, previous = exported+1, title.Title
+			return nil
+		})
+	if err != nil || exported != 10000 {
+		t.Fatalf("export = %d titles, %v", exported, err)
 	}
 }

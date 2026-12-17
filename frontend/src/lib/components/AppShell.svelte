@@ -12,6 +12,7 @@
 	import { uploadQueue } from "#lib/uploads/shared.js";
 	import { loginPathFor } from "#lib/share/paths.js";
 	import { useTranslate } from "#lib/i18n/helpers.js";
+	import { display } from '#lib/display.svelte.js';
 	import { setUserAppearance } from "#lib/appearance.js";
 	import { platforms } from "#lib/platforms/catalog.svelte.js";
 	import { librarySearchTarget } from "#lib/library/search.js";
@@ -58,6 +59,7 @@
 	const translate = useTranslate(i18n);
 	const navLinks = $derived([
 		{ path: "/library" as const, label: translate("nav.library", "Library") },
+		{ path: "/libraries" as const, label: translate("nav.libraries", "Libraries") },
 		{ path: "/collection" as const, label: translate("nav.collection", "Collection") },
 		{ path: "/downloads" as const, label: translate("nav.downloads", "Downloads") },
 		{ path: "/uploads" as const, label: translate("nav.uploads", "Uploads") },
@@ -101,6 +103,7 @@
 		}
 		// The sign-in page shows the application default font and theme, not this user's.
 		setUserAppearance(null);
+		display.apply(null);
 		await goto(resolve("/login"), { replace: true });
 	}
 
@@ -125,6 +128,7 @@
 		const handleSessionExpired = () => {
 			uploadQueue.cancel();
 			setUserAppearance(null);
+			display.apply(null);
 			// Someone opening a share link with an expired session comes back to it after signing in.
 			void goto(`${resolve("/login")}${loginPathFor(page.url.pathname).slice("/login".length)}`, { replace: true });
 		};
@@ -148,6 +152,7 @@
 				isAdmin = profile.role === "admin";
 				refreshFailedJobs();
 				setUserAppearance(profile);
+				display.apply(profile);
 				return i18n.applyAccountLocale(profile.locale);
 			})
 			.catch((error: unknown) =>

@@ -11,6 +11,7 @@ import (
 
 	appdat "github.com/lcmps/retroxide/application/dat"
 	datdomain "github.com/lcmps/retroxide/domain/dat"
+	romdomain "github.com/lcmps/retroxide/domain/rom"
 )
 
 var _ appdat.Repository = (*Repositories)(nil)
@@ -304,6 +305,7 @@ type datMatchRow struct {
 	GameID   int64  `gorm:"column:game_id"`
 	GameName string `gorm:"column:game_name"`
 	Flags    string `gorm:"column:flags"`
+	Regions  string `gorm:"column:regions"`
 	Disc     *int   `gorm:"column:disc"`
 	ROMName  string `gorm:"column:rom_name"`
 	Size     int64  `gorm:"column:size"`
@@ -316,7 +318,7 @@ type datMatchRow struct {
 func (repositories *Repositories) findMatches(ctx context.Context, query *gorm.DB) ([]appdat.Match, error) {
 	var rows []datMatchRow
 	if err := query.WithContext(ctx).Table("dat_entry").
-		Select("dat_game.id AS game_id, dat_game.name AS game_name, dat_game.flags, dat_game.disc, dat_entry.rom_name, dat_entry.size, dat_entry.crc32, dat_entry.md5, dat_entry.sha1, dat_entry.bad").
+		Select("dat_game.id AS game_id, dat_game.name AS game_name, dat_game.flags, dat_game.regions, dat_game.disc, dat_entry.rom_name, dat_entry.size, dat_entry.crc32, dat_entry.md5, dat_entry.sha1, dat_entry.bad").
 		Joins("JOIN dat_game ON dat_game.id = dat_entry.dat_game_id").
 		Order("dat_game.name, dat_entry.id").Limit(1000).Scan(&rows).Error; err != nil {
 		return nil, databaseError("matching DAT entries", err)
@@ -324,7 +326,7 @@ func (repositories *Repositories) findMatches(ctx context.Context, query *gorm.D
 	matches := make([]appdat.Match, len(rows))
 	for index, row := range rows {
 		matches[index] = appdat.Match{
-			GameID: row.GameID, GameName: row.GameName, GameFlags: datdomain.SplitFlags(row.Flags),
+			GameID: row.GameID, GameName: row.GameName, GameFlags: datdomain.SplitFlags(row.Flags), Regions: splitRegions(row.Regions),
 			Entry: datdomain.Entry{Name: row.ROMName, Size: row.Size, CRC32: row.CRC32, MD5: row.MD5, SHA1: row.SHA1, Bad: row.Bad},
 		}
 		if row.Disc != nil {
@@ -385,7 +387,7 @@ func (repositories *Repositories) VerifiableFile(ctx context.Context, romFileID 
 	}
 	model := files[0]
 	file := &appdat.VerifiableFile{
-		ID: model.ID, ROMID: roms[0].ID, ROMTitle: roms[0].Title, Platform: strings.ToLower(roms[0].Platform), Format: model.Format,
+		ID: model.ID, ROMID: roms[0].ID, ROMTitle: roms[0].Title, IdentifiedBy: roms[0].IdentifiedBy, Platform: strings.ToLower(roms[0].Platform), Format: model.Format,
 		StoragePath: model.StoragePath, Size: int64(model.Size), SHA1: strings.ToLower(model.SHA1), CRC32: strings.ToLower(model.CRC32),
 	}
 	if model.HeaderlessSHA1 != nil {
@@ -424,6 +426,36 @@ func (repositories *Repositories) VerifiableFile(ctx context.Context, romFileID 
 		file.Tracks = append(file.Tracks, appdat.Track{Number: track.Number, Mode: track.Mode, Size: track.Size, SHA1: strings.ToLower(track.SHA1), CRC32: strings.ToLower(track.CRC32)})
 	}
 	return file, nil
+}
+
+func (repositories *Repositories) IdentifyROMFromDAT(ctx context.Context, romID string, identity appdat.DATIdentity) (bool, error) {
+	updates := map[string]any{
+		"platform": identity.Platform, "title": identity.Title,
+		"identified_by": romdomain.IdentifiedByDAT, "confidence": identity.Confidence,
+	}
+	if identity.Region != "" {
+		updates["region"] = identity.Region
+	}
+	result := repositories.DB.WithContext(ctx).Model(&ROMModel{}).
+		Where("id = ? AND identified_by = ?", romID, romdomain.IdentifiedByFilename).Updates(updates)
+	if result.Error != nil {
+		return false, databaseError("naming a ROM after its DAT game", result.Error)
+	}
+	return result.RowsAffected > 0, nil
+}
+
+func (repositories *Repositories) ROMFileIDs(ctx context.Context, romID string) ([]string, error) {
+	db := repositories.DB.WithContext(ctx)
+	var ids []string
+	if err := db.Model(&ROMDiscModel{}).Where("rom_id = ?", romID).Order("number").Pluck("rom_file_id", &ids).Error; err != nil {
+		return nil, databaseError("listing a ROM's files", err)
+	}
+	if len(ids) == 0 {
+		if err := db.Model(&ROMModel{}).Where("id = ?", romID).Pluck("rom_file_id", &ids).Error; err != nil {
+			return nil, databaseError("finding a ROM's file", err)
+		}
+	}
+	return ids, nil
 }
 
 func (repositories *Repositories) SaveVerification(ctx context.Context, verification appdat.Verification) error {

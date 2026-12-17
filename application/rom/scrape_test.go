@@ -166,6 +166,7 @@ func TestScrapeAdoptsTheReportedPlatformOnlyWhileInferred(t *testing.T) {
 		{name: "unknown platform is filled", identity: romdomain.ROMIdentity{Title: "Alex Kidd", Platform: "unknown", IdentifiedBy: romdomain.IdentifiedByFilename}, reported: "sms", wantPlatform: "sms"},
 		{name: "extension guess is corrected", identity: romdomain.ROMIdentity{Title: "Lumines", Platform: "psx", IdentifiedBy: romdomain.IdentifiedByFilename}, reported: "psp", wantPlatform: "psp"},
 		{name: "manual platform is kept", identity: romdomain.ROMIdentity{Title: "Mine", Platform: "gb", IdentifiedBy: romdomain.IdentifiedByManual}, reported: "gbc", wantPlatform: "gb"},
+		{name: "a DAT's platform is kept", identity: romdomain.ROMIdentity{Title: "Halo 3", Platform: "xbox360", IdentifiedBy: romdomain.IdentifiedByDAT}, reported: "xbox", wantPlatform: "xbox360"},
 		{name: "unknown is filled even when manual", identity: romdomain.ROMIdentity{Title: "Mine", Platform: "unknown", IdentifiedBy: romdomain.IdentifiedByManual}, reported: "Sega Pico", wantPlatform: "Sega Pico"},
 		{name: "no report keeps the platform", identity: romdomain.ROMIdentity{Title: "Alex Kidd", Platform: "unknown", IdentifiedBy: romdomain.IdentifiedByFilename}, wantPlatform: "unknown"},
 	}
@@ -179,6 +180,10 @@ func TestScrapeAdoptsTheReportedPlatformOnlyWhileInferred(t *testing.T) {
 			}
 			if detail.Platform != test.wantPlatform || detail.PlatformName != romdomain.PlatformName(test.wantPlatform) {
 				t.Fatalf("platform = %q (%q), want %q", detail.Platform, detail.PlatformName, test.wantPlatform)
+			}
+			// Only a title guessed from the filename is replaced.
+			if inferred := test.identity.IdentifiedBy == romdomain.IdentifiedByFilename; (detail.Title == "Scraped") != inferred {
+				t.Fatalf("title = %q", detail.Title)
 			}
 		})
 	}

@@ -104,6 +104,7 @@ func assembleApplication(ctx context.Context, settings config.Config, logger *sl
 				pruneWebhookDeliveries(repositories),
 				sampleStorage(services.StorageUsage),
 				refreshDATs(services.DATImporter),
+				movePlatforms(repositories, services.Verifier, services.Audit),
 			}
 			if services.BIOSList != nil {
 				tasks = append(tasks, refreshBIOSList(services.BIOSList, services.BIOS))
@@ -144,7 +145,10 @@ func seedAdmin(ctx context.Context, users authfeature.UserRepository, hasher aut
 // identifying new uploads: one pool takes every job except scrapes, the other only scrapes.
 // A zero scrape worker count (settings not loaded through config.Load) still runs one.
 func newJobPools(settings config.Config, queue jobs.Enqueuer, services *Services, identifyNotifier, scrapeNotifier *jobs.Notifier) []jobs.Pool {
-	handlers := jobs.WithVerification(jobs.ROMPipeline(services.Identifier, queue, services.ROMs), queue, services.Verifier)
+	if services.Identifier != nil && services.Verifier != nil {
+		services.Identifier.AfterIdentify(jobs.CheckAfterIdentify(queue, services.Verifier))
+	}
+	handlers := jobs.WithVerification(jobs.ROMPipeline(services.Identifier, queue, services.ROMs), services.Verifier)
 	scrapes := jobsdomain.KindFilter{Kinds: []string{jobsdomain.KindScrapeROM, jobsdomain.KindRescrapeROM}}
 	var failed func(context.Context, jobsdomain.Job, uint8, string)
 	if services.Audit != nil {

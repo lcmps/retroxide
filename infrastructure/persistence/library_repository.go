@@ -5,6 +5,7 @@ import (
 
 	librariesdomain "github.com/lcmps/retroxide/domain/libraries"
 	romdomain "github.com/lcmps/retroxide/domain/rom"
+	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
 
@@ -66,6 +67,53 @@ func (repositories *Repositories) RemoveLibraryItem(ctx context.Context, library
 		return false, databaseError("removing library item", result.Error)
 	}
 	return result.RowsAffected > 0, nil
+}
+
+func (repositories *Repositories) CountLibraryROMs(ctx context.Context, libraryIDs []string, uploaderID *string) (map[string]int, error) {
+	counts := make(map[string]int, len(libraryIDs))
+	if len(libraryIDs) == 0 {
+		return counts, nil
+	}
+	query := repositories.DB.WithContext(ctx).
+		Table("library_item AS i").
+		Joins("JOIN rom AS r ON r.id = i.rom_id").
+		Where("i.library_id IN ?", libraryIDs)
+	if uploaderID != nil {
+		query = query.Where("r.uploader_id = ?", *uploaderID)
+	}
+	var rows []struct {
+		LibraryID string
+		Count     int
+	}
+	if err := query.Select("i.library_id AS library_id, COUNT(*) AS count").Group("i.library_id").Scan(&rows).Error; err != nil {
+		return nil, databaseError("counting library ROMs", err)
+	}
+	for _, row := range rows {
+		counts[row.LibraryID] = row.Count
+	}
+	return counts, nil
+}
+
+func (repositories *Repositories) RenameLibrary(ctx context.Context, libraryID, name string) error {
+	if err := repositories.DB.WithContext(ctx).Model(&LibraryModel{}).Where("id = ?", libraryID).Update("name", name).Error; err != nil {
+		return databaseError("renaming library", err)
+	}
+	return nil
+}
+
+// DeleteLibrary removes the items itself rather than relying on the foreign key's cascade,
+// which SQLite applies only with foreign keys turned on.
+func (repositories *Repositories) DeleteLibrary(ctx context.Context, libraryID string) error {
+	err := repositories.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Where("library_id = ?", libraryID).Delete(&LibraryItemModel{}).Error; err != nil {
+			return err
+		}
+		return tx.Where("id = ?", libraryID).Delete(&LibraryModel{}).Error
+	})
+	if err != nil {
+		return databaseError("deleting library", err)
+	}
+	return nil
 }
 
 func libraryEntity(model LibraryModel) librariesdomain.Library {

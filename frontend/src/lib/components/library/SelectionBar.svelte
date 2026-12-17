@@ -14,25 +14,33 @@
 		/** Every ROM matching the search is selected. */
 		allMatching: boolean;
 		busy?: boolean;
+		/** The selection is made in a library's view, so it can be taken out of that library. */
+		inLibrary?: boolean;
 		onselectall: () => void;
 		onclear: () => void;
 		ondone: () => void;
 		onaction: (action: SelectionBarAction) => void;
 	};
 
-	let { count, total, allMatching, busy = false, onselectall, onclear, ondone, onaction }: Props = $props();
+	let { count, total, allMatching, busy = false, inLibrary = false, onselectall, onclear, ondone, onaction }: Props = $props();
 
 	const t = useTranslate(i18n);
 	const countLabel = $derived(
 		count === 1 ? t('library.bulk.selected.one', '1 selected') : t('library.bulk.selected.other', '{count} selected', { count })
 	);
 	const canSelectAll = $derived(!allMatching && total !== null && total > count);
-	const actions: { action: SelectionBarAction; label: () => string; variant: 'secondary' | 'danger' }[] = [
+	type Entry = { action: SelectionBarAction; label: () => string; variant: 'secondary' | 'danger' };
+	const actions: Entry[] = $derived([
 		{ action: 'download', label: () => t('library.bulk.actions.download', 'Download zip'), variant: 'secondary' },
+		{ action: 'library_add', label: () => t('library.bulk.actions.libraryAdd', 'Add to library…'), variant: 'secondary' },
+		...(inLibrary
+			? [{ action: 'library_remove', label: () => t('library.bulk.actions.libraryRemove', 'Remove from this library'), variant: 'secondary' } satisfies Entry]
+			: []),
 		{ action: 'rescrape', label: () => t('library.bulk.actions.rescrape', 'Fetch metadata'), variant: 'secondary' },
+		{ action: 'dat_name', label: () => t('library.bulk.actions.datName', 'Use DAT names'), variant: 'secondary' },
 		{ action: 'compress', label: () => t('library.bulk.actions.compress', 'Compress'), variant: 'secondary' },
 		{ action: 'delete', label: () => t('library.bulk.actions.delete', 'Delete'), variant: 'danger' }
-	];
+	]);
 </script>
 
 <div class="selection-bar" role="toolbar" aria-label={t('library.bulk.toolbar', 'Selected ROMs')}>

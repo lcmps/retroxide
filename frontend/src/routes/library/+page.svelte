@@ -19,8 +19,11 @@
 	import BulkConfirm from '#lib/components/library/BulkConfirm.svelte';
 	import SelectionBar, { type SelectionBarAction } from '#lib/components/library/SelectionBar.svelte';
 	import { LibrarySelection } from '#lib/library/selection.svelte.js';
-	import type { BulkResult } from '#lib/api/types.js';
-	import { filterLabel, isVerificationFilter, VERIFICATION_FILTERS } from '#lib/dat/labels.js';
+	import type { BulkResult, Library } from '#lib/api/types.js';
+	import { listLibraries } from '#lib/api/client.js';
+	import { logger } from '#lib/utils/logger.js';
+	import { coverMark, filterLabel, isVerificationFilter, VERIFICATION_FILTERS } from '#lib/dat/labels.js';
+	import { display } from '#lib/display.svelte.js';
 	import { onMount, untrack } from 'svelte';
 
 	/** Wait for typing to pause before searching the server. */
@@ -36,21 +39,38 @@
 	const selectedPlatform = $derived(page.url.searchParams.get('platform')?.trim() ?? '');
 	const searchQuery = $derived(page.url.searchParams.get('q')?.trim().toLowerCase() ?? '');
 	const sort = $derived(sortFromParams(page.url.searchParams));
+	/** A library's ID: the page then shows only the ROMs in it. */
+	const libraryId = $derived(page.url.searchParams.get('library')?.trim() ?? '');
+	let libraries = $state<Library[]>([]);
+	const currentLibrary = $derived(libraryId ? (libraries.find((library) => library.library_id === libraryId) ?? null) : null);
 	/** Keeps ROMs by their check against the DAT; see VERIFICATION_FILTERS. */
 	const verification = $derived.by(() => {
 		const value = page.url.searchParams.get('verification');
 		return isVerificationFilter(value) ? value : undefined;
 	});
-	const pageTitle = $derived(
-		selectedPlatform
-			? platforms.nameFor(selectedPlatform)
-			: t('library.title', 'Library')
-	);
+	const pageTitle = $derived.by(() => {
+		const platformName = selectedPlatform ? platforms.nameFor(selectedPlatform) : '';
+		if (libraryId) {
+			const name = currentLibrary?.name ?? t('library.title', 'Library');
+			return platformName ? `${name} · ${platformName}` : name;
+		}
+		return platformName || t('library.title', 'Library');
+	});
 	const filtered = $derived(Boolean(selectedPlatform || searchQuery || verification));
-	/** The library without search or platform, in the same order. */
+	/** The library (or the library being viewed) without search or platform, in the same order. */
 	const clearFiltersHref = $derived.by(() => {
 		const params = applySortToParams(new URLSearchParams(), sort);
+		if (libraryId) params.set('library', libraryId);
 		return params.size > 0 ? `/library?${params}` : '/library';
+	});
+	/** What the grid lists, as the server filters it. */
+	const listFilters = $derived({
+		platform: selectedPlatform || undefined,
+		q: searchQuery || undefined,
+		sort: sort?.field,
+		order: sort?.order,
+		verification,
+		library: libraryId || undefined
 	});
 	const countLabel = $derived.by(() => {
 		const count = pager.total;
@@ -67,13 +87,7 @@
 	// Filtering and search run on the server, one page at a time, so large catalogs load only
 	// what is on screen. Filter changes restart from the first page.
 	$effect(() => {
-		const filters = {
-			platform: selectedPlatform || undefined,
-			q: searchQuery || undefined,
-			sort: sort?.field,
-			order: sort?.order,
-			verification
-		};
+		const filters = listFilters;
 		if (!ready) {
 			return;
 		}
@@ -88,7 +102,7 @@
 	let confirmAction = $state<SelectionBarAction>('download');
 	let confirmOpen = $state(false);
 	const selectedCount = $derived(selection.count(pager.total));
-	const romSelection = $derived(selection.toSelection({ search: searchQuery, platform: selectedPlatform }));
+	const romSelection = $derived(selection.toSelection({ search: searchQuery, platform: selectedPlatform, library: libraryId }));
 	const order = $derived(pager.items.map((rom) => rom.rom_id));
 
 	// A selection belongs to the search it was made in; another search starts afresh.
@@ -96,6 +110,7 @@
 		void searchQuery;
 		void selectedPlatform;
 		void verification;
+		void libraryId;
 		untrack(() => selection.clear());
 	});
 
@@ -108,11 +123,22 @@
 		confirmOpen = true;
 	}
 
-	/** Deleted ROMs leave the grid; with everything matching selected, the server chose them. */
+	/**
+	 * Deleted ROMs, and ROMs taken out of the library being viewed, leave the grid; with everything
+	 * matching selected, the server chose them.
+	 */
 	function finished(action: SelectionBarAction, result: BulkResult): void {
-		if (action !== 'delete' || result.done === 0) return;
+		if (result.done === 0) return;
+		if (action === 'library_add' || action === 'library_remove') void loadLibraries();
+		// Renamed ROMs are read again, in their new order.
+		if (action === 'dat_name') {
+			void pager.reset(listFilters);
+			selection.clear();
+			return;
+		}
+		if (action !== 'delete' && action !== 'library_remove') return;
 		if (selection.allMatching) {
-			void pager.reset({ platform: selectedPlatform || undefined, q: searchQuery || undefined, sort: sort?.field, order: sort?.order, verification });
+			void pager.reset(listFilters);
 		} else {
 			const skipped = new Set(result.skipped.map((item) => item.id));
 			pager.remove([...selection.ids].filter((id) => !skipped.has(id)));
@@ -139,7 +165,17 @@
 		});
 	}
 
+	/** The libraries, for the page's title and for adding ROMs to; the grid works without them. */
+	async function loadLibraries(): Promise<void> {
+		try {
+			libraries = await listLibraries();
+		} catch (error) {
+			logger.warn('Unable to load the libraries.', error);
+		}
+	}
+
 	onMount(() => {
+		void loadLibraries();
 		void i18n
 			.initialize()
 			.catch((error: unknown) => {
@@ -160,6 +196,7 @@
 <section class="page-shell stack" aria-labelledby="library-title" style="--layout-gap: 2.75rem">
 	<div class="library-heading">
 		<div class="library-heading__title">
+			{#if libraryId}<a class="library-back" href={resolve('/libraries')}>{t('library.backToLibraries', '← Libraries')}</a>{/if}
 			<h1 id="library-title">{pageTitle}</h1>
 			{#if countLabel && pager.items.length > 0}<p class="library-count" aria-live="polite">{countLabel}</p>{/if}
 		</div>
@@ -194,7 +231,10 @@
 		<p class="library-state" role="status">{t('library.roms.loading', 'Loading ROMs...')}</p>
 	{:else if pager.items.length === 0 && !pager.error}
 		<p class="library-state" role="status">
-			{#if filtered}
+			{#if libraryId && !filtered}
+				{t('library.roms.emptyCollection', 'Nothing in this library yet. Select ROMs in your library and choose Add to library.')}
+				<a href={resolve('/library')}>{t('library.roms.openLibrary', 'Open the library')}</a>
+			{:else if filtered}
 				{t('library.roms.empty', 'No ROMs matched the current filters.')}
 				<a href={clearFiltersHref}>{t('library.roms.clearFilters', 'Clear filters')}</a>
 			{:else}
@@ -207,12 +247,14 @@
 			{#each pager.items as rom, index (rom.rom_id)}
 				{@const badge = platformBadge(rom.platform)}
 				{@const discs = rom.disc_count > 1 ? t('library.discCount', '{count} discs', { count: rom.disc_count }) : ''}
-				{@const label = [rom.title, rom.platform_name, discs].filter(Boolean).join(", ")}
+				{@const mark = display.coverBadges ? coverMark(rom.verification, t) : null}
+				{@const label = [rom.title, rom.platform_name, discs, mark?.label].filter(Boolean).join(", ")}
 				{#snippet face()}
 					<div class="rom-cover" aria-hidden="true">
 						<RomCover romId={rom.rom_id} coverArtUrl={rom.cover_art_url} coverThumbUrl={rom.cover_thumb_url} />
 						{#if badge}<div class="rom-platform">{badge}</div>{/if}
 						{#if discs}<div class="rom-discs">{discs}</div>{/if}
+						{#if mark && !selection.active}<div class="rom-check-mark rom-check-mark--{mark.tone}">{mark.icon}</div>{/if}
 						{#if selection.active}<div class="rom-check" class:rom-check--on={selection.has(rom.rom_id)}></div>{/if}
 					</div>
 					<Tooltip.Root>
@@ -256,12 +298,13 @@
 			total={pager.total}
 			allMatching={selection.allMatching}
 			busy={confirmOpen}
+			inLibrary={Boolean(currentLibrary)}
 			onselectall={() => selection.selectAllMatching()}
 			onclear={() => selection.clear()}
 			ondone={() => selection.exit()}
 			onaction={openConfirm}
 		/>
-		<BulkConfirm bind:open={confirmOpen} action={confirmAction} count={selectedCount} selection={romSelection} onfinished={finished} />
+		<BulkConfirm bind:open={confirmOpen} action={confirmAction} count={selectedCount} selection={romSelection} {libraries} {currentLibrary} onfinished={finished} />
 	{/if}
 
   {#if loadErrorMessage}
@@ -274,6 +317,11 @@
 		margin: 0;
 		font-size: 1.5rem;
 		line-height: 1.35;
+	}
+
+	.library-back {
+		font-size: 0.6rem;
+		color: var(--pixel-muted);
 	}
 
 	/* The title and the sort buttons share a row, the buttons at its end; narrow screens wrap them. */
@@ -419,6 +467,37 @@
 		font-size: 0.5rem;
 		line-height: 1;
 		white-space: nowrap;
+	}
+
+	/* Same plate as the others, in the top-left corner the selection box takes while selecting. */
+	.rom-check-mark {
+		position: absolute;
+		top: 0.5625rem;
+		left: 0.5625rem;
+		min-width: 1.25rem;
+		padding: 0.3125rem 0.375rem 0.25rem;
+		background: var(--pixel-bg);
+		box-shadow:
+			0 -2px 0 currentColor,
+			0 2px 0 currentColor,
+			-2px 0 0 currentColor,
+			2px 0 0 currentColor;
+		font-size: 0.55rem;
+		font-weight: bold;
+		line-height: 1;
+		text-align: center;
+	}
+
+	.rom-check-mark--good {
+		color: var(--pixel-accent-strong);
+	}
+
+	.rom-check-mark--warning {
+		color: var(--pixel-danger-text);
+	}
+
+	.rom-check-mark--muted {
+		color: var(--pixel-muted);
 	}
 
 	.rom-tile:hover .rom-cover,

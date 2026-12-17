@@ -15,7 +15,7 @@ const SERVER_ACTIONS = [
 	'job.failed', 'upload.identified', 'rom.scrape_no_match', 'disc.compressed', 'disc.compression_failed', 'storage.low_space',
 	'storage.volume_offline', 'storage.volume_online', 'storage.volume_added', 'storage.volume_updated', 'storage.volume_removed',
 	'storage.drain_started', 'storage.drain_stopped', 'storage.drain_finished',
-	'dat.imported', 'dat.import_failed', 'dat.deleted', 'rom.bad_dump',
+	'dat.imported', 'dat.import_failed', 'dat.deleted', 'rom.bad_dump', 'rom.platforms_moved',
 	'webhook.created', 'webhook.updated', 'webhook.deleted', 'webhook.tested'
 ];
 

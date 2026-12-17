@@ -362,6 +362,8 @@ export type Profile = {
   font: UIFont | null;
   /** The chosen interface colour theme; null uses the application default. */
   theme: UITheme | null;
+  /** Whether library covers show the verification badge; servers before it leave it out. */
+  cover_badges?: boolean;
 };
 
 /**
@@ -379,6 +381,8 @@ export type UpdateProfileRequest = {
   font?: UIFont | '';
   /** An interface theme, or an empty string for the application default. */
   theme?: UITheme | '';
+  /** Whether library covers show the verification badge. */
+  cover_badges?: boolean;
 };
 
 export type UpdateProfileResponse = {
@@ -554,13 +558,28 @@ export type CancelOutcome = 'cancelled' | 'cancelling' | 'completed';
 /** ROMs a bulk action applies to: picked ones, or every ROM a library search matches less some. */
 export type RomSelection =
   | { rom_ids: string[] }
-  | { filter: { search?: string; platform?: string }; exclude?: string[] };
+  | { filter: { search?: string; platform?: string; library?: string }; exclude?: string[] };
 
 /** What the library can do to many ROMs at once. */
-export type BulkAction = 'delete' | 'compress' | 'rescrape';
+export type BulkAction = 'delete' | 'compress' | 'rescrape' | 'dat_name' | 'library_add' | 'library_remove';
+
+/** A named set of ROMs, such as favourites. */
+export type Library = {
+  library_id: string;
+  name: string;
+  /** How many of its ROMs the signed-in user can see. */
+  rom_count: number;
+};
 
 /** Why a bulk action left a ROM out. */
-export type BulkSkipCode = 'not_found' | 'not_compressible' | 'already_requested' | 'not_in_library' | 'failed';
+export type BulkSkipCode =
+  | 'not_found'
+  | 'not_compressible'
+  | 'already_requested'
+  | 'not_in_library'
+  | 'not_verified'
+  | 'already_named'
+  | 'failed';
 
 export type BulkResult = {
   done: number;
@@ -575,6 +594,8 @@ export type BulkPreview = {
   bytes: number;
   /** Discs that can be compressed and are not already waiting to be. */
   compressible: number;
+  /** ROMs applying DAT names would change. */
+  dat_names: number;
   /** Selected ROMs that are gone or not the requester's. */
   skipped: number;
 };

@@ -63,7 +63,7 @@ func (service *ListROMService) List(ctx context.Context, requester identity.Requ
 	if request.Verification != nil && !slices.Contains(VerificationFilters, *request.Verification) {
 		return ROMListResponseDTO{}, fault.Validation("verification must be one of " + strings.Join(VerificationFilters, ", "))
 	}
-	filter := ROMFilter{Sort: sort, Platform: request.Platform, Search: request.Search, Verification: request.Verification}
+	filter := ROMFilter{Sort: sort, Platform: request.Platform, Search: request.Search, Verification: request.Verification, Library: request.Library}
 	if request.Cursor != nil {
 		if filter.After, err = decodeCursor(*request.Cursor, sort); err != nil {
 			return ROMListResponseDTO{}, err

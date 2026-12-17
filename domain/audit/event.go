@@ -89,6 +89,9 @@ const (
 	ActionDATImportFailed = "dat.import_failed"
 	ActionDATDeleted      = "dat.deleted"
 	ActionROMBadDump      = "rom.bad_dump"
+	// ActionROMPlatformsMoved records ROMs moved from a platform name a metadata source stored
+	// onto the platform it names, such as "Xbox 360" onto xbox360.
+	ActionROMPlatformsMoved = "rom.platforms_moved"
 
 	ActionWebhookCreated = "webhook.created"
 	ActionWebhookUpdated = "webhook.updated"

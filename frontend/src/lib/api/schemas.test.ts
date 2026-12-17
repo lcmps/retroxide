@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { parseAuditPage, parseBulkDownloadToken, parseBulkPreview, parseBulkResult, parseCancelOutcome, parseJobsPage, parseJobsSummary, parseRomListResponse, parseSessionResponse, parseUploadAcceptedResponse, parseWebhook, parseWebhookDeliveryPage, parseWebhookList, parseWebhookTestResult, parseCompleteness, parseDatListing, parseMissingPage } from './schemas';
+import { parseAuditPage, parseBulkDownloadToken, parseBulkPreview, parseBulkResult, parseCancelOutcome, parseJobsPage, parseJobsSummary, parseRomListResponse, parseSessionResponse, parseUploadAcceptedResponse, parseWebhook, parseWebhookDeliveryPage, parseWebhookList, parseWebhookTestResult, parseCompleteness, parseDatListing, parseMissingPage, parseLibraries } from './schemas';
 
 describe('parseSessionResponse', () => {
 	it('rejects a session payload without a refresh token', () => {
@@ -129,8 +129,11 @@ describe('bulk responses', () => {
 	});
 
 	it('parses a preview and a download token', () => {
-		const preview = { roms: 2, discs: 3, bytes: 1024, compressible: 1, skipped: 0 };
+		const preview = { roms: 2, discs: 3, bytes: 1024, compressible: 1, dat_names: 1, skipped: 0 };
 		expect(parseBulkPreview(preview)).toEqual(preview);
+		// An older server leaves dat_names out.
+		const { dat_names: _, ...older } = preview;
+		expect(parseBulkPreview(older).dat_names).toBe(0);
 		expect(() => parseBulkPreview({ ...preview, bytes: '1 KB' })).toThrow('Invalid bulk preview');
 		expect(parseBulkDownloadToken({ token: 'abc.def', expires_at: '2026-12-15T12:00:00Z' })).toBe('abc.def');
 		expect(() => parseBulkDownloadToken({ token: '' })).toThrow('Invalid download token');
@@ -194,5 +197,16 @@ describe('DAT responses', () => {
 		expect(listing.items[0].error).toBe('cut short');
 		expect(listing.missing[0].libretro).toBe(false);
 		expect(() => parseDatListing({ items: [], missing: [] })).toThrow();
+	});
+});
+
+describe('parseLibraries', () => {
+	it('reads libraries, counting none for a server without counts', () => {
+		expect(parseLibraries([{ library_id: 'lib_a', name: 'A', rom_count: 3 }, { library_id: 'lib_b', name: 'B' }])).toEqual([
+			{ library_id: 'lib_a', name: 'A', rom_count: 3 },
+			{ library_id: 'lib_b', name: 'B', rom_count: 0 }
+		]);
+		expect(() => parseLibraries({})).toThrow();
+		expect(() => parseLibraries([{ name: 'no id' }])).toThrow();
 	});
 });
