@@ -72,9 +72,9 @@
 </svelte:head>
 
 <section class="page-shell" aria-labelledby="users-title">
-	<div class="users-layout stack">
+	<div class="page-layout stack">
 		<div class="users-heading">
-			<h1 id="users-title">{t('users.heading', 'Users')}</h1>
+			<h1 id="users-title" class="page-title">{t('users.heading', 'Users')}</h1>
 			{#if !forbidden && !creating}
 				<button bind:this={newUserButton} type="button" class="new-user" onclick={() => (creating = true)} disabled={loading}>
 					{t('users.actions.new', 'New user')}
@@ -105,18 +105,6 @@
 </section>
 
 <style>
-	h1 {
-		margin: 0;
-		font-size: 1.5rem;
-	}
-
-	/* Centred as a block like the other pages; text inside stays left-aligned. */
-	.users-layout {
-		width: 100%;
-		max-width: 80rem;
-		margin-inline: auto;
-	}
-
 	.users-heading {
 		display: flex;
 		flex-wrap: wrap;
@@ -161,16 +149,6 @@
 		padding: 0;
 	}
 
-	.page-state {
-		margin: 0;
-		font-size: 0.6rem;
-		color: var(--pixel-muted);
-	}
-
-	.page-state--error {
-		color: var(--pixel-danger-text);
-	}
-
 	.message {
 		margin: 0;
 		font-size: 0.55rem;
@@ -186,10 +164,6 @@
 	}
 
 	@media (max-width: 640px) {
-		h1 {
-			font-size: 1rem;
-		}
-
 		.users-heading {
 			justify-content: center;
 		}

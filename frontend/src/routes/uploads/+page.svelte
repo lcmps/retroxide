@@ -48,7 +48,7 @@
 <section class="page-shell" aria-labelledby="uploads-title">
 	<!-- Centred as a block, like the other pages; the text inside stays left-aligned. -->
 	<div class="upload-layout stack">
-		<h1 id="uploads-title">{t('uploads.heading', 'Uploads')}</h1>
+		<h1 id="uploads-title" class="page-title">{t('uploads.heading', 'Uploads')}</h1>
 
 		<!-- Held until the options are known: the compression choice would push the form down. -->
 		{#if compression}
@@ -75,11 +75,6 @@
 </section>
 
 <style>
-	h1 {
-		margin: 0;
-		font-size: 1.5rem;
-	}
-
 	.upload-layout {
 		width: 100%;
 		max-width: 38rem;
@@ -102,10 +97,6 @@
 	}
 
 	@media (max-width: 640px) {
-		h1 {
-			font-size: 1rem;
-		}
-
 		.upload-workspace {
 			padding-top: 0.5rem;
 		}

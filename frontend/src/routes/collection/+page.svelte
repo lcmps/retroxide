@@ -69,16 +69,16 @@
 </svelte:head>
 
 <section class="page-shell" aria-labelledby="collection-title">
-	<div class="collection-layout stack">
+	<div class="page-layout stack">
 		<div class="collection-heading">
-			<h1 id="collection-title">{t('collection.title', 'Collection')}</h1>
+			<h1 id="collection-title" class="page-title">{t('collection.title', 'Collection')}</h1>
 			{#if items.length > 0}
 				<p class="collection-total" aria-live="polite">
 					{t('collection.total', '{owned} of {total} titles across {platforms} platforms', { owned, total, platforms: items.length })}
 				</p>
 			{/if}
 		</div>
-		<p class="collection-intro">
+		<p class="page-intro">
 			{admin
 				? t('collection.subtitleAdmin', "How much of each platform's known games the whole library holds, checked against the platform's DAT.")
 				: t('collection.subtitle', "How much of each platform's known games your uploads hold, checked against the platform's DAT.")}
@@ -127,18 +127,6 @@
 </section>
 
 <style>
-	h1 {
-		margin: 0;
-		font-size: 1.5rem;
-	}
-
-	/* Centred as a block like the other pages; text inside stays left-aligned. */
-	.collection-layout {
-		width: 100%;
-		max-width: 80rem;
-		margin-inline: auto;
-	}
-
 	.collection-heading {
 		display: flex;
 		flex-wrap: wrap;
@@ -147,7 +135,6 @@
 		gap: 1rem;
 	}
 
-	.collection-intro,
 	.collection-total {
 		margin: 0;
 		font-size: 0.55rem;
@@ -204,21 +191,5 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 0.4rem;
-	}
-
-	.page-state {
-		margin: 0;
-		font-size: 0.6rem;
-		color: var(--pixel-muted);
-	}
-
-	.page-state--error {
-		color: var(--pixel-danger-text);
-	}
-
-	@media (max-width: 640px) {
-		h1 {
-			font-size: 1rem;
-		}
 	}
 </style>

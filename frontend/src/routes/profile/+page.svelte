@@ -38,8 +38,8 @@
 </svelte:head>
 
 <section class="page-shell" aria-labelledby="profile-title">
-	<div class="profile-layout stack">
-		<h1 id="profile-title">{t('profile.heading', 'Profile & settings')}</h1>
+	<div class="page-layout profile-layout stack">
+		<h1 id="profile-title" class="page-title">{t('profile.heading', 'Profile & settings')}</h1>
 
 		{#if loading}
 			<p class="page-state">{t('profile.loading', 'Loading...')}</p>
@@ -63,21 +63,6 @@
 </section>
 
 <style>
-	h1 {
-		margin: 0;
-		font-size: 1.5rem;
-	}
-
-	/*
-	 * The page's block is centred while its text stays left-aligned, so the title lines up with
-	 * the cards' left edge at every width.
-	 */
-	.profile-layout {
-		width: 100%;
-		max-width: 80rem;
-		margin-inline: auto;
-	}
-
 	/* Side by side on wide screens; stacked once the cards would get cramped. */
 	.profile-grid {
 		display: grid;
@@ -91,16 +76,6 @@
 		min-width: 0;
 	}
 
-	.page-state {
-		margin: 0;
-		font-size: 0.6rem;
-		color: var(--pixel-muted);
-	}
-
-	.page-state--error {
-		color: var(--pixel-danger-text);
-	}
-
 	@media (max-width: 60rem) {
 		.profile-layout {
 			max-width: 40rem;
@@ -112,10 +87,6 @@
 	}
 
 	@media (max-width: 640px) {
-		h1 {
-			font-size: 1rem;
-		}
-
 		.page-state {
 			text-align: center;
 		}
