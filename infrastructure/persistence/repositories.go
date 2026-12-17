@@ -109,8 +109,7 @@ func isUniqueViolation(err error) bool {
 	if err == nil {
 		return false
 	}
-	var mysqlErr *mysqldriver.MySQLError
-	if errors.As(err, &mysqlErr) {
+	if mysqlErr, ok := errors.AsType[*mysqldriver.MySQLError](err); ok {
 		return mysqlErr.Number == 1062 // ER_DUP_ENTRY
 	}
 	return strings.Contains(err.Error(), "UNIQUE constraint failed")

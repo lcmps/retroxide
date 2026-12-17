@@ -21,10 +21,7 @@ type ErrorResponse struct {
 var requestCounter atomic.Uint64
 
 func NewRequestID() string {
-	timestampMicros := time.Now().UnixMicro()
-	if timestampMicros < 0 {
-		timestampMicros = 0
-	}
+	timestampMicros := max(time.Now().UnixMicro(), 0)
 	counter := requestCounter.Add(1)
 	return "req_" + decimal(uint64(timestampMicros)) + "_" + decimal(counter)
 }

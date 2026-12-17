@@ -83,7 +83,7 @@ type argonParameters struct {
 
 func parseParameters(encoded string) (argonParameters, error) {
 	values := make(map[string]uint64, 3)
-	for _, parameter := range strings.Split(encoded, ",") {
+	for parameter := range strings.SplitSeq(encoded, ",") {
 		key, value, ok := strings.Cut(parameter, "=")
 		if !ok {
 			return argonParameters{}, errors.New("invalid argon2id parameters")

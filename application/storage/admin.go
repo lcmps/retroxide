@@ -3,6 +3,7 @@ package storage
 import (
 	"context"
 	"fmt"
+	"maps"
 	"path/filepath"
 	"strings"
 	"time"
@@ -449,9 +450,7 @@ func (admin *Admin) reloaded(ctx context.Context) (SnapshotDTO, error) {
 
 func (admin *Admin) record(ctx context.Context, requester identity.Requester, action string, volume storagedomain.Volume, extra map[string]any) {
 	details := map[string]any{"name": volume.Name, "state": string(volume.State)}
-	for key, value := range extra {
-		details[key] = value
-	}
+	maps.Copy(details, extra)
 	admin.events.Record(ctx, audit.By(requester, auditdomain.Event{
 		Action: action, TargetType: auditdomain.TargetStorage, TargetID: volume.ID, TargetName: volume.Name, Details: details,
 	}))

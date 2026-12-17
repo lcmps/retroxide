@@ -162,7 +162,7 @@ func ParseFlags(names ...string) []Flag {
 	}
 	for _, name := range names {
 		for _, group := range roundGroup.FindAllStringSubmatch(name, -1) {
-			for _, tag := range strings.Split(group[1], ",") {
+			for tag := range strings.SplitSeq(group[1], ",") {
 				tag = strings.ToLower(strings.TrimSpace(tag))
 				for _, known := range flagWords {
 					if tag == known.word || strings.HasPrefix(tag, known.word+" ") {
@@ -241,7 +241,7 @@ func Regions(field, name string) []string {
 		}
 	}
 	var regions []string
-	for _, region := range strings.Split(text, ",") {
+	for region := range strings.SplitSeq(text, ",") {
 		if region = strings.TrimSpace(region); region != "" && !slices.Contains(regions, region) {
 			regions = append(regions, region)
 		}
@@ -286,7 +286,7 @@ func SplitFlags(stored string) []Flag {
 		return nil
 	}
 	var flags []Flag
-	for _, part := range strings.Split(stored, ",") {
+	for part := range strings.SplitSeq(stored, ",") {
 		if flag, ok := ParseFlag(part); ok {
 			flags = append(flags, flag)
 		}

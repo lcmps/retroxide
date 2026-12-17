@@ -37,7 +37,7 @@ func TestROMChangesAreRecorded(t *testing.T) {
 	service.WithAudit(recorded)
 	ctx := context.Background()
 
-	if _, err := service.Update(ctx, romOwner, "free", UpdateROMRequest{Title: "F Renamed", Platform: "psx", Genre: ptrTo("RPG")}); err != nil {
+	if _, err := service.Update(ctx, romOwner, "free", UpdateROMRequest{Title: "F Renamed", Platform: "psx", Genre: new("RPG")}); err != nil {
 		t.Fatal(err)
 	}
 	// Saving the same values again changes nothing and records nothing.
@@ -117,5 +117,3 @@ func TestDeleteSucceedsWhenAuditFails(t *testing.T) {
 		t.Fatal("ROM still exists")
 	}
 }
-
-func ptrTo(value string) *string { return &value }

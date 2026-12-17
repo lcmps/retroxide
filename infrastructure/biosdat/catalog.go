@@ -161,7 +161,7 @@ func listVersion(list []byte) []int {
 		return nil
 	}
 	var version []int
-	for _, part := range strings.Split(strings.Trim(string(match[1]), "."), ".") {
+	for part := range strings.SplitSeq(strings.Trim(string(match[1]), "."), ".") {
 		number, err := strconv.Atoi(part)
 		if err != nil {
 			return nil

@@ -159,8 +159,7 @@ func (repositories *Repositories) DeleteUserTransferringData(ctx context.Context
 		}
 		return expectDeleted(tx.Where("id = ?", userID).Delete(&UserModel{}), "deleting user")
 	})
-	var appError *fault.Error
-	if errors.As(err, &appError) {
+	if _, ok := errors.AsType[*fault.Error](err); ok {
 		return users.Transfer{}, err
 	}
 	if err != nil {

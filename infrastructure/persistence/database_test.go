@@ -173,9 +173,7 @@ func TestSQLiteConfiguresEveryPooledConnectionAndQueuesConcurrentWrites(t *testi
 	var group sync.WaitGroup
 	errs := make(chan error, 16)
 	for i := range 16 {
-		group.Add(1)
-		go func() {
-			defer group.Done()
+		group.Go(func() {
 			errs <- repositories.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 				var count int64
 				if err := tx.Model(&LibraryModel{}).Count(&count).Error; err != nil {
@@ -183,7 +181,7 @@ func TestSQLiteConfiguresEveryPooledConnectionAndQueuesConcurrentWrites(t *testi
 				}
 				return tx.Exec("INSERT INTO library (id, user_id, name) VALUES (?, ?, ?)", fmt.Sprintf("lib-%d", i), "user", "name").Error
 			})
-		}()
+		})
 	}
 	group.Wait()
 	close(errs)

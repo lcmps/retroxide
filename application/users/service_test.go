@@ -105,8 +105,6 @@ func fixture() (*Service, *fakeStore, *fakeSessions) {
 	return NewService(store, fakeHasher{}, sessions), store, sessions
 }
 
-func ptr(value string) *string { return &value }
-
 func TestOnlyAdministratorsManageUsers(t *testing.T) {
 	service, _, _ := fixture()
 	ctx := context.Background()
@@ -149,7 +147,7 @@ func TestListIncludesActivityWithMostUsedPlatformsFirst(t *testing.T) {
 func TestCreateValidatesAndRejectsDuplicates(t *testing.T) {
 	service, store, _ := fixture()
 	ctx := context.Background()
-	created, err := service.Create(ctx, admin, CreateRequest{Email: " new@example.com ", Username: ptr(" New.Player "), Password: "a fine password", Role: "user"})
+	created, err := service.Create(ctx, admin, CreateRequest{Email: " new@example.com ", Username: new(" New.Player "), Password: "a fine password", Role: "user"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -159,10 +157,10 @@ func TestCreateValidatesAndRejectsDuplicates(t *testing.T) {
 	}
 	for name, request := range map[string]CreateRequest{
 		"taken email":     {Email: "member@example.com", Password: "a fine password"},
-		"taken username":  {Email: "other@example.com", Username: ptr("NEW.PLAYER"), Password: "a fine password"},
+		"taken username":  {Email: "other@example.com", Username: new("NEW.PLAYER"), Password: "a fine password"},
 		"short password":  {Email: "other@example.com", Password: "short"},
-		"bad username":    {Email: "other@example.com", Username: ptr("no spaces"), Password: "a fine password"},
-		"username with @": {Email: "other@example.com", Username: ptr("me@home"), Password: "a fine password"},
+		"bad username":    {Email: "other@example.com", Username: new("no spaces"), Password: "a fine password"},
+		"username with @": {Email: "other@example.com", Username: new("me@home"), Password: "a fine password"},
 		"unknown role":    {Email: "other@example.com", Password: "a fine password", Role: "owner"},
 		"invalid email":   {Email: "not-an-email", Password: "a fine password"},
 	} {
@@ -175,10 +173,10 @@ func TestCreateValidatesAndRejectsDuplicates(t *testing.T) {
 func TestUpdateProtectsTheAdministratorAndResetsSessions(t *testing.T) {
 	service, store, sessions := fixture()
 	ctx := context.Background()
-	if _, err := service.Update(ctx, admin, "usr-admin", UpdateRequest{Role: ptr("user")}); !fault.IsCode(err, fault.CodeValidation) {
+	if _, err := service.Update(ctx, admin, "usr-admin", UpdateRequest{Role: new("user")}); !fault.IsCode(err, fault.CodeValidation) {
 		t.Fatalf("demoting yourself = %v, want validation error", err)
 	}
-	updated, err := service.Update(ctx, admin, "usr-member", UpdateRequest{Role: ptr("admin"), Username: ptr("player1"), Password: ptr("brand new password")})
+	updated, err := service.Update(ctx, admin, "usr-member", UpdateRequest{Role: new("admin"), Username: new("player1"), Password: new("brand new password")})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -188,10 +186,10 @@ func TestUpdateProtectsTheAdministratorAndResetsSessions(t *testing.T) {
 	if len(sessions.ended) != 1 || sessions.ended[0] != "usr-member" {
 		t.Fatalf("ended sessions = %v, want the member signed out after a password reset", sessions.ended)
 	}
-	if cleared, err := service.Update(ctx, admin, "usr-member", UpdateRequest{Username: ptr("")}); err != nil || cleared.Username != nil {
+	if cleared, err := service.Update(ctx, admin, "usr-member", UpdateRequest{Username: new("")}); err != nil || cleared.Username != nil {
 		t.Fatalf("clearing the username = %+v, %v", cleared, err)
 	}
-	if _, err := service.Update(ctx, admin, "usr-missing", UpdateRequest{Role: ptr("user")}); !fault.IsCode(err, fault.CodeNotFound) {
+	if _, err := service.Update(ctx, admin, "usr-missing", UpdateRequest{Role: new("user")}); !fault.IsCode(err, fault.CodeNotFound) {
 		t.Fatalf("unknown user = %v, want not found", err)
 	}
 }
@@ -222,7 +220,7 @@ func TestUpdateAndDeleteTellTheUserChangeListener(t *testing.T) {
 	listener := &changeListener{}
 	service.WithUserChangeListener(listener)
 	ctx := context.Background()
-	if _, err := service.Update(ctx, admin, "usr-member", UpdateRequest{Role: ptr("admin")}); err != nil {
+	if _, err := service.Update(ctx, admin, "usr-member", UpdateRequest{Role: new("admin")}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := service.Delete(ctx, admin, "usr-member"); err != nil {
@@ -235,7 +233,7 @@ func TestUpdateAndDeleteTellTheUserChangeListener(t *testing.T) {
 
 func TestUpdateSummarizesOnlyTheChangedUser(t *testing.T) {
 	service, store, _ := fixture()
-	updated, err := service.Update(context.Background(), admin, "usr-member", UpdateRequest{Role: ptr("admin")})
+	updated, err := service.Update(context.Background(), admin, "usr-member", UpdateRequest{Role: new("admin")})
 	if err != nil {
 		t.Fatal(err)
 	}

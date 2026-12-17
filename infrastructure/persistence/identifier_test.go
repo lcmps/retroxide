@@ -76,16 +76,14 @@ func TestConcurrentDiscsEndUpInOneTitle(t *testing.T) {
 	var group sync.WaitGroup
 	errs := make([]error, len(queued))
 	for index, job := range queued {
-		group.Add(1)
-		go func() {
-			defer group.Done()
+		group.Go(func() {
 			// The job queue retries an errored job.
 			for range 5 {
 				if errs[index] = identifier.Identify(ctx, job.UploadID, job.ROMFileID); errs[index] == nil {
 					return
 				}
 			}
-		}()
+		})
 	}
 	group.Wait()
 	for index, err := range errs {

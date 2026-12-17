@@ -248,15 +248,13 @@ func TestDatIndexSharesOneDownloadAcrossConcurrentLookups(t *testing.T) {
 	var waiting sync.WaitGroup
 	errs := make(chan error, callers)
 	for range callers {
-		waiting.Add(1)
-		go func() {
-			defer waiting.Done()
+		waiting.Go(func() {
 			index, err := client.datIndex(context.Background(), libretroSystems["snes"].database, false)
 			if err == nil && index == nil {
 				err = errors.New("nil index")
 			}
 			errs <- err
-		}()
+		})
 	}
 
 	// Another system is not blocked behind the in-flight SNES download.

@@ -94,7 +94,7 @@ func TestRouterThrottlesLoginPerClientAndIgnoresUntrustedForwardingHeaders(t *te
 func TestRouterUsesForwardedClientIPFromTrustedProxy(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	router := NewRouter(Dependencies{Sessions: routerTestSessions{}}, Options{TrustedProxies: []string{"10.0.0.0/8"}})
-	for attempt := 0; attempt < credentialBurst; attempt++ {
+	for range credentialBurst {
 		postLogin(router, "10.0.0.5:1234", "198.51.100.1")
 	}
 	if response := postLogin(router, "10.0.0.5:1234", "198.51.100.1"); response.Code != http.StatusTooManyRequests {

@@ -262,7 +262,7 @@ func TestSessionServiceRefreshReplayRevokesFamily(t *testing.T) {
 		},
 	}
 	tokens := &authTestTokenService{claims: map[string]AccessClaims{
-		"replayed": {UserID: user.ID, JTI: authStringPointer("jti-old")},
+		"replayed": {UserID: user.ID, JTI: new("jti-old")},
 	}}
 	service := NewSessionService(users, &authTestHasher{}, tokens, refreshes)
 
@@ -304,7 +304,7 @@ func TestSessionServiceRefreshRejectsTokenFromEarlierVersion(t *testing.T) {
 		"jti-old": {JTI: "jti-old", UserID: user.ID, ExpiresAt: uint64(time.Now().Add(time.Hour).Unix())},
 	}}
 	tokens := &authTestTokenService{claims: map[string]AccessClaims{
-		"stale": {UserID: user.ID, TokenVersion: 1, JTI: authStringPointer("jti-old")},
+		"stale": {UserID: user.ID, TokenVersion: 1, JTI: new("jti-old")},
 	}}
 	service := NewSessionService(users, &authTestHasher{}, tokens, refreshes)
 
@@ -326,19 +326,17 @@ func TestSessionServiceConcurrentRefreshHasSingleConsumer(t *testing.T) {
 		bothFound: make(chan struct{}),
 	}
 	tokens := &authTestTokenService{claims: map[string]AccessClaims{
-		"refresh": {UserID: user.ID, JTI: authStringPointer("jti-old")},
+		"refresh": {UserID: user.ID, JTI: new("jti-old")},
 	}}
 	service := NewSessionService(users, &authTestHasher{}, tokens, refreshes)
 
 	var workers sync.WaitGroup
 	results := make(chan error, 2)
 	for range 2 {
-		workers.Add(1)
-		go func() {
-			defer workers.Done()
+		workers.Go(func() {
 			_, err := service.Refresh(context.Background(), "refresh")
 			results <- err
-		}()
+		})
 	}
 	workers.Wait()
 	close(results)
@@ -403,8 +401,6 @@ func TestClientServiceListsOnlyForAdminWithoutTokenSecrets(t *testing.T) {
 		t.Fatalf("user list error = %v, want forbidden", err)
 	}
 }
-
-func authStringPointer(value string) *string { return &value }
 
 func TestSessionServiceLoginAcceptsEmailOrUsername(t *testing.T) {
 	username := "player1"

@@ -93,8 +93,6 @@ func newStorageAdminFixture(t *testing.T) storageAdminFixture {
 
 var storageAdmin = identity.Requester{UserID: "usr-admin", Role: identity.RoleAdmin}
 
-func ptr[T any](value T) *T { return &value }
-
 func (fixture storageAdminFixture) folder(t *testing.T, name string) string {
 	t.Helper()
 	path := filepath.Join(fixture.base, name)
@@ -126,18 +124,18 @@ func TestAddVolumeValidation(t *testing.T) {
 		input appstorage.VolumeInput
 		want  string
 	}{
-		{"no path", appstorage.VolumeInput{Name: ptr("Disk")}, "name and path are required"},
-		{"blank name", appstorage.VolumeInput{Name: ptr("  "), Path: ptr(empty)}, "name must be"},
-		{"relative", appstorage.VolumeInput{Name: ptr("Disk"), Path: ptr("mnt/disk")}, "absolute"},
-		{"filesystem root", appstorage.VolumeInput{Name: ptr("Disk"), Path: ptr(string(filepath.Separator))}, "root of the filesystem"},
-		{"inside the main storage", appstorage.VolumeInput{Name: ptr("Disk"), Path: ptr(filepath.Join(fixture.mainRoot, "more"))}, `the storage "Main"`},
-		{"containing the main storage", appstorage.VolumeInput{Name: ptr("Disk"), Path: ptr(fixture.base)}, `the storage "Main"`},
-		{"the database folder", appstorage.VolumeInput{Name: ptr("Disk"), Path: ptr(fixture.dbDir)}, "database"},
-		{"missing", appstorage.VolumeInput{Name: ptr("Disk"), Path: ptr(filepath.Join(fixture.base, "unmounted"))}, "mount the disk or share first"},
-		{"not empty", appstorage.VolumeInput{Name: ptr("Disk"), Path: ptr(busy)}, "must be empty"},
-		{"another server's", appstorage.VolumeInput{Name: ptr("Disk"), Path: ptr(foreign)}, "another Retroxide server"},
-		{"negative reserve", appstorage.VolumeInput{Name: ptr("Disk"), Path: ptr(empty), Reserve: ptr(int64(-1))}, "reserve_bytes"},
-		{"huge reserve", appstorage.VolumeInput{Name: ptr("Disk"), Path: ptr(empty), Reserve: ptr(storagedomain.MaxReserve + 1)}, "reserve_bytes"},
+		{"no path", appstorage.VolumeInput{Name: new("Disk")}, "name and path are required"},
+		{"blank name", appstorage.VolumeInput{Name: new("  "), Path: new(empty)}, "name must be"},
+		{"relative", appstorage.VolumeInput{Name: new("Disk"), Path: new("mnt/disk")}, "absolute"},
+		{"filesystem root", appstorage.VolumeInput{Name: new("Disk"), Path: new(string(filepath.Separator))}, "root of the filesystem"},
+		{"inside the main storage", appstorage.VolumeInput{Name: new("Disk"), Path: new(filepath.Join(fixture.mainRoot, "more"))}, `the storage "Main"`},
+		{"containing the main storage", appstorage.VolumeInput{Name: new("Disk"), Path: new(fixture.base)}, `the storage "Main"`},
+		{"the database folder", appstorage.VolumeInput{Name: new("Disk"), Path: new(fixture.dbDir)}, "database"},
+		{"missing", appstorage.VolumeInput{Name: new("Disk"), Path: new(filepath.Join(fixture.base, "unmounted"))}, "mount the disk or share first"},
+		{"not empty", appstorage.VolumeInput{Name: new("Disk"), Path: new(busy)}, "must be empty"},
+		{"another server's", appstorage.VolumeInput{Name: new("Disk"), Path: new(foreign)}, "another Retroxide server"},
+		{"negative reserve", appstorage.VolumeInput{Name: new("Disk"), Path: new(empty), Reserve: new(int64(-1))}, "reserve_bytes"},
+		{"huge reserve", appstorage.VolumeInput{Name: new("Disk"), Path: new(empty), Reserve: new(storagedomain.MaxReserve + 1)}, "reserve_bytes"},
 	}
 	for _, test := range cases {
 		t.Run(test.name, func(t *testing.T) {
@@ -150,13 +148,13 @@ func TestAddVolumeValidation(t *testing.T) {
 	t.Run("same disk", func(t *testing.T) {
 		fixture.device.same = func(string, string) bool { return true }
 		defer func() { fixture.device.same = func(string, string) bool { return false } }()
-		if _, err := fixture.admin.AddVolume(ctx, storageAdmin, appstorage.VolumeInput{Name: ptr("Disk"), Path: ptr(empty)}); !fault.IsCode(err, fault.CodeValidation) || !strings.Contains(err.Error(), "same disk") {
+		if _, err := fixture.admin.AddVolume(ctx, storageAdmin, appstorage.VolumeInput{Name: new("Disk"), Path: new(empty)}); !fault.IsCode(err, fault.CodeValidation) || !strings.Contains(err.Error(), "same disk") {
 			t.Fatalf("AddVolume() error = %v", err)
 		}
 	})
 	t.Run("members cannot", func(t *testing.T) {
 		member := identity.Requester{UserID: "usr-1", Role: identity.RoleUser}
-		if _, err := fixture.admin.AddVolume(ctx, member, appstorage.VolumeInput{Name: ptr("Disk"), Path: ptr(empty)}); !fault.IsCode(err, fault.CodeForbidden) {
+		if _, err := fixture.admin.AddVolume(ctx, member, appstorage.VolumeInput{Name: new("Disk"), Path: new(empty)}); !fault.IsCode(err, fault.CodeForbidden) {
 			t.Fatalf("AddVolume() by a member error = %v", err)
 		}
 		if _, err := fixture.admin.Snapshot(ctx, member); !fault.IsCode(err, fault.CodeForbidden) {
@@ -171,7 +169,7 @@ func TestAddVolumeValidation(t *testing.T) {
 	}
 
 	// A freshly formatted disk counts as empty.
-	snapshot, err := fixture.admin.AddVolume(ctx, storageAdmin, appstorage.VolumeInput{Name: ptr("  New disk "), Path: ptr(fresh + string(filepath.Separator))})
+	snapshot, err := fixture.admin.AddVolume(ctx, storageAdmin, appstorage.VolumeInput{Name: new("  New disk "), Path: new(fresh + string(filepath.Separator))})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -182,7 +180,7 @@ func TestAddVolumeValidation(t *testing.T) {
 	if marker, err := storage.ReadMarker(fresh); err != nil || marker != snapshot.Volumes[1].ID {
 		t.Fatalf("marker = %q, %v", marker, err)
 	}
-	if _, err := fixture.admin.AddVolume(ctx, storageAdmin, appstorage.VolumeInput{Name: ptr("Again"), Path: ptr(fresh)}); !fault.IsCode(err, fault.CodeValidation) {
+	if _, err := fixture.admin.AddVolume(ctx, storageAdmin, appstorage.VolumeInput{Name: new("Again"), Path: new(fresh)}); !fault.IsCode(err, fault.CodeValidation) {
 		t.Fatalf("adding a volume twice: error = %v", err)
 	}
 	if actions := fixture.events.actions(); len(actions) != 1 || actions[0] != auditdomain.ActionStorageVolumeAdded {
@@ -194,14 +192,14 @@ func TestVolumeLifecycle(t *testing.T) {
 	fixture := newStorageAdminFixture(t)
 	ctx := context.Background()
 	diskPath := fixture.folder(t, "disk")
-	snapshot, err := fixture.admin.AddVolume(ctx, storageAdmin, appstorage.VolumeInput{Name: ptr("Disk"), Path: ptr(diskPath), Reserve: ptr(int64(0))})
+	snapshot, err := fixture.admin.AddVolume(ctx, storageAdmin, appstorage.VolumeInput{Name: new("Disk"), Path: new(diskPath), Reserve: new(int64(0))})
 	if err != nil {
 		t.Fatal(err)
 	}
 	diskID := snapshot.Volumes[1].ID
 
 	// Put the disk first: new files go there.
-	if snapshot, err = fixture.admin.UpdateVolume(ctx, storageAdmin, diskID, appstorage.VolumeInput{Position: ptr(0), Name: ptr("Big disk")}); err != nil {
+	if snapshot, err = fixture.admin.UpdateVolume(ctx, storageAdmin, diskID, appstorage.VolumeInput{Position: new(0), Name: new("Big disk")}); err != nil {
 		t.Fatal(err)
 	}
 	if snapshot.Volumes[0].ID != diskID || snapshot.Volumes[0].Name != "Big disk" || snapshot.Volumes[1].ID != storagedomain.MainVolumeID {
@@ -223,10 +221,10 @@ func TestVolumeLifecycle(t *testing.T) {
 		t.Fatalf("snapshot = %+v, %v", snapshot.Volumes, err)
 	}
 
-	if _, err := fixture.admin.UpdateVolume(ctx, storageAdmin, diskID, appstorage.VolumeInput{Path: ptr("/elsewhere")}); !fault.IsCode(err, fault.CodeValidation) {
+	if _, err := fixture.admin.UpdateVolume(ctx, storageAdmin, diskID, appstorage.VolumeInput{Path: new("/elsewhere")}); !fault.IsCode(err, fault.CodeValidation) {
 		t.Fatalf("changing the path: error = %v", err)
 	}
-	if _, err := fixture.admin.UpdateVolume(ctx, storageAdmin, "vol_nope", appstorage.VolumeInput{Name: ptr("x")}); !fault.IsCode(err, fault.CodeNotFound) {
+	if _, err := fixture.admin.UpdateVolume(ctx, storageAdmin, "vol_nope", appstorage.VolumeInput{Name: new("x")}); !fault.IsCode(err, fault.CodeNotFound) {
 		t.Fatalf("unknown volume: error = %v", err)
 	}
 	if _, err := fixture.admin.RemoveVolume(ctx, storageAdmin, diskID); !fault.IsCode(err, fault.CodeConflict) {
@@ -262,7 +260,7 @@ func TestVolumeLifecycle(t *testing.T) {
 	if marker, _ := storage.ReadMarker(diskPath); marker != diskID {
 		t.Fatalf("marker after removal = %q", marker)
 	}
-	snapshot, err = fixture.admin.AddVolume(ctx, storageAdmin, appstorage.VolumeInput{Name: ptr("Disk again"), Path: ptr(diskPath)})
+	snapshot, err = fixture.admin.AddVolume(ctx, storageAdmin, appstorage.VolumeInput{Name: new("Disk again"), Path: new(diskPath)})
 	if err != nil || len(snapshot.Volumes) != 2 || snapshot.Volumes[1].ID != diskID || snapshot.Volumes[1].State != "active" {
 		t.Fatalf("re-adding = %+v, %v", snapshot.Volumes, err)
 	}

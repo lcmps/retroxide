@@ -180,7 +180,7 @@ func TestDownloadAllPlaylist(t *testing.T) {
 	if want := "Game (Disc 1)/Game (Disc 1).cue\nGame (Disc 2).chd\nGame (Disc 3).iso\n"; string(playlist) != want {
 		t.Fatalf("playlist = %q, want %q", playlist, want)
 	}
-	for _, line := range strings.Split(strings.TrimSuffix(string(playlist), "\n"), "\n") {
+	for line := range strings.SplitSeq(strings.TrimSuffix(string(playlist), "\n"), "\n") {
 		if !entries[line] {
 			t.Errorf("playlist line %q names no entry", line)
 		}
@@ -403,7 +403,7 @@ func safeEntryName(name string) bool {
 	if name == "" || strings.HasPrefix(name, "/") || strings.Contains(name, `\`) {
 		return false
 	}
-	for _, segment := range strings.Split(name, "/") {
+	for segment := range strings.SplitSeq(name, "/") {
 		if segment == "" || segment == "." || segment == ".." {
 			return false
 		}

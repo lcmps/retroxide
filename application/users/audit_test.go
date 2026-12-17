@@ -33,7 +33,7 @@ func TestAccountAdministrationIsRecorded(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := service.Update(ctx, admin, "usr-member", UpdateRequest{Role: ptr("admin"), Password: ptr("reset-password-1"), Email: ptr("renamed@example.com")}); err != nil {
+	if _, err := service.Update(ctx, admin, "usr-member", UpdateRequest{Role: new("admin"), Password: new("reset-password-1"), Email: new("renamed@example.com")}); err != nil {
 		t.Fatal(err)
 	}
 	if err := service.EndSessions(ctx, admin, "usr-member"); err != nil {
@@ -76,7 +76,7 @@ func TestRejectedAdministrationIsNotRecorded(t *testing.T) {
 	ctx := context.Background()
 	_, _ = service.Delete(ctx, member, "usr-admin")
 	_, _ = service.Delete(ctx, admin, "usr-admin")
-	_, _ = service.Update(ctx, admin, "usr-admin", UpdateRequest{Role: ptr("user")})
+	_, _ = service.Update(ctx, admin, "usr-admin", UpdateRequest{Role: new("user")})
 	if len(recorded.events) != 0 {
 		t.Fatalf("refused actions were recorded: %+v", recorded.events)
 	}

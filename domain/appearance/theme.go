@@ -1,5 +1,7 @@
 package appearance
 
+import "slices"
+
 // Interface colour themes. Classic is the default: dark panels with blue controls. The FF7 themes
 // draw panels as gradient windows with a bevelled silver frame, in the style of classic JRPG
 // menus; each uses a different window colour.
@@ -29,10 +31,5 @@ func Themes() []string {
 
 // IsTheme reports whether value names an interface theme.
 func IsTheme(value string) bool {
-	for _, theme := range themes {
-		if value == theme {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(themes, value)
 }

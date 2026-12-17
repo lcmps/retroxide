@@ -452,7 +452,7 @@ func (d *discDeletion) id(name string) string { return d.prefix + name }
 func (d *discDeletion) rom(name, uploader string, count int) romdomain.ROM {
 	d.t.Helper()
 	game := seedDiscROM(d.t, d.repositories, d.ctx, d.id(name), uploader, nil)
-	game.Identity.CoverArtPath = ptr("/covers/" + game.ID)
+	game.Identity.CoverArtPath = new("/covers/" + game.ID)
 	if err := d.repositories.SaveROM(d.ctx, game); err != nil {
 		d.t.Fatal(err)
 	}
@@ -488,7 +488,7 @@ func (d *discDeletion) decorate(fileID string) {
 	if err := d.repositories.DB.Model(&ROMFileModel{}).Where("id = ?", fileID).Update("sheet_path", "/sheets/"+fileID).Error; err != nil {
 		d.t.Fatal(err)
 	}
-	track := DiscTrackModel{ROMFileID: fileID, Number: 1, Mode: "MODE1/2352", SectorBytes: 2352, Frames: 1, Size: 2352, SHA256: strings.Repeat("a", 64), SHA1: strings.Repeat("b", 40), MD5: strings.Repeat("c", 32), CRC32: "deadbeef", Filename: "t.bin", StoragePath: ptr("/tracks/" + fileID)}
+	track := DiscTrackModel{ROMFileID: fileID, Number: 1, Mode: "MODE1/2352", SectorBytes: 2352, Frames: 1, Size: 2352, SHA256: strings.Repeat("a", 64), SHA1: strings.Repeat("b", 40), MD5: strings.Repeat("c", 32), CRC32: "deadbeef", Filename: "t.bin", StoragePath: new("/tracks/" + fileID)}
 	if err := d.repositories.DB.Create(&track).Error; err != nil {
 		d.t.Fatal(err)
 	}

@@ -53,8 +53,8 @@ func (service *UploadService) checkBIOSUpload(options BIOSOptions, filename stri
 	}
 	options.Platform = platform.Key
 	extension := ""
-	if index := strings.LastIndexByte(filename, '.'); index >= 0 {
-		extension = strings.ToLower(filename[index+1:])
+	if _, after, found := strings.CutLast(filename, "."); found {
+		extension = strings.ToLower(after)
 	}
 	if !slices.Contains(service.known.Extensions(), extension) {
 		return BIOSOptions{}, fault.UnsupportedUploadType("BIOS files of this type are not known")

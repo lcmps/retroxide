@@ -44,8 +44,6 @@ func newAdminFixture(t *testing.T, secret string) adminFixture {
 	return adminFixture{admin: admin, repositories: repositories, logs: logs, dispatcher: dispatcher}
 }
 
-func text(value string) *string { return &value }
-
 func TestEndpointSecretsNeverLeave(t *testing.T) {
 	var hits int
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
@@ -60,7 +58,7 @@ func TestEndpointSecretsNeverLeave(t *testing.T) {
 	address := server.URL + "/topic-SECRETPATH?auth=SECRETQUERY"
 
 	var responses []any
-	created, err := fixture.admin.Create(ctx, webhookAdmin, notifications.EndpointInput{Name: text("Phone"), Format: text("ntfy"), URL: text(address), Token: text("tok-SECRET-1")})
+	created, err := fixture.admin.Create(ctx, webhookAdmin, notifications.EndpointInput{Name: new("Phone"), Format: new("ntfy"), URL: new(address), Token: new("tok-SECRET-1")})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,7 +77,7 @@ func TestEndpointSecretsNeverLeave(t *testing.T) {
 		t.Fatalf("second test: %v", err)
 	}
 	// Changing the name keeps the address and token.
-	updated, err := fixture.admin.Update(ctx, webhookAdmin, created.ID, notifications.EndpointInput{Name: text("Pocket"), Token: text("tok-SECRET-2")})
+	updated, err := fixture.admin.Update(ctx, webhookAdmin, created.ID, notifications.EndpointInput{Name: new("Pocket"), Token: new("tok-SECRET-2")})
 	if err != nil || updated.Name != "Pocket" || !updated.HasToken {
 		t.Fatalf("updated = %+v, %v", updated, err)
 	}
@@ -144,23 +142,23 @@ func TestWebhookValidation(t *testing.T) {
 	fixture := newAdminFixture(t, strings.Repeat("k", 32))
 	ctx := context.Background()
 	valid := func() notifications.EndpointInput {
-		return notifications.EndpointInput{Name: text("Hook"), Format: text("generic"), URL: text("https://hooks.example.com/in")}
+		return notifications.EndpointInput{Name: new("Hook"), Format: new("generic"), URL: new("https://hooks.example.com/in")}
 	}
 	for name, change := range map[string]func(*notifications.EndpointInput){
-		"no name":        func(input *notifications.EndpointInput) { input.Name = text("  ") },
-		"long name":      func(input *notifications.EndpointInput) { input.Name = text(strings.Repeat("n", 101)) },
-		"unknown format": func(input *notifications.EndpointInput) { input.Format = text("slack") },
-		"ftp":            func(input *notifications.EndpointInput) { input.URL = text("ftp://hooks.example.com") },
-		"no host":        func(input *notifications.EndpointInput) { input.URL = text("https:///in") },
-		"user info":      func(input *notifications.EndpointInput) { input.URL = text("https://user:pass@hooks.example.com") },
+		"no name":        func(input *notifications.EndpointInput) { input.Name = new("  ") },
+		"long name":      func(input *notifications.EndpointInput) { input.Name = new(strings.Repeat("n", 101)) },
+		"unknown format": func(input *notifications.EndpointInput) { input.Format = new("slack") },
+		"ftp":            func(input *notifications.EndpointInput) { input.URL = new("ftp://hooks.example.com") },
+		"no host":        func(input *notifications.EndpointInput) { input.URL = new("https:///in") },
+		"user info":      func(input *notifications.EndpointInput) { input.URL = new("https://user:pass@hooks.example.com") },
 		"long url": func(input *notifications.EndpointInput) {
-			input.URL = text("https://h.example/" + strings.Repeat("a", 2048))
+			input.URL = new("https://h.example/" + strings.Repeat("a", 2048))
 		},
 		"no events":         func(input *notifications.EndpointInput) { input.Events = &[]string{} },
 		"unknown event":     func(input *notifications.EndpointInput) { input.Events = &[]string{"user.deleted"} },
 		"webhook event":     func(input *notifications.EndpointInput) { input.Events = &[]string{"webhook.created"} },
-		"gotify no token":   func(input *notifications.EndpointInput) { input.Format = text("gotify") },
-		"token on two line": func(input *notifications.EndpointInput) { input.Format, input.Token = text("ntfy"), text("a\nb") },
+		"gotify no token":   func(input *notifications.EndpointInput) { input.Format = new("gotify") },
+		"token on two line": func(input *notifications.EndpointInput) { input.Format, input.Token = new("ntfy"), new("a\nb") },
 		"missing url": func(input *notifications.EndpointInput) {
 			input.URL = nil
 		},
@@ -186,7 +184,7 @@ func TestWebhookValidation(t *testing.T) {
 	if err != nil || rotated.SigningSecret == "" || rotated.SigningSecret == created.SigningSecret {
 		t.Fatalf("rotated = %+v, %v", rotated, err)
 	}
-	discord, _ := fixture.admin.Create(ctx, webhookAdmin, notifications.EndpointInput{Name: text("D"), Format: text("discord"), URL: text("https://discord.example/api/webhooks/1/x"), Token: text("ignored")})
+	discord, _ := fixture.admin.Create(ctx, webhookAdmin, notifications.EndpointInput{Name: new("D"), Format: new("discord"), URL: new("https://discord.example/api/webhooks/1/x"), Token: new("ignored")})
 	if discord.HasToken || discord.SigningSecret != "" {
 		t.Errorf("discord = %+v", discord)
 	}
@@ -219,7 +217,7 @@ func TestWebhookValidation(t *testing.T) {
 func TestWebhookNeedsReentering(t *testing.T) {
 	fixture := newAdminFixture(t, strings.Repeat("o", 32))
 	ctx := context.Background()
-	created, err := fixture.admin.Create(ctx, webhookAdmin, notifications.EndpointInput{Name: text("Hook"), Format: text("generic"), URL: text("http://127.0.0.1:9/in")})
+	created, err := fixture.admin.Create(ctx, webhookAdmin, notifications.EndpointInput{Name: new("Hook"), Format: new("generic"), URL: new("http://127.0.0.1:9/in")})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -232,10 +230,10 @@ func TestWebhookNeedsReentering(t *testing.T) {
 	if result, err := admin.Test(ctx, webhookAdmin, created.ID); err != nil || result.OK || result.Error != notifications.ReasonSecretsUnreadable {
 		t.Fatalf("test = %+v, %v", result, err)
 	}
-	if _, err := admin.Update(ctx, webhookAdmin, created.ID, notifications.EndpointInput{Name: text("Renamed")}); !fault.IsCode(err, fault.CodeValidation) {
+	if _, err := admin.Update(ctx, webhookAdmin, created.ID, notifications.EndpointInput{Name: new("Renamed")}); !fault.IsCode(err, fault.CodeValidation) {
 		t.Fatalf("renaming without the url: %v", err)
 	}
-	updated, err := admin.Update(ctx, webhookAdmin, created.ID, notifications.EndpointInput{URL: text("http://127.0.0.1:9/again")})
+	updated, err := admin.Update(ctx, webhookAdmin, created.ID, notifications.EndpointInput{URL: new("http://127.0.0.1:9/again")})
 	if err != nil || !updated.Readable || updated.SigningSecret == "" {
 		t.Fatalf("re-entered = %+v, %v", updated, err)
 	}
@@ -244,7 +242,7 @@ func TestWebhookNeedsReentering(t *testing.T) {
 func TestRetryingAFailedDelivery(t *testing.T) {
 	fixture := newAdminFixture(t, strings.Repeat("k", 32))
 	ctx := context.Background()
-	created, _ := fixture.admin.Create(ctx, webhookAdmin, notifications.EndpointInput{Name: text("Hook"), Format: text("generic"), URL: text("http://127.0.0.1:9/in")})
+	created, _ := fixture.admin.Create(ctx, webhookAdmin, notifications.EndpointInput{Name: new("Hook"), Format: new("generic"), URL: new("http://127.0.0.1:9/in")})
 	if err := fixture.repositories.EnqueueDeliveries(ctx, []notificationsdomain.Delivery{{EndpointID: created.ID, Event: auditdomain.Event{Action: "job.failed", At: time.Now()},
 		Status: notificationsdomain.StatusFailed, Attempt: 8, NextAt: time.Now(), CreatedAt: time.Now()}}); err != nil {
 		t.Fatal(err)
@@ -272,7 +270,7 @@ func TestWebhookTestsCarryTheirDeliveryID(t *testing.T) {
 	defer server.Close()
 	fixture := newAdminFixture(t, strings.Repeat("k", 32))
 	ctx := context.Background()
-	created, err := fixture.admin.Create(ctx, webhookAdmin, notifications.EndpointInput{Name: text("Hook"), Format: text("generic"), URL: text(server.URL)})
+	created, err := fixture.admin.Create(ctx, webhookAdmin, notifications.EndpointInput{Name: new("Hook"), Format: new("generic"), URL: new(server.URL)})
 	if err != nil {
 		t.Fatal(err)
 	}

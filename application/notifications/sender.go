@@ -292,8 +292,7 @@ func retryAfter(header string, now time.Time) time.Duration {
 // scrub is err's message without the endpoint's address or tokens, which errors from the HTTP
 // client quote in full.
 func scrub(err error, secrets notificationsdomain.Secrets) string {
-	var urlErr *url.Error
-	if errors.As(err, &urlErr) {
+	if urlErr, ok := errors.AsType[*url.Error](err); ok {
 		err = urlErr.Err
 	}
 	message := err.Error()

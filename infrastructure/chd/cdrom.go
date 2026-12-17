@@ -137,7 +137,7 @@ func (reader *Reader) Disc() (*Disc, error) {
 // parseFields reads metadata such as "TRACK:1 TYPE:AUDIO FRAMES:450" into a map.
 func parseFields(entry []byte) map[string]string {
 	fields := map[string]string{}
-	for _, token := range strings.Fields(strings.TrimRight(string(entry), "\x00")) {
+	for token := range strings.FieldsSeq(strings.TrimRight(string(entry), "\x00")) {
 		if key, value, found := strings.Cut(token, ":"); found {
 			fields[key] = value
 		}

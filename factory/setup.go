@@ -204,8 +204,7 @@ func newJWTSecret() (string, error) {
 // setupFailure surfaces the underlying cause, since the installer needs it to fix connection settings.
 func setupFailure(prefix string, err error) error {
 	detail := err.Error()
-	var appError *fault.Error
-	if errors.As(err, &appError) {
+	if appError, ok := errors.AsType[*fault.Error](err); ok {
 		detail = appError.Message
 		if appError.Cause != nil {
 			detail = appError.Cause.Error()
