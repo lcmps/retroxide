@@ -41,7 +41,7 @@ func ptr(value string) *string { return &value }
 func TestProfileReturnsTheSignedInUserAndRejectsAPIClients(t *testing.T) {
 	service, _, _ := profileFixture()
 	profile, err := service.Profile(context.Background(), alice)
-	if err != nil || profile != (ProfileResponse{UserID: "usr-alice", Email: "alice@example.com", Role: "user"}) {
+	if err != nil || profile != (ProfileResponse{UserID: "usr-alice", Email: "alice@example.com", Role: "user", CoverBadges: true}) {
 		t.Fatalf("Profile() = %+v, %v", profile, err)
 	}
 	if _, err := service.Profile(context.Background(), identity.Requester{UserID: "usr-alice", Role: identity.RoleClient}); !fault.IsCode(err, fault.CodeForbidden) {
@@ -168,5 +168,24 @@ func TestUpdateProfileSavesTheThemeWithoutThePassword(t *testing.T) {
 	cleared, err := service.UpdateProfile(ctx, alice, UpdateProfileRequest{Theme: ptr("")})
 	if err != nil || cleared.Profile.Theme != nil || users.usersByID["usr-alice"].Theme != nil {
 		t.Fatalf("clearing the theme = %+v, %v; want the application default again", cleared.Profile, err)
+	}
+}
+
+func TestUpdateProfileTurnsCoverBadgesOff(t *testing.T) {
+	service, users, _ := profileFixture()
+	ctx := context.Background()
+
+	profile, err := service.Profile(ctx, alice)
+	if err != nil || !profile.CoverBadges {
+		t.Fatalf("Profile() = %+v, %v; want cover badges on by default", profile, err)
+	}
+	off := false
+	updated, err := service.UpdateProfile(ctx, alice, UpdateProfileRequest{CoverBadges: &off})
+	if err != nil || updated.Profile.CoverBadges || users.usersByID["usr-alice"].CoverBadges == nil || *users.usersByID["usr-alice"].CoverBadges {
+		t.Fatalf("UpdateProfile(cover_badges off) = %+v, %v", updated.Profile, err)
+	}
+	on := true
+	if updated, err := service.UpdateProfile(ctx, alice, UpdateProfileRequest{CoverBadges: &on}); err != nil || !updated.Profile.CoverBadges {
+		t.Fatalf("UpdateProfile(cover_badges on) = %+v, %v", updated.Profile, err)
 	}
 }

@@ -27,6 +27,8 @@ type ProfileResponse struct {
 	Font *string `json:"font"`
 	// Theme is the chosen interface colour theme; null uses the application default.
 	Theme *string `json:"theme"`
+	// CoverBadges is whether library covers show the verification badge.
+	CoverBadges bool `json:"cover_badges"`
 }
 
 // UpdateProfileRequest changes the email, password, language, font, and/or theme. Email and password
@@ -40,6 +42,7 @@ type UpdateProfileRequest struct {
 	Locale          *string `json:"locale"`
 	Font            *string `json:"font"`
 	Theme           *string `json:"theme"`
+	CoverBadges     *bool   `json:"cover_badges"`
 }
 
 type UpdateProfileResponse struct {
@@ -72,7 +75,7 @@ func (service *SessionService) UpdateProfile(ctx context.Context, requester iden
 	if err != nil {
 		return UpdateProfileResponse{}, err
 	}
-	if request.Email == nil && request.Username == nil && request.NewPassword == nil && request.Locale == nil && request.Font == nil && request.Theme == nil {
+	if request.Email == nil && request.Username == nil && request.NewPassword == nil && request.Locale == nil && request.Font == nil && request.Theme == nil && request.CoverBadges == nil {
 		return UpdateProfileResponse{}, fault.Validation("nothing to update")
 	}
 	before := *user
@@ -107,6 +110,10 @@ func (service *SessionService) UpdateProfile(ctx context.Context, requester iden
 		default:
 			user.Theme = &theme
 		}
+	}
+	if request.CoverBadges != nil {
+		shown := *request.CoverBadges
+		user.CoverBadges = &shown
 	}
 	// Changing how the account signs in needs the current password; choosing preferences does not.
 	if request.Email != nil || request.Username != nil || request.NewPassword != nil {
@@ -207,6 +214,10 @@ func (service *SessionService) recordProfileChange(ctx context.Context, requeste
 			details[preference.name] = textOf(preference.after)
 		}
 	}
+	if coverBadges(before) != coverBadges(after) {
+		fields = append(fields, "cover_badges")
+		details["cover_badges"] = coverBadges(after)
+	}
 	if len(fields) == 0 {
 		return
 	}
@@ -263,5 +274,10 @@ func profileOf(user authdomain.User) (ProfileResponse, error) {
 	if err != nil {
 		return ProfileResponse{}, err
 	}
-	return ProfileResponse{UserID: user.ID, Email: user.Email, Username: user.Username, Role: role, Locale: user.Locale, Font: user.Font, Theme: user.Theme}, nil
+	return ProfileResponse{UserID: user.ID, Email: user.Email, Username: user.Username, Role: role, Locale: user.Locale, Font: user.Font, Theme: user.Theme, CoverBadges: coverBadges(user)}, nil
+}
+
+// coverBadges is whether user's library covers show the verification badge: on unless turned off.
+func coverBadges(user authdomain.User) bool {
+	return user.CoverBadges == nil || *user.CoverBadges
 }

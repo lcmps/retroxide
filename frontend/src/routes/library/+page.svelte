@@ -20,7 +20,8 @@
 	import SelectionBar, { type SelectionBarAction } from '#lib/components/library/SelectionBar.svelte';
 	import { LibrarySelection } from '#lib/library/selection.svelte.js';
 	import type { BulkResult } from '#lib/api/types.js';
-	import { filterLabel, isVerificationFilter, VERIFICATION_FILTERS } from '#lib/dat/labels.js';
+	import { coverMark, filterLabel, isVerificationFilter, VERIFICATION_FILTERS } from '#lib/dat/labels.js';
+	import { display } from '#lib/display.svelte.js';
 	import { onMount, untrack } from 'svelte';
 
 	/** Wait for typing to pause before searching the server. */
@@ -214,12 +215,14 @@
 			{#each pager.items as rom, index (rom.rom_id)}
 				{@const badge = platformBadge(rom.platform)}
 				{@const discs = rom.disc_count > 1 ? t('library.discCount', '{count} discs', { count: rom.disc_count }) : ''}
-				{@const label = [rom.title, rom.platform_name, discs].filter(Boolean).join(", ")}
+				{@const mark = display.coverBadges ? coverMark(rom.verification, t) : null}
+				{@const label = [rom.title, rom.platform_name, discs, mark?.label].filter(Boolean).join(", ")}
 				{#snippet face()}
 					<div class="rom-cover" aria-hidden="true">
 						<RomCover romId={rom.rom_id} coverArtUrl={rom.cover_art_url} coverThumbUrl={rom.cover_thumb_url} />
 						{#if badge}<div class="rom-platform">{badge}</div>{/if}
 						{#if discs}<div class="rom-discs">{discs}</div>{/if}
+						{#if mark && !selection.active}<div class="rom-check-mark rom-check-mark--{mark.tone}">{mark.icon}</div>{/if}
 						{#if selection.active}<div class="rom-check" class:rom-check--on={selection.has(rom.rom_id)}></div>{/if}
 					</div>
 					<Tooltip.Root>
@@ -426,6 +429,37 @@
 		font-size: 0.5rem;
 		line-height: 1;
 		white-space: nowrap;
+	}
+
+	/* Same plate as the others, in the top-left corner the selection box takes while selecting. */
+	.rom-check-mark {
+		position: absolute;
+		top: 0.5625rem;
+		left: 0.5625rem;
+		min-width: 1.25rem;
+		padding: 0.3125rem 0.375rem 0.25rem;
+		background: var(--pixel-bg);
+		box-shadow:
+			0 -2px 0 currentColor,
+			0 2px 0 currentColor,
+			-2px 0 0 currentColor,
+			2px 0 0 currentColor;
+		font-size: 0.55rem;
+		font-weight: bold;
+		line-height: 1;
+		text-align: center;
+	}
+
+	.rom-check-mark--good {
+		color: var(--pixel-accent-strong);
+	}
+
+	.rom-check-mark--warning {
+		color: var(--pixel-danger-text);
+	}
+
+	.rom-check-mark--muted {
+		color: var(--pixel-muted);
 	}
 
 	.rom-tile:hover .rom-cover,

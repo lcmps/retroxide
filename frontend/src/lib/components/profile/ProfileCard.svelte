@@ -6,6 +6,7 @@
 	import type { Profile, UIFont, UITheme, UpdateProfileRequest } from '#lib/api/types.js';
 	import { getValidationAwareErrorMessage } from '#lib/helpers/error.js';
 	import { FONTS, THEMES, setUserFont, setUserTheme } from '#lib/appearance.js';
+	import { display } from '#lib/display.svelte.js';
 	import { useTranslate } from '#lib/i18n/helpers.js';
 	import { i18n } from '#lib/i18n/store.svelte.js';
 
@@ -102,6 +103,32 @@
 			themeError = getValidationAwareErrorMessage(caught, 'profile.theme.error', 'Failed to save the theme', t);
 		} finally {
 			savingTheme = false;
+		}
+	}
+
+	// The checkbox starts from the profile as it was when the card opened.
+	// svelte-ignore state_referenced_locally
+	let coverBadges = $state(profile.cover_badges ?? true);
+	let savingBadges = $state(false);
+	let badgesMessage = $state('');
+	let badgesError = $state('');
+
+	async function changeCoverBadges(event: Event & { currentTarget: HTMLInputElement }): Promise<void> {
+		const previous = coverBadges;
+		coverBadges = event.currentTarget.checked;
+		savingBadges = true;
+		badgesMessage = '';
+		badgesError = '';
+		try {
+			const updated = await updateProfile({ cover_badges: coverBadges });
+			onupdated(updated);
+			display.apply(updated);
+			badgesMessage = t('profile.coverBadges.saved', 'Saved to your account.');
+		} catch (caught) {
+			coverBadges = previous;
+			badgesError = getValidationAwareErrorMessage(caught, 'profile.coverBadges.error', 'Failed to save the setting', t);
+		} finally {
+			savingBadges = false;
 		}
 	}
 
@@ -249,6 +276,21 @@
 		{/if}
 	</div>
 
+	<div class="language stack">
+		<label class="cover-badges">
+			<input type="checkbox" checked={coverBadges} onchange={changeCoverBadges} disabled={savingBadges} aria-describedby="profile-cover-badges-hint" />
+			<span class="language__label">{t('profile.coverBadges.label', 'Verification badges on covers')}</span>
+		</label>
+		<p class="language__hint" id="profile-cover-badges-hint">
+			{t('profile.coverBadges.hint', 'A mark in the corner of each library cover: ✓ verified against its DAT, ! partly matching, ? not in the DAT.')}
+		</p>
+		{#if badgesError}
+			<p class="message message--error" role="alert">{badgesError}</p>
+		{:else if badgesMessage}
+			<p class="message" role="status">{badgesMessage}</p>
+		{/if}
+	</div>
+
 	<form class="stack form" onsubmit={save}>
 		<SetupField label={t('profile.fields.email', 'Email')} type="email" autocomplete="email" required bind:value={email} />
 		<SetupField
@@ -302,6 +344,13 @@
 </section>
 
 <style>
+	.cover-badges {
+		display: flex;
+		align-items: center;
+		gap: 0.6rem;
+		cursor: pointer;
+	}
+
 	.card {
 		--layout-gap: 1.25rem;
 		min-width: 0;

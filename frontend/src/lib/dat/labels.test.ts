@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { interpolateTranslation } from '#lib/i18n/catalog.js';
-import { badgeLabel, isVerificationFilter, percent, plainTitle, statusHint } from './labels';
+import { badgeLabel, coverMark, isVerificationFilter, percent, plainTitle, statusHint } from './labels';
 
 const english = (_key: string, fallback: string, values?: Record<string, string | number>) => interpolateTranslation(fallback, values);
 
@@ -26,5 +26,14 @@ describe('DAT labels', () => {
 		expect(percent(1, 3)).toBe(33.3);
 		expect(percent(2, 3)).toBe(66.6);
 		expect(percent(0, 0)).toBe(0);
+	});
+
+	it('marks covers only for results worth seeing at a glance', () => {
+		expect(coverMark('verified', english)).toEqual({ icon: '✓', tone: 'good', label: 'Verified' });
+		expect(coverMark('mismatch', english)?.tone).toBe('warning');
+		expect(coverMark('unknown', english)?.icon).toBe('?');
+		for (const status of ['pending', 'no_dat', 'unsupported', null, undefined]) {
+			expect(coverMark(status, english)).toBeNull();
+		}
 	});
 });

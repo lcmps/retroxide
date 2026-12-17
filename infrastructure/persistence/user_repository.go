@@ -80,6 +80,7 @@ func userModel(user authdomain.User) (UserModel, error) {
 	return UserModel{
 		ID: user.ID, Email: user.Email, Username: user.Username, PasswordHash: user.PasswordHash,
 		Role: role, TokenVersion: user.TokenVersion, Locale: user.Locale, Font: user.Font, Theme: user.Theme,
+		CoverBadges: user.CoverBadges,
 	}, nil
 }
 
@@ -96,6 +97,7 @@ func userEntity(model UserModel) (authdomain.User, error) {
 	return authdomain.User{
 		ID: model.ID, Email: model.Email, Username: model.Username, PasswordHash: model.PasswordHash,
 		Role: role, TokenVersion: model.TokenVersion, Locale: model.Locale, Font: model.Font, Theme: model.Theme,
+		CoverBadges: model.CoverBadges,
 	}, nil
 }
 

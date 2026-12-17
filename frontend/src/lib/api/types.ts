@@ -362,6 +362,8 @@ export type Profile = {
   font: UIFont | null;
   /** The chosen interface colour theme; null uses the application default. */
   theme: UITheme | null;
+  /** Whether library covers show the verification badge; servers before it leave it out. */
+  cover_badges?: boolean;
 };
 
 /**
@@ -379,6 +381,8 @@ export type UpdateProfileRequest = {
   font?: UIFont | '';
   /** An interface theme, or an empty string for the application default. */
   theme?: UITheme | '';
+  /** Whether library covers show the verification badge. */
+  cover_badges?: boolean;
 };
 
 export type UpdateProfileResponse = {
