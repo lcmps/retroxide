@@ -42,7 +42,8 @@ const BADGES = new Map<string, string>([
 	['intv', 'INTV'],
 	['vectrex', 'VECTREX'],
 	['3do', '3DO'],
-	['xbox', 'XBOX']
+	['xbox', 'XBOX'],
+	['xbox360', 'X360']
 ]);
 
 /** A platform's cover label, or null for one outside the catalog, which shows no badge. */
