@@ -117,6 +117,8 @@ A file matches a DAT entry by SHA-1, then by CRC32 and size. For platforms whose
 
 The DATs also identify uploads. A file is checked as part of being identified, before its metadata is fetched. If it matches its platform's DAT, the ROM is named after the DAT's game: the title without its tags, and the DAT's regions. If its platform's DAT doesn't know it, every other platform's DAT is searched by SHA-1 (a disc by its first data track), and when exactly one platform's DAT knows the file, the ROM moves to that platform and is named the same way. So an `.iso` or `.chd` lands on PlayStation 2, Saturn or Xbox 360 at once, instead of on PlayStation until a metadata service says otherwise. This happens only to a ROM still named from its filename; one edited by hand or named by a metadata fetch is left alone. A ROM named this way is marked `identified_by: "dat"`, and a later metadata fetch only fills in what is missing.
 
+Metadata services report some platforms by name, such as "Xbox 360" or "Sega Mega Drive", and older versions stored such a name as the ROM's platform, so those ROMs were listed and counted apart from the platform's others and never checked against its DAT. The periodic maintenance moves ROMs whose stored platform is a name the platform list knows onto that platform, checks their files against its DAT, and records the move in the audit log (`rom.platforms_moved`). A name the platform list doesn't know is left as it is.
+
 The DAT's own tags on the matched game are kept as flags: `bad` (a known bad dump), `unlicensed`, `aftermarket`, `pirate`, `prototype`, `beta`, `demo`, `sample` and `hack`. A file that turns out to be a known bad dump, or a `mismatch`, is recorded in the audit log as `rom.bad_dump` (once, not each time it is checked again) and can be sent as a notification.
 
 For discs, libretro's Redump DATs list only each game's first track, so under them a disc is verified when its data track matches, and the page says **Data track verified**. An uploaded Redump DAT lists every track, and then every track must match and the disc must have no more tracks than the dump. A CHD is checked by the tracks it holds.
@@ -155,7 +157,7 @@ The **Audit log** (in the user menu, for administrators) records who did what, f
 - share links created and redeemed
 - BIOS files added, relabelled and deleted
 - webhooks added, changed, deleted and tested
-- what the server does by itself, recorded as **Retroxide**: uploads identified, jobs that failed for good, metadata fetches that found nothing, discs compressed (with the space saved) or not, DATs imported or deleted, bad dumps found, and free disk space falling low
+- what the server does by itself, recorded as **Retroxide**: uploads identified, jobs that failed for good, metadata fetches that found nothing, discs compressed (with the space saved) or not, DATs imported or deleted, bad dumps found, ROMs moved onto known platforms, and free disk space falling low
 
 Downloads are not recorded. Nothing secret is stored:
 - a failed sign-in keeps only the email or username that was tried
