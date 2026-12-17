@@ -859,6 +859,7 @@
   "audit.actions.dat.import_failed": "DAT import failed",
   "audit.actions.dat.imported": "DAT imported",
   "audit.actions.rom.bad_dump": "Bad dump found",
+  "audit.actions.rom.platforms_moved": "ROMs moved to known platforms",
   "audit.groups.dat": "DATs",
   "collection.empty": "No platform has a DAT yet. DATs are fetched for the platforms of your ROMs, so upload a ROM first.",
   "collection.errors.load": "Failed to load your collection",

@@ -54,6 +54,7 @@ const ACTION_LABELS: Record<string, string> = {
 	'dat.import_failed': 'DAT import failed',
 	'dat.deleted': 'DAT deleted',
 	'rom.bad_dump': 'Bad dump found',
+	'rom.platforms_moved': 'ROMs moved to known platforms',
 	'webhook.created': 'Webhook added',
 	'webhook.updated': 'Webhook changed',
 	'webhook.deleted': 'Webhook deleted',
