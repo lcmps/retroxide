@@ -197,7 +197,7 @@
 	<div class="library-heading">
 		<div class="library-heading__title">
 			{#if libraryId}<a class="library-back" href={resolve('/libraries')}>{t('library.backToLibraries', '← Libraries')}</a>{/if}
-			<h1 id="library-title">{pageTitle}</h1>
+			<h1 id="library-title" class="page-title">{pageTitle}</h1>
 			{#if countLabel && pager.items.length > 0}<p class="library-count" aria-live="polite">{countLabel}</p>{/if}
 		</div>
 		<div class="library-heading__tools">
@@ -314,8 +314,6 @@
 
 <style>
 	h1 {
-		margin: 0;
-		font-size: 1.5rem;
 		line-height: 1.35;
 	}
 
@@ -592,10 +590,6 @@
 	}
 
 	@media (max-width: 640px) {
-		h1 {
-			font-size: 1rem;
-		}
-
 		.library-heading {
 			justify-content: center;
 			text-align: center;

@@ -92,3 +92,42 @@
 		--layout-gap: 0.75rem;
 	}
 }
+
+/*
+ * A signed-in page: its block is centred as on every other page, while the text inside stays
+ * left-aligned, with the title, an optional muted introduction and the loading, empty or error
+ * line the page shows in place of its content.
+ */
+.page-layout {
+	width: 100%;
+	max-width: 80rem;
+	margin-inline: auto;
+}
+
+.page-title {
+	margin: 0;
+	font-size: 1.5rem;
+}
+
+.page-intro {
+	margin: 0;
+	font-size: 0.55rem;
+	line-height: 1.8;
+	color: var(--pixel-muted);
+}
+
+.page-state {
+	margin: 0;
+	font-size: 0.6rem;
+	color: var(--pixel-muted);
+}
+
+.page-state--error {
+	color: var(--pixel-danger-text);
+}
+
+@media (max-width: 640px) {
+	.page-title {
+		font-size: 1rem;
+	}
+}

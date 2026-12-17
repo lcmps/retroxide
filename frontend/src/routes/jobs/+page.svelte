@@ -204,9 +204,9 @@
 </svelte:head>
 
 <section class="page-shell" aria-labelledby="jobs-title">
-	<div class="jobs-layout stack">
-		<h1 id="jobs-title">{t('jobs.heading', 'Jobs')}</h1>
-		<p class="jobs-intro">
+	<div class="page-layout jobs-layout stack">
+		<h1 id="jobs-title" class="page-title">{t('jobs.heading', 'Jobs')}</h1>
+		<p class="page-intro">
 			{t('jobs.intro', 'Work Retroxide does in the background: identifying uploads, fetching metadata, and compressing discs.')}
 		</p>
 
@@ -302,22 +302,9 @@
 </section>
 
 <style>
-	h1 {
-		margin: 0;
-		font-size: 1.5rem;
-	}
-
+	/* Narrower than the other pages: the job lists read best short. */
 	.jobs-layout {
-		width: 100%;
 		max-width: 64rem;
-		margin-inline: auto;
-	}
-
-	.jobs-intro {
-		margin: 0;
-		font-size: 0.55rem;
-		line-height: 1.8;
-		color: var(--pixel-muted);
 	}
 
 	.jobs-tabs,
@@ -373,16 +360,6 @@
 		background: var(--pixel-panel);
 	}
 
-	.page-state {
-		margin: 0;
-		font-size: 0.6rem;
-		color: var(--pixel-muted);
-	}
-
-	.page-state--error {
-		color: var(--pixel-danger-text);
-	}
-
 	:global(.jobs-dialog-overlay) {
 		position: fixed;
 		inset: 0;
@@ -420,11 +397,5 @@
 		flex-wrap: wrap;
 		justify-content: flex-end;
 		gap: 0.75rem;
-	}
-
-	@media (max-width: 640px) {
-		h1 {
-			font-size: 1rem;
-		}
 	}
 </style>
