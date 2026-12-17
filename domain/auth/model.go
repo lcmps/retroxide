@@ -19,6 +19,8 @@ type User struct {
 	// Theme is the interface colour theme the user chose (see the appearance package); nil uses
 	// the application default.
 	Theme *string
+	// CoverBadges is whether library covers show the verification badge; nil is on.
+	CoverBadges *bool
 }
 
 type Client struct {
