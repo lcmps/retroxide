@@ -47,13 +47,14 @@ func refuseClients(c *gin.Context) {
 	c.Next()
 }
 
-// selectionInput is a bulk request's selection: ROM IDs, or the library's search and platform,
+// selectionInput is a bulk request's selection: ROM IDs, or the library's search, platform and library,
 // less any excluded ROMs.
 type selectionInput struct {
 	ROMIDs []string `json:"rom_ids"`
 	Filter *struct {
 		Search   *string `json:"search"`
 		Platform *string `json:"platform"`
+		Library  *string `json:"library"`
 	} `json:"filter"`
 	Exclude []string `json:"exclude"`
 }
@@ -61,7 +62,7 @@ type selectionInput struct {
 func (input selectionInput) selection() rom.Selection {
 	selection := rom.Selection{ROMIDs: input.ROMIDs, Exclude: input.Exclude}
 	if input.Filter != nil {
-		selection.Filter = &rom.SelectionFilter{Search: input.Filter.Search, Platform: input.Filter.Platform}
+		selection.Filter = &rom.SelectionFilter{Search: input.Filter.Search, Platform: input.Filter.Platform, Library: input.Filter.Library}
 	}
 	return selection
 }

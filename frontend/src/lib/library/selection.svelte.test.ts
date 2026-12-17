@@ -39,6 +39,7 @@ describe('LibrarySelection', () => {
 		selection.toggle(order, 4, true);
 		expect(selection.has('c')).toBe(true);
 		expect(selection.toSelection({})).toEqual({ filter: {} });
+		expect(selection.toSelection({ search: '', library: 'lib_fav' })).toEqual({ filter: { library: 'lib_fav' } });
 	});
 
 	it('forgets everything on leaving selection mode', () => {

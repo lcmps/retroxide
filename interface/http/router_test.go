@@ -224,6 +224,7 @@ func TestRouterRegistersEveryMountedRustRoute(t *testing.T) {
 		"POST /api/v1/rom/:rom_id/scrape", "GET /api/v1/rom/:rom_id/media/:kind",
 		"GET /api/v1/library", "POST /api/v1/library", "GET /api/v1/library/:library_id",
 		"POST /api/v1/library/:library_id/item", "DELETE /api/v1/library/:library_id/item/:rom_id",
+		"PATCH /api/v1/library/:library_id", "DELETE /api/v1/library/:library_id",
 		"GET /api/v1/client", "POST /api/v1/client", "DELETE /api/v1/client/:id",
 		"GET /api/v1/users", "POST /api/v1/users", "PATCH /api/v1/users/:user_id", "DELETE /api/v1/users/:user_id", "DELETE /api/v1/users/:user_id/sessions",
 		"GET /api/v1/audit", "GET /api/v1/audit/export.csv",

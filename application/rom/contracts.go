@@ -110,6 +110,9 @@ type ROMFilter struct {
 	// Verification keeps ROMs with a disc whose check against its DAT has this status, or
 	// "pending" (not checked yet) or "flagged" (matching a flagged game).
 	Verification *string
+	// Library keeps the ROMs in this library. With UploaderID set, only a library of that user
+	// counts, so nobody lists another person's library.
+	Library *string
 }
 
 // ListRequest holds the optional parameters of a ROM listing.
@@ -121,6 +124,8 @@ type ListRequest struct {
 	Identified *bool
 	// Verification is a VerificationFilters value.
 	Verification *string
+	// Library is a library's ID, keeping the ROMs in it.
+	Library *string
 	// Sort is one of the SortField values; Order is "asc" (the default) or "desc".
 	Sort  string
 	Order string

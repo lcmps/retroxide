@@ -17,6 +17,8 @@ import (
 type libraryRouteService struct {
 	created []string
 	items   map[string][]string
+	renamed string
+	deleted string
 }
 
 func (service *libraryRouteService) owned(requester identity.Requester, libraryID string) error {
@@ -68,6 +70,22 @@ func (service *libraryRouteService) RemoveItem(_ context.Context, requester iden
 	return fault.NotFound()
 }
 
+func (service *libraryRouteService) Rename(_ context.Context, requester identity.Requester, libraryID, name string) (libraries.LibraryDTO, error) {
+	if err := service.owned(requester, libraryID); err != nil {
+		return libraries.LibraryDTO{}, err
+	}
+	service.renamed = name
+	return libraries.LibraryDTO{LibraryID: libraryID, Name: name, ROMCount: 3}, nil
+}
+
+func (service *libraryRouteService) Delete(_ context.Context, requester identity.Requester, libraryID string) error {
+	if err := service.owned(requester, libraryID); err != nil {
+		return err
+	}
+	service.deleted = libraryID
+	return nil
+}
+
 func newLibraryRouter(t *testing.T) (http.Handler, *libraryRouteService) {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
@@ -114,5 +132,22 @@ func TestLibraryRoutes(t *testing.T) {
 	}
 	if response := sendAs(router, "", http.MethodGet, "/api/v1/library", ""); response.Code != http.StatusUnauthorized {
 		t.Fatalf("list without a token = %d, want 401", response.Code)
+	}
+}
+
+func TestLibraryRenameAndDeleteRoutes(t *testing.T) {
+	router, service := newLibraryRouter(t)
+	response := sendAs(router, "a", http.MethodPatch, "/api/v1/library/lib-1", `{"name":"RPGs"}`)
+	if response.Code != http.StatusOK || service.renamed != "RPGs" || response.Body.String() != `{"library_id":"lib-1","name":"RPGs","rom_count":3}` {
+		t.Fatalf("rename = %d %s", response.Code, response.Body)
+	}
+	if response := sendAs(router, "b", http.MethodPatch, "/api/v1/library/lib-1", `{"name":"Mine"}`); response.Code != http.StatusNotFound {
+		t.Errorf("rename by another user = %d, want 404", response.Code)
+	}
+	if response := sendAs(router, "b", http.MethodDelete, "/api/v1/library/lib-1", ""); response.Code != http.StatusNotFound || service.deleted != "" {
+		t.Errorf("delete by another user = %d", response.Code)
+	}
+	if response := sendAs(router, "a", http.MethodDelete, "/api/v1/library/lib-1", ""); response.Code != http.StatusNoContent || service.deleted != "lib-1" {
+		t.Errorf("delete = %d, deleted %q", response.Code, service.deleted)
 	}
 }

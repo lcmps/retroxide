@@ -558,10 +558,18 @@ export type CancelOutcome = 'cancelled' | 'cancelling' | 'completed';
 /** ROMs a bulk action applies to: picked ones, or every ROM a library search matches less some. */
 export type RomSelection =
   | { rom_ids: string[] }
-  | { filter: { search?: string; platform?: string }; exclude?: string[] };
+  | { filter: { search?: string; platform?: string; library?: string }; exclude?: string[] };
 
 /** What the library can do to many ROMs at once. */
-export type BulkAction = 'delete' | 'compress' | 'rescrape' | 'dat_name';
+export type BulkAction = 'delete' | 'compress' | 'rescrape' | 'dat_name' | 'library_add' | 'library_remove';
+
+/** A named set of ROMs, such as favourites. */
+export type Library = {
+  library_id: string;
+  name: string;
+  /** How many of its ROMs the signed-in user can see. */
+  rom_count: number;
+};
 
 /** Why a bulk action left a ROM out. */
 export type BulkSkipCode =
