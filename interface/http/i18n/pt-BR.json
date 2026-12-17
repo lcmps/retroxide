@@ -1011,11 +1011,10 @@
   "library.verification.label": "Verificação",
   "nav.collection": "Coleção",
   "notifications.events.rom.bad_dump": "Um arquivo de ROM é um dump ruim, ou não corresponde ao seu DAT.",
-  "rom.verification.dat": "Conferido com {name}",
-  "rom.verification.datVersion": "Conferido com {name}, versão {version}",
   "rom.verification.disc": "Disco {number}",
-  "rom.verification.game": "Jogo no DAT: {game}",
   "rom.verification.title": "Verificação",
   "rom.verification.useName": "Usar o nome do DAT",
-  "rom.verification.useNameHint": "Abre o editor com o nome do DAT como título; nada muda até você salvar"
+  "rom.verification.useNameHint": "Abre o editor com o nome do DAT como título; nada muda até você salvar",
+  "rom.verification.gameLabel": "Jogo no DAT",
+  "rom.verification.datLabel": "Conferido com"
 }

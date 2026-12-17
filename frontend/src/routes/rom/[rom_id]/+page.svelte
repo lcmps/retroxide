@@ -401,36 +401,34 @@
           {#if rom.verification}
             {@const check = rom.verification}
             {@const datName = check.dat_game ? plainTitle(check.dat_game) : ''}
-            <section class="rom-verification" aria-labelledby="rom-verification-title">
-              <h2 id="rom-verification-title">{t('rom.verification.title', 'Verification')}</h2>
-              <VerificationBadge verification={check} />
+            <dl class="rom-fields rom-verification" aria-label={t('rom.verification.title', 'Verification')}>
+              <div class="rom-field">
+                <dt>{t('rom.verification.title', 'Verification')}</dt>
+                <dd><VerificationBadge verification={check} /></dd>
+              </div>
               {#if check.dat_game}
-                <p class="rom-verification__game">
-                  {t('rom.verification.game', 'DAT game: {game}', { game: check.dat_game })}
-                </p>
+                <div class="rom-field">
+                  <dt>{t('rom.verification.gameLabel', 'DAT game')}</dt>
+                  <dd>{check.dat_game}</dd>
+                </div>
               {/if}
               {#if check.dat}
-                <p class="rom-verification__dat">
-                  {check.dat.version
-                    ? t('rom.verification.datVersion', 'Checked against {name}, version {version}', { name: check.dat.name, version: check.dat.version })
-                    : t('rom.verification.dat', 'Checked against {name}', { name: check.dat.name })}
-                </p>
+                <div class="rom-field">
+                  <dt>{t('rom.verification.datLabel', 'Checked against')}</dt>
+                  <dd>{check.dat.version ? `${check.dat.name} · ${check.dat.version}` : check.dat.name}</dd>
+                </div>
               {/if}
               {#if multiDisc && rom.discs}
-                <ul class="rom-verification__discs">
-                  {#each rom.discs as disc (disc.number)}
-                    <li>
-                      <span>{t('rom.verification.disc', 'Disc {number}', { number: disc.number })}</span>
-                      {#if disc.verification}
-                        <VerificationBadge verification={disc.verification} compact />
-                      {:else}
-                        <VerificationBadge verification={{ status: 'pending', flags: [] }} compact />
-                      {/if}
-                    </li>
-                  {/each}
-                </ul>
+                {#each rom.discs as disc (disc.number)}
+                  <div class="rom-field">
+                    <dt>{t('rom.verification.disc', 'Disc {number}', { number: disc.number })}</dt>
+                    <dd><VerificationBadge verification={disc.verification ?? { status: 'pending', flags: [] }} compact /></dd>
+                  </div>
+                {/each}
               {/if}
-              {#if check.status === 'verified' && datName && datName !== rom.title}
+            </dl>
+            {#if check.status === 'verified' && datName && datName !== rom.title}
+              <div class="rom-verification__actions">
                 <ActionButton
                   type="button"
                   variant="secondary"
@@ -443,8 +441,8 @@
                 >
                   {t('rom.verification.useName', 'Use the DAT name')}
                 </ActionButton>
-              {/if}
-            </section>
+              </div>
+            {/if}
           {/if}
           {#if rom.description}<p class="rom-description">{rom.description}</p>{/if}
           <!-- Every ROM shows its files' formats and sizes; a title of several discs lists each disc. -->
@@ -523,38 +521,10 @@
 </section>
 
 <style>
-  .rom-verification {
-    display: grid;
-    justify-items: start;
-    gap: 0.6rem;
-  }
-
-  .rom-verification h2 {
-    margin: 0;
-    font-size: 0.65rem;
-  }
-
-  .rom-verification p {
-    margin: 0;
-    font-size: 0.55rem;
-    line-height: 1.6;
-    color: var(--pixel-muted);
-    overflow-wrap: anywhere;
-  }
-
-  .rom-verification__discs {
-    display: grid;
-    gap: 0.4rem;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    font-size: 0.55rem;
-  }
-
-  .rom-verification__discs li {
+  .rom-verification__actions {
     display: flex;
-    align-items: center;
-    gap: 0.6rem;
+    flex-wrap: wrap;
+    gap: 0.75rem;
   }
 
   .rom-download {

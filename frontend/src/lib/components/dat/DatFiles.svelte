@@ -127,25 +127,27 @@
 									<span class:failed={file.state === 'failed'}>{stateLabel(file)}</span>
 									{#if file.error}<span class="reason">{file.error}</span>{/if}
 								</td>
-								<td class="actions">
-									{#if file.source === 'upload' || file.state === 'failed'}
-										{#if confirming === file.id}
-											<ActionButton type="button" variant="danger" disabled={busy} onclick={() => void act(() => deleteDat(file.id), 'dat.files.errors.delete', 'Failed to delete the DAT', t('dat.files.deleted', 'DAT deleted.'))}>
-												{t('dat.files.confirmDelete', 'Delete')}
-											</ActionButton>
-											<ActionButton type="button" variant="secondary" disabled={busy} onclick={() => (confirming = null)}>{t('common.actions.cancel', 'Cancel')}</ActionButton>
-										{:else}
-											<ActionButton
-												type="button"
-												variant="secondary"
-												disabled={busy}
-												title={file.state === 'active' && listing.download ? t('dat.files.deleteHint', "Delete it; the platform goes back to libretro's DAT") : undefined}
-												onclick={() => (confirming = file.id)}
-											>
-												{t('dat.files.delete', 'Delete...')}
-											</ActionButton>
+								<td>
+									<div class="actions">
+										{#if file.source === 'upload' || file.state === 'failed'}
+											{#if confirming === file.id}
+												<ActionButton type="button" variant="danger" disabled={busy} onclick={() => void act(() => deleteDat(file.id), 'dat.files.errors.delete', 'Failed to delete the DAT', t('dat.files.deleted', 'DAT deleted.'))}>
+													{t('dat.files.confirmDelete', 'Delete')}
+												</ActionButton>
+												<ActionButton type="button" variant="secondary" disabled={busy} onclick={() => (confirming = null)}>{t('common.actions.cancel', 'Cancel')}</ActionButton>
+											{:else}
+												<ActionButton
+													type="button"
+													variant="secondary"
+													disabled={busy}
+													title={file.state === 'active' && listing.download ? t('dat.files.deleteHint', "Delete it; the platform goes back to libretro's DAT") : undefined}
+													onclick={() => (confirming = file.id)}
+												>
+													{t('dat.files.delete', 'Delete...')}
+												</ActionButton>
+											{/if}
 										{/if}
-									{/if}
+									</div>
 								</td>
 							</tr>
 						{/each}
@@ -187,6 +189,41 @@
 </section>
 
 <style>
+	.card {
+		--layout-gap: 1.25rem;
+		min-width: 0;
+		padding: 1.25rem;
+		border: 2px solid var(--pixel-window-border, var(--pixel-border));
+		border-radius: 0.35rem;
+		background: var(--pixel-window, var(--pixel-panel));
+		box-shadow: var(--pixel-window-frame, none);
+	}
+
+	.card__header {
+		display: grid;
+		gap: 0.6rem;
+	}
+
+	h2 {
+		margin: 0;
+		font-size: 0.85rem;
+	}
+
+	h3 {
+		margin: 0;
+		font-size: 0.6rem;
+	}
+
+	.card__subtitle,
+	.state,
+	.notice,
+	.error {
+		margin: 0;
+		font-size: 0.5rem;
+		line-height: 1.7;
+		color: var(--pixel-muted);
+	}
+
 	.table-scroll {
 		overflow-x: auto;
 	}
@@ -197,30 +234,31 @@
 		font-size: 0.55rem;
 	}
 
-	th,
-	td {
-		padding: 0.5rem 0.6rem;
-		border-bottom: 1px solid var(--pixel-divider-subtle, var(--pixel-border));
+	th {
+		padding: 0.35rem 0.5rem;
+		border-bottom: 2px solid var(--pixel-panel-strong);
+		font-weight: normal;
 		text-align: left;
-		vertical-align: top;
+		color: var(--pixel-muted);
 	}
 
-	th {
-		color: var(--pixel-muted);
-		font-weight: normal;
+	td {
+		padding: 0.45rem 0.5rem;
+		border-bottom: 1px solid var(--pixel-divider-subtle);
+		vertical-align: middle;
+		line-height: 1.6;
 	}
 
 	.source {
 		display: inline-block;
 		margin-inline-end: 0.4rem;
-		padding: 0.15rem 0.35rem;
-		border-radius: 0.3rem;
-		background: var(--pixel-field);
-		font-size: 0.5rem;
+		padding: 0.15rem 0.4rem;
+		border: 1px solid var(--pixel-border);
+		font-size: 0.45rem;
+		color: var(--pixel-muted);
 	}
 
-	.muted,
-	.state {
+	.muted {
 		color: var(--pixel-muted);
 	}
 
@@ -237,12 +275,16 @@
 	}
 
 	.actions {
-		white-space: nowrap;
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: flex-end;
+		gap: 0.5rem;
 	}
 
-	.missing h3 {
-		margin: 0;
-		font-size: 0.6rem;
+	.missing {
+		--layout-gap: 0.6rem;
+		padding-top: 1rem;
+		border-top: 2px solid var(--pixel-divider);
 	}
 
 	.missing ul {
@@ -258,21 +300,19 @@
 		align-items: end;
 		justify-content: space-between;
 		gap: 1rem;
-	}
-
-	.state,
-	.notice,
-	.error {
-		margin: 0;
-		font-size: 0.55rem;
+		padding-top: 1rem;
+		border-top: 2px solid var(--pixel-divider);
 	}
 
 	.visually-hidden {
 		position: absolute;
 		width: 1px;
 		height: 1px;
+		padding: 0;
+		margin: -1px;
 		overflow: hidden;
 		clip: rect(0, 0, 0, 0);
 		white-space: nowrap;
+		border: 0;
 	}
 </style>
