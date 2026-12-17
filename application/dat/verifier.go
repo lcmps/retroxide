@@ -95,7 +95,7 @@ func (verifier *Verifier) Verify(ctx context.Context, romFileID string) error {
 		return err
 	}
 	verifier.reportBadDump(ctx, file, result)
-	return nil
+	return verifier.identify(ctx, file, result)
 }
 
 // VerifyPlatform checks every ROM file of platform, a page at a time, until done or ctx ends.
@@ -122,6 +122,16 @@ func (verifier *Verifier) VerifyPlatform(ctx context.Context, platform string) (
 		}
 		after = ids[len(ids)-1]
 	}
+}
+
+// firstDataTrack is a disc's first track that is not audio, or its first track.
+func firstDataTrack(tracks []Track) Track {
+	for _, track := range tracks {
+		if !strings.EqualFold(track.Mode, "AUDIO") {
+			return track
+		}
+	}
+	return tracks[0]
 }
 
 func unsupported(file *VerifiableFile) bool {
@@ -177,6 +187,7 @@ func (verifier *Verifier) matchFile(ctx context.Context, datID int64, file *Veri
 	}
 	best := pick(matches)
 	result.Status, result.Game, result.Flags = datdomain.StatusVerified, best.GameName, flagsOf(best)
+	result.Regions = best.Regions
 	return nil
 }
 
@@ -185,19 +196,13 @@ func (verifier *Verifier) matchFile(ctx context.Context, datID int64, file *Veri
 func (verifier *Verifier) matchDisc(ctx context.Context, active File, file *VerifiableFile, result *Verification) error {
 	result.Status = datdomain.StatusUnknown
 	if active.Tracks == datdomain.TracksFirst {
-		first := file.Tracks[0]
-		for _, track := range file.Tracks {
-			if !strings.EqualFold(track.Mode, "AUDIO") {
-				first = track
-				break
-			}
-		}
-		matches, err := verifier.repository.FindEntriesBySHA1(ctx, active.ID, []string{first.SHA1})
+		matches, err := verifier.repository.FindEntriesBySHA1(ctx, active.ID, []string{firstDataTrack(file.Tracks).SHA1})
 		if err != nil || len(matches) == 0 {
 			return err
 		}
 		best := pick(matches)
 		result.Status, result.Game, result.Flags = datdomain.StatusVerified, best.GameName, flagsOf(best)
+		result.Regions = best.Regions
 		return nil
 	}
 
@@ -256,6 +261,7 @@ func (verifier *Verifier) matchDisc(ctx context.Context, active File, file *Veri
 	})
 	best := candidates[0]
 	result.Game, result.Flags = best.match.GameName, slices.Clone(best.match.GameFlags)
+	result.Regions = best.match.Regions
 	if best.bad && !slices.Contains(result.Flags, datdomain.FlagBad) {
 		result.Flags = append(result.Flags, datdomain.FlagBad)
 		slices.Sort(result.Flags)

@@ -22,6 +22,15 @@ type Identifier struct {
 	discs    DiscIndexer
 	known    uploads.KnownList
 	events   audit.Recorder
+	// afterIdentify runs once an upload became a ROM, before that is recorded.
+	afterIdentify func(ctx context.Context, uploadID, romFileID string)
+}
+
+// AfterIdentify runs check once an upload has become a ROM and that is committed, before the
+// identification is recorded, so the record names the ROM as check left it.
+func (identifier *Identifier) AfterIdentify(check func(ctx context.Context, uploadID, romFileID string)) *Identifier {
+	identifier.afterIdentify = check
+	return identifier
 }
 
 // WithAudit records BIOS files that identification adds with recorder.
@@ -148,10 +157,17 @@ func (identifier *Identifier) inTransaction(ctx context.Context, uploadID, romFi
 		return databaseError("identifying ROM transactionally", err)
 	}
 	// Recorded once committed: SQLite has one writer, and the transaction holds it until then.
-	if service == nil || identifier.events == nil {
+	if service == nil {
 		return nil
 	}
-	if created := service.CreatedBIOS(); created != nil {
+	created := service.CreatedBIOS()
+	if created == nil && identifier.afterIdentify != nil {
+		identifier.afterIdentify(ctx, uploadID, romFileID)
+	}
+	if identifier.events == nil {
+		return nil
+	}
+	if created != nil {
 		identifier.events.Record(ctx, auditdomain.Event{
 			ActorKind: auditdomain.ActorUser, ActorID: created.UploaderID,
 			Action: auditdomain.ActionBIOSUploaded, TargetType: auditdomain.TargetBIOS, TargetID: created.ID, TargetName: created.Filename,

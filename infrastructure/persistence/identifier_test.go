@@ -9,6 +9,7 @@ import (
 
 	"github.com/lcmps/retroxide/application/jobs"
 	"github.com/lcmps/retroxide/application/uploads"
+	auditdomain "github.com/lcmps/retroxide/domain/audit"
 	"github.com/lcmps/retroxide/domain/identity"
 	jobsdomain "github.com/lcmps/retroxide/domain/jobs"
 	romdomain "github.com/lcmps/retroxide/domain/rom"
@@ -230,5 +231,49 @@ func TestAFailedFilenameFallbackMarksTheUploadFailed(t *testing.T) {
 	upload, err := repositories.FindUpload(ctx, job.UploadID)
 	if err != nil || upload.Status != uploadsdomain.UploadStatusFailed || upload.ErrorMessage == nil || *upload.ErrorMessage == "" {
 		t.Fatalf("upload after a failed fallback = %+v, %v; want failed with a reason", upload, err)
+	}
+}
+
+type identifiedEvents struct{ platforms []string }
+
+func (events *identifiedEvents) Record(_ context.Context, event auditdomain.Event) {
+	if event.Action == auditdomain.ActionUploadIdentified {
+		platform, _ := event.Details["platform"].(string)
+		events.platforms = append(events.platforms, platform)
+	}
+}
+
+func TestAfterIdentifyRunsBeforeTheIdentificationIsRecorded(t *testing.T) {
+	repositories, ctx := openTestRepositories(t)
+	files := storage.New(t.TempDir())
+	uploader := uploads.NewUploadService(repositories, repositories, files, hash.New(), nil, nil, uploads.UploadPolicy{MaxUploadBytes: 1024, AllowedExtensions: []string{"iso"}})
+	accepted, err := uploader.Create(ctx, identity.Requester{UserID: "owner", Role: identity.RoleUser}, uploads.UploadInput{Filename: "Grand Racer.iso", Content: strings.NewReader("a PlayStation 2 image")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var queued JobQueueModel
+	if err := repositories.DB.Take(&queued).Error; err != nil {
+		t.Fatal(err)
+	}
+	events := &identifiedEvents{}
+	var checked []string
+	identifier := NewIdentifier(repositories.DB).WithAudit(events).AfterIdentify(func(ctx context.Context, uploadID, romFileID string) {
+		checked = append(checked, romFileID)
+		// As a DAT check that finds the image on another platform does.
+		if err := repositories.DB.Model(&ROMModel{}).Where("rom_file_id = ?", romFileID).Update("platform", "ps2").Error; err != nil {
+			t.Fatal(err)
+		}
+	})
+	for range 2 {
+		if err := identifier.Identify(ctx, accepted.UploadID, queued.ROMFileID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Once, for the identification that happened; the second call found it done.
+	if len(checked) != 1 || checked[0] != queued.ROMFileID {
+		t.Fatalf("checked = %v", checked)
+	}
+	if len(events.platforms) != 1 || events.platforms[0] != "ps2" {
+		t.Fatalf("recorded platforms = %v, want the checked one", events.platforms)
 	}
 }

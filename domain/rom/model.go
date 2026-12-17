@@ -48,6 +48,8 @@ func NewROMHash(sha256, sha1, md5, crc32 string) (ROMHash, error) {
 const (
 	IdentifiedByFilename = "retroxide_filename_v1"
 	IdentifiedByManual   = "manual"
+	// IdentifiedByDAT marks a ROM named after the DAT game its file matched.
+	IdentifiedByDAT = "dat"
 )
 
 type ROMIdentity struct {

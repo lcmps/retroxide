@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	jobsdomain "github.com/lcmps/retroxide/domain/jobs"
+	"reflect"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -507,27 +508,43 @@ func (verify verifierFunc) Verify(ctx context.Context, romFileID string) error {
 	return verify(ctx, romFileID)
 }
 
-func TestWithVerificationQueuesACheckAfterIdentifying(t *testing.T) {
+// orderedEnqueuer records what it queues in a log shared with a verifier.
+type orderedEnqueuer struct{ log *[]string }
+
+func (enqueuer orderedEnqueuer) Enqueue(_ context.Context, payload jobsdomain.Payload) error {
+	*enqueuer.log = append(*enqueuer.log, "queue "+string(payload.Kind)+" "+payload.ROMFileID)
+	return nil
+}
+
+func TestCheckAfterIdentify(t *testing.T) {
 	ctx := context.Background()
-	queue := &recordingEnqueuer{}
-	var verified []string
-	handlers := WithVerification(Handlers{jobsdomain.KindIdentifyROM: {Handle: func(context.Context, jobsdomain.Payload) error { return nil }}}, queue,
-		verifierFunc(func(_ context.Context, romFileID string) error {
-			verified = append(verified, romFileID)
-			return nil
-		}))
-	if err := handlers[jobsdomain.KindIdentifyROM].Handle(ctx, jobsdomain.Payload{Kind: jobsdomain.KindIdentifyROM, UploadID: "upl_1", ROMFileID: "rf_1"}); err != nil {
-		t.Fatal(err)
+	var log []string
+	queue := orderedEnqueuer{log: &log}
+	check := CheckAfterIdentify(queue, verifierFunc(func(_ context.Context, romFileID string) error {
+		log = append(log, "verify "+romFileID)
+		return nil
+	}))
+	check(ctx, "upl_1", "rf_1")
+	check(ctx, "upl_2", "")
+	if want := []string{"verify rf_1"}; !reflect.DeepEqual(log, want) {
+		t.Fatalf("log = %v, want %v", log, want)
 	}
-	if len(queue.payloads) != 1 || queue.payloads[0].Kind != jobsdomain.KindVerifyROM || queue.payloads[0].ROMFileID != "rf_1" {
-		t.Fatalf("queued = %+v", queue.payloads)
+
+	// A check that fails is queued instead.
+	log = nil
+	failing := CheckAfterIdentify(queue, verifierFunc(func(context.Context, string) error { return errors.New("database is locked") }))
+	failing(ctx, "upl_3", "rf_3")
+	if want := []string{"queue " + string(jobsdomain.KindVerifyROM) + " rf_3"}; !reflect.DeepEqual(log, want) {
+		t.Fatalf("log = %v, want %v", log, want)
 	}
-	if err := handlers[jobsdomain.KindVerifyROM].Handle(ctx, queue.payloads[0]); err != nil || len(verified) != 1 || verified[0] != "rf_1" {
-		t.Fatalf("verified = %v, %v", verified, err)
-	}
-	// A failed identification queues nothing.
-	failing := WithVerification(Handlers{jobsdomain.KindIdentifyROM: {Handle: func(context.Context, jobsdomain.Payload) error { return errors.New("no") }}}, queue, verifierFunc(nil))
-	if err := failing[jobsdomain.KindIdentifyROM].Handle(ctx, jobsdomain.Payload{ROMFileID: "rf_2"}); err == nil || len(queue.payloads) != 1 {
-		t.Fatalf("after a failure: %v, queued %+v", err, queue.payloads)
+
+	// Queued checks are handled.
+	log = nil
+	handlers := WithVerification(Handlers{}, verifierFunc(func(_ context.Context, romFileID string) error {
+		log = append(log, "verify "+romFileID)
+		return nil
+	}))
+	if err := handlers[jobsdomain.KindVerifyROM].Handle(ctx, jobsdomain.Payload{ROMFileID: "rf_4"}); err != nil || !reflect.DeepEqual(log, []string{"verify rf_4"}) {
+		t.Fatalf("queued check: %v, %v", log, err)
 	}
 }
