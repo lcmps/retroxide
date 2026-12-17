@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"github.com/lcmps/retroxide/application/audit"
 	auditdomain "github.com/lcmps/retroxide/domain/audit"
+	datdomain "github.com/lcmps/retroxide/domain/dat"
 	"io"
 	"io/fs"
 	"log/slog"
@@ -29,6 +30,7 @@ type Service struct {
 	images         ImageSigner
 	events         audit.Recorder
 	verifications  Verifications
+	datCheck       func(ctx context.Context, romFileID string) error
 }
 
 // Verifications reads the last checks of files against their platform's DAT.
@@ -39,6 +41,14 @@ type Verifications interface {
 // WithVerifications shows each ROM's check against its platform's DAT in its details.
 func (service *Service) WithVerifications(verifications Verifications) *Service {
 	service.verifications = verifications
+	return service
+}
+
+// WithDATCheck checks a ROM's file against its platform's DAT when its metadata is fetched on
+// request and the file is not yet verified, so files never checked, or checked before their DAT
+// arrived, are not left so. The check may rename the ROM or move it to the DAT's platform.
+func (service *Service) WithDATCheck(check func(ctx context.Context, romFileID string) error) *Service {
+	service.datCheck = check
 	return service
 }
 
@@ -506,6 +516,12 @@ func (service *Service) Scrape(ctx context.Context, requester identity.Requester
 	if err != nil {
 		return ROMDetailDTO{}, err
 	}
+	if rom, err = service.checkAgainstDAT(ctx, rom); err != nil {
+		return ROMDetailDTO{}, err
+	}
+	if rom == nil {
+		return ROMDetailDTO{}, fault.NotFound()
+	}
 	return service.scrape(ctx, requester, rom)
 }
 
@@ -538,7 +554,36 @@ func (service *Service) ScrapeROM(ctx context.Context, romID string) error {
 	if err != nil || rom == nil {
 		return err
 	}
+	if rom, err = service.checkAgainstDAT(ctx, rom); err != nil || rom == nil {
+		return err
+	}
 	return service.scrapeInBackground(ctx, rom)
+}
+
+// checkAgainstDAT checks rom's file against its platform's DAT unless it is already verified, and
+// returns the ROM as the check left it (nil if it was deleted meanwhile). A check that fails is
+// logged, not returned: the metadata is still worth fetching.
+func (service *Service) checkAgainstDAT(ctx context.Context, rom *romdomain.ROM) (*romdomain.ROM, error) {
+	if service.datCheck == nil {
+		return rom, nil
+	}
+	if service.verifications != nil {
+		checks, err := service.verifications.FileVerifications(ctx, []string{rom.ROMFileID})
+		if err != nil {
+			return nil, err
+		}
+		if check, ok := checks[rom.ROMFileID]; ok && check.Status == string(datdomain.StatusVerified) {
+			return rom, nil
+		}
+	}
+	if err := service.datCheck(ctx, rom.ROMFileID); err != nil {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		slog.WarnContext(ctx, "could not check a ROM file against its DAT before fetching metadata", "rom_id", rom.ID, "error", err)
+		return rom, nil
+	}
+	return service.repository.FindROMByID(ctx, rom.ID)
 }
 
 // scrapeInBackground scrapes rom for a background job. Finding no match is recorded rather than
