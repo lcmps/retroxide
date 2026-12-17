@@ -107,7 +107,7 @@ func (frontend *Frontend) serveFile(writer http.ResponseWriter, request *http.Re
 }
 
 func acceptsEncoding(request *http.Request, encoding string) bool {
-	for _, part := range strings.Split(request.Header.Get("Accept-Encoding"), ",") {
+	for part := range strings.SplitSeq(request.Header.Get("Accept-Encoding"), ",") {
 		token, parameters, _ := strings.Cut(strings.TrimSpace(part), ";")
 		if strings.EqualFold(strings.TrimSpace(token), encoding) {
 			return strings.ReplaceAll(parameters, " ", "") != "q=0"
@@ -117,7 +117,7 @@ func acceptsEncoding(request *http.Request, encoding string) bool {
 }
 
 func hasHiddenSegment(name string) bool {
-	for _, segment := range strings.Split(name, "/") {
+	for segment := range strings.SplitSeq(name, "/") {
 		if strings.HasPrefix(segment, ".") {
 			return true
 		}

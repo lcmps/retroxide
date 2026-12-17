@@ -42,14 +42,14 @@ func decodePS2(lower, _ string) Labels {
 		return Labels{}
 	}
 	labels := Labels{
-		Version: text(strings.TrimPrefix(match[1], "0") + "." + match[2]),
-		Date:    text(match[5] + "-" + match[6] + "-" + match[7]),
+		Version: new(strings.TrimPrefix(match[1], "0") + "." + match[2]),
+		Date:    new(match[5] + "-" + match[6] + "-" + match[7]),
 	}
 	if region, ok := ps2Regions[match[3]]; ok {
-		labels.Region = text(region)
+		labels.Region = new(region)
 	}
 	if match[4] == "d" {
-		labels.Note = text("Debug")
+		labels.Note = new("Debug")
 	}
 	return labels
 }
@@ -63,15 +63,15 @@ func decodePlayStation(lower, _ string) Labels {
 		return Labels{}
 	}
 	number := match[1]
-	labels := Labels{Model: text("SCPH-" + number + strings.ToUpper(match[2]))}
+	labels := Labels{Model: new("SCPH-" + number + strings.ToUpper(match[2]))}
 	// The model number's last digit is its region.
 	switch number[len(number)-1] {
 	case '0', '3':
-		labels.Region = text("Japan")
+		labels.Region = new("Japan")
 	case '1':
-		labels.Region = text("USA")
+		labels.Region = new("USA")
 	case '2':
-		labels.Region = text("Europe")
+		labels.Region = new("Europe")
 	}
 	return labels
 }
@@ -79,7 +79,7 @@ func decodePlayStation(lower, _ string) Labels {
 func decodeSegaCD(lower, _ string) Labels {
 	regions := map[string]string{"bios_cd_e.bin": "Europe", "bios_cd_j.bin": "Japan", "bios_cd_u.bin": "USA"}
 	if region, ok := regions[lower]; ok {
-		return Labels{Region: text(region)}
+		return Labels{Region: new(region)}
 	}
 	return Labels{}
 }
@@ -97,19 +97,19 @@ func decodePCEngineCD(lower, _ string) Labels {
 	if match[2] == "u" {
 		region = "USA"
 	}
-	return Labels{Region: text(region), Version: text(match[1] + ".0")}
+	return Labels{Region: new(region), Version: new(match[1] + ".0")}
 }
 
 // saturnFiles lists only the Saturn BIOS files whose identity is certain; the rest show their
 // filename.
 var saturnFiles = map[string]Labels{
-	"sega_100.bin":  {Region: text("Japan"), Version: text("1.00")},
-	"sega_100a.bin": {Region: text("Japan"), Version: text("1.00a")},
-	"sega_101.bin":  {Region: text("Japan"), Version: text("1.01")},
-	"sega1003.bin":  {Region: text("Japan"), Version: text("1.003")},
-	"mpr-17933.bin": {Region: text("USA/Europe"), Version: text("1.00")},
-	"hisaturn.bin":  {Model: text("Hitachi HiSaturn")},
-	"vsaturn.bin":   {Model: text("Victor V-Saturn")},
+	"sega_100.bin":  {Region: new("Japan"), Version: new("1.00")},
+	"sega_100a.bin": {Region: new("Japan"), Version: new("1.00a")},
+	"sega_101.bin":  {Region: new("Japan"), Version: new("1.01")},
+	"sega1003.bin":  {Region: new("Japan"), Version: new("1.003")},
+	"mpr-17933.bin": {Region: new("USA/Europe"), Version: new("1.00")},
+	"hisaturn.bin":  {Model: new("Hitachi HiSaturn")},
+	"vsaturn.bin":   {Model: new("Victor V-Saturn")},
 }
 
 func decodeSaturn(lower, _ string) Labels {
@@ -123,9 +123,5 @@ func decodeByName(files map[string]Labels) decoder {
 }
 
 func note(value string) Labels {
-	return Labels{Note: text(value)}
-}
-
-func text(value string) *string {
-	return &value
+	return Labels{Note: new(value)}
 }

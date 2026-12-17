@@ -14,32 +14,11 @@
 </svelte:head>
 
 <section class="page-shell" aria-labelledby="libraries-title">
-	<div class="libraries-layout stack">
-		<h1 id="libraries-title">{t('libraries.title', 'Libraries')}</h1>
-		<p class="libraries-intro">
+	<div class="page-layout stack">
+		<h1 id="libraries-title" class="page-title">{t('libraries.title', 'Libraries')}</h1>
+		<p class="page-intro">
 			{t('libraries.intro', 'Your own sets of ROMs, such as favourites or what to play next. A ROM can be in several; deleting a library keeps its ROMs.')}
 		</p>
 		<LibrariesManager />
 	</div>
 </section>
-
-<style>
-	h1 {
-		margin: 0;
-		font-size: 1.5rem;
-	}
-
-	/* Centred as a block like the other pages; text inside stays left-aligned. */
-	.libraries-layout {
-		width: 100%;
-		max-width: 80rem;
-		margin-inline: auto;
-	}
-
-	.libraries-intro {
-		margin: 0;
-		font-size: 0.55rem;
-		line-height: 1.8;
-		color: var(--pixel-muted);
-	}
-</style>

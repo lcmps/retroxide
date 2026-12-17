@@ -243,7 +243,7 @@ func TestUploadServiceCreateRejectsInvalidInputBeforeStorage(t *testing.T) {
 	}{
 		{name: "empty content", filename: "game.sfc", content: nil, maxBytes: 1024, wantCode: fault.CodeValidation},
 		{name: "content too large", filename: "game.sfc", content: []byte("abc"), maxBytes: 2, wantCode: fault.CodeUploadTooLarge},
-		{name: "unsupported extension and mime", filename: "game.exe", mimeType: uploadStringPointer("text/plain"), content: []byte("abc"), maxBytes: 1024, wantCode: fault.CodeUnsupportedUpload},
+		{name: "unsupported extension and mime", filename: "game.exe", mimeType: new("text/plain"), content: []byte("abc"), maxBytes: 1024, wantCode: fault.CodeUnsupportedUpload},
 		{name: "invalid path in filename", filename: "../game.sfc", content: []byte("abc"), maxBytes: 1024, wantCode: fault.CodeValidation},
 	}
 
@@ -329,10 +329,6 @@ func TestUploadServiceCleanupSurvivesRequestCancellation(t *testing.T) {
 	if len(storage.deletes) != 1 || storage.deleteCtxErr != nil {
 		t.Fatalf("cleanup deletes=%d context error=%v", len(storage.deletes), storage.deleteCtxErr)
 	}
-}
-
-func uploadStringPointer(value string) *string {
-	return &value
 }
 
 // roomyStorage is storage that reports how much content fits.

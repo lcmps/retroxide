@@ -84,8 +84,7 @@ func (repositories *Repositories) UpdateROM(ctx context.Context, rom romdomain.R
 		return tx.Model(&ROMModel{}).Where("id = ?", model.ID).Select(romMetadataColumns).Updates(&model).Error
 	})
 	if err != nil {
-		var appError *fault.Error
-		if errors.As(err, &appError) {
+		if _, ok := errors.AsType[*fault.Error](err); ok {
 			return err
 		}
 		return databaseError("updating rom", err)

@@ -330,8 +330,7 @@ func TestRunWakesIdleWorkerOnEnqueueAndBacksOffWhileIdle(t *testing.T) {
 	inner := &wakeTestQueue{}
 	queue := NewNotifyingQueue(inner, notifier)
 	identifier := recordingIdentifier{identified: make(chan string, 1)}
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := t.Context()
 	go func() { _ = Run(ctx, queue, identifyPool(1, identifier, notifier)) }()
 
 	// Idle waits grow 200ms, 400ms, 800ms...: after 700ms the worker is mid-way through an 800ms

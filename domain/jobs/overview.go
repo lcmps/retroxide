@@ -1,6 +1,9 @@
 package jobs
 
-import "time"
+import (
+	"slices"
+	"time"
+)
 
 // State is where a piece of background work stands.
 type State string
@@ -59,10 +62,8 @@ func QueueFilter(kind Kind) (filter KindFilter, ok bool) {
 // KindOf is the kind a queue job of queueKind belongs to.
 func KindOf(queueKind string) Kind {
 	for kind, kinds := range queueKinds {
-		for _, candidate := range kinds {
-			if candidate == queueKind {
-				return kind
-			}
+		if slices.Contains(kinds, queueKind) {
+			return kind
 		}
 	}
 	return KindOther

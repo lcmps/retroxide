@@ -83,7 +83,7 @@
 </svelte:head>
 
 <section class="page-shell stack" aria-labelledby="downloads-title">
-	<h1 id="downloads-title">{t('downloads.heading', 'Downloads')}</h1>
+	<h1 id="downloads-title" class="page-title">{t('downloads.heading', 'Downloads')}</h1>
 
 	{#if queue.items.length > 0}
 		<section class="download-section stack" aria-labelledby="download-queue-title">
@@ -160,7 +160,6 @@
 </section>
 
 <style>
-	h1 { margin: 0; font-size: 1.5rem; }
 	h2 { margin: 0; font-size: 0.8rem; }
 
 	.download-section { --layout-gap: 1.25rem; }
@@ -191,10 +190,7 @@
 	.download-row span { color: var(--pixel-muted); font-size: 0.55rem; line-height: 1.5; overflow-wrap: anywhere; }
 	.download-row > :global(.action-button) { flex: none; }
 	.download-actions { display: flex; flex: none; gap: 0.5rem; }
-	.page-state { color: var(--pixel-muted); font-size: 0.6rem; }
-
 	@media (max-width: 40rem) {
-		h1 { font-size: 1rem; }
 		.download-list { gap: 1.75rem; margin-top: 0.75rem; }
 		.download-row { flex-direction: column; align-items: center; gap: 0.75rem; min-height: 0; text-align: center; }
 		.download-row > div:first-child { justify-items: center; }

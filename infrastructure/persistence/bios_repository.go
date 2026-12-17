@@ -104,8 +104,7 @@ func (repositories *Repositories) HardDeleteBIOS(ctx context.Context, id string,
 		return err
 	})
 	if err != nil {
-		var appError *fault.Error
-		if errors.As(err, &appError) {
+		if _, ok := errors.AsType[*fault.Error](err); ok {
 			return err
 		}
 		return databaseError("deleting bios", err)

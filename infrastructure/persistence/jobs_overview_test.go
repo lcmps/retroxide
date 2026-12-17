@@ -231,15 +231,13 @@ func exerciseJobsOverview(t *testing.T, ctx context.Context, repositories *Repos
 	var group sync.WaitGroup
 	counts := make([]int, 2)
 	for index := range counts {
-		group.Add(1)
-		go func() {
-			defer group.Done()
+		group.Go(func() {
 			count, err := repositories.RetryDeadLetters(ctx, filter(jobsdomain.KindScrape), 1000)
 			if err != nil {
 				t.Error(err)
 			}
 			counts[index] = count
-		}()
+		})
 	}
 	group.Wait()
 	if counts[0]+counts[1] != 1 {

@@ -93,16 +93,16 @@
 </svelte:head>
 
 <section class="page-shell" aria-labelledby="audit-title">
-	<div class="audit-layout stack">
+	<div class="page-layout stack">
 		<div class="audit-heading">
-			<h1 id="audit-title">{t('audit.heading', 'Audit log')}</h1>
+			<h1 id="audit-title" class="page-title">{t('audit.heading', 'Audit log')}</h1>
 			{#if !forbidden}
 				<button type="button" class="audit-export" onclick={() => void exportCsv()} disabled={exporting || events.length === 0}>
 					{exporting ? t('audit.exporting', 'Exporting...') : t('audit.export', 'Export CSV')}
 				</button>
 			{/if}
 		</div>
-		<p class="audit-intro">
+		<p class="page-intro">
 			{t('audit.intro', 'Sign-ins, account and settings changes, uploads, and changes to ROMs, newest first. Downloads are not recorded.')}
 		</p>
 
@@ -130,30 +130,12 @@
 </section>
 
 <style>
-	h1 {
-		margin: 0;
-		font-size: 1.5rem;
-	}
-
-	.audit-layout {
-		width: 100%;
-		max-width: 80rem;
-		margin-inline: auto;
-	}
-
 	.audit-heading {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
 		gap: 1rem;
-	}
-
-	.audit-intro {
-		margin: 0;
-		font-size: 0.55rem;
-		line-height: 1.8;
-		color: var(--pixel-muted);
 	}
 
 	.audit-export {
@@ -171,21 +153,5 @@
 	.audit-export:disabled {
 		opacity: 0.6;
 		cursor: not-allowed;
-	}
-
-	.page-state {
-		margin: 0;
-		font-size: 0.6rem;
-		color: var(--pixel-muted);
-	}
-
-	.page-state--error {
-		color: var(--pixel-danger-text);
-	}
-
-	@media (max-width: 640px) {
-		h1 {
-			font-size: 1rem;
-		}
 	}
 </style>

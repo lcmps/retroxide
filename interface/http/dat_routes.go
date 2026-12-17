@@ -203,8 +203,7 @@ func (handler datHandler) upload(c *gin.Context) {
 		case "file":
 			file, err := handler.dats.Upload(c.Request.Context(), requesterFromContext(c), part, platform)
 			part.Close()
-			var tooLarge *http.MaxBytesError
-			if errors.As(err, &tooLarge) {
+			if tooLarge, ok := errors.AsType[*http.MaxBytesError](err); ok {
 				err = fault.UploadTooLarge(tooLarge.Limit, maxDATUpload)
 			}
 			respondJSON(c, http.StatusAccepted, file, err)

@@ -43,8 +43,8 @@ func TestBackendLayerDependencies(t *testing.T) {
 					if err != nil {
 						return err
 					}
-					if strings.HasPrefix(importPath, modulePrefix) {
-						dependency, _, _ := strings.Cut(strings.TrimPrefix(importPath, modulePrefix), "/")
+					if after, ok := strings.CutPrefix(importPath, modulePrefix); ok {
+						dependency, _, _ := strings.Cut(after, "/")
 						if !slices.Contains(dependencies, dependency) {
 							t.Errorf("%s: %s must not depend on %s", path, layer, importPath)
 						}

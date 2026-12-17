@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"maps"
 	"net/url"
 	"slices"
 	"strings"
@@ -573,9 +574,7 @@ func lastDelivery(delivery notificationsdomain.Delivery) *LastDeliveryDTO {
 // never its address or tokens.
 func (admin *Admin) record(ctx context.Context, requester identity.Requester, action string, endpoint notificationsdomain.Endpoint, extra map[string]any) {
 	details := map[string]any{"format": string(endpoint.Format), "host": endpoint.URLHost, "events": len(endpoint.Events), "enabled": endpoint.Enabled}
-	for key, value := range extra {
-		details[key] = value
-	}
+	maps.Copy(details, extra)
 	admin.events.Record(ctx, audit.By(requester, auditdomain.Event{
 		Action: action, TargetType: auditdomain.TargetWebhook, TargetID: endpoint.ID, TargetName: endpoint.Name, Details: details,
 	}))

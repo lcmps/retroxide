@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"slices"
 	"strings"
 
 	"github.com/lcmps/retroxide/application/fault"
@@ -308,20 +309,16 @@ func (service *UploadService) Status(ctx context.Context, requester identity.Req
 }
 
 func (service *UploadService) isAllowedUploadType(filename string, mimeType *string) bool {
-	if extensionIndex := strings.LastIndexByte(filename, '.'); extensionIndex >= 0 {
-		extension := strings.ToLower(filename[extensionIndex+1:])
-		for _, allowed := range service.policy.AllowedExtensions {
-			if extension == allowed {
-				return true
-			}
+	if _, after, found := strings.CutLast(filename, "."); found {
+		extension := strings.ToLower(after)
+		if slices.Contains(service.policy.AllowedExtensions, extension) {
+			return true
 		}
 	}
 	if mimeType != nil {
 		mime := strings.ToLower(*mimeType)
-		for _, allowed := range service.policy.AllowedMIMETypes {
-			if mime == allowed {
-				return true
-			}
+		if slices.Contains(service.policy.AllowedMIMETypes, mime) {
+			return true
 		}
 	}
 	return false

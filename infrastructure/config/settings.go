@@ -2,6 +2,7 @@ package config
 
 import (
 	"errors"
+	"maps"
 	"net/url"
 	"strconv"
 	"strings"
@@ -192,15 +193,11 @@ func (store *SettingsStore) Update(values map[string]string) error {
 	}
 
 	next := make(map[string]string, len(file)+len(set))
-	for key, value := range file {
-		next[key] = value
-	}
+	maps.Copy(next, file)
 	for _, key := range remove {
 		delete(next, key)
 	}
-	for key, value := range set {
-		next[key] = value
-	}
+	maps.Copy(next, set)
 	if _, err := Load(Layered(store.process, next)); err != nil {
 		if errors.Is(err, ErrSetupRequired) {
 			return fault.Validation("the resulting configuration would be incomplete")

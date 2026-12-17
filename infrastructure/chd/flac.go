@@ -13,15 +13,6 @@ type flacReader struct {
 	pos  int // in bits
 }
 
-func (reader *flacReader) bit() (uint32, error) {
-	if reader.pos >= len(reader.data)*8 {
-		return 0, errFLAC
-	}
-	value := uint32(reader.data[reader.pos>>3]>>(7-reader.pos&7)) & 1
-	reader.pos++
-	return value, nil
-}
-
 func (reader *flacReader) uint(n int) (uint64, error) {
 	if n == 0 {
 		return 0, nil
@@ -302,7 +293,7 @@ func readWarmup(reader *flacReader, samples []int32, order, sampleBits int) erro
 	if order > len(samples) {
 		return errFLAC
 	}
-	for index := 0; index < order; index++ {
+	for index := range order {
 		value, err := reader.int(sampleBits)
 		if err != nil {
 			return err
@@ -332,7 +323,7 @@ func readResidual(reader *flacReader, samples []int32, order int) error {
 	}
 	perPartition := len(samples) / partitions
 	index := order
-	for partition := 0; partition < partitions; partition++ {
+	for partition := range partitions {
 		count := perPartition
 		if partition == 0 {
 			count -= order
