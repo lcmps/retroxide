@@ -130,27 +130,32 @@ type ROMVerifier interface {
 	Verify(ctx context.Context, romFileID string) error
 }
 
-// WithVerification makes handlers queue a check of each identified upload's file against its
-// platform's DAT, and handles those checks. Queueing the check is best-effort: a failure to
-// queue it is logged rather than failing the identification, which would queue its scrape again.
-func WithVerification(handlers Handlers, queue Enqueuer, verifier ROMVerifier) Handlers {
+// CheckAfterIdentify returns a check of each identified upload's file against its platform's DAT,
+// to run as part of identifying it (see persistence.Identifier.AfterIdentify): before
+// ROMPipeline queues its scrape, so the scrape sees the platform and name the DAT gave the ROM.
+// It is best-effort: a check that fails is queued as a job instead, rather than failing the
+// identification, which would queue its scrape again.
+func CheckAfterIdentify(queue Enqueuer, verifier ROMVerifier) func(ctx context.Context, uploadID, romFileID string) {
+	return func(ctx context.Context, uploadID, romFileID string) {
+		if romFileID == "" {
+			return
+		}
+		err := verifier.Verify(ctx, romFileID)
+		if err == nil || ctx.Err() != nil {
+			return
+		}
+		slog.WarnContext(ctx, "could not check a ROM file against its DAT; queueing the check", "rom_file_id", romFileID, "error", err)
+		if err := queue.Enqueue(ctx, jobsdomain.Payload{Kind: jobsdomain.KindVerifyROM, UploadID: uploadID, ROMFileID: romFileID}); err != nil {
+			slog.WarnContext(ctx, "could not queue a DAT check", "rom_file_id", romFileID, "error", err)
+		}
+	}
+}
+
+// WithVerification handles the checks of ROM files against their platform's DAT that are queued
+// as jobs: after a disc changes, and when a check after identifying failed.
+func WithVerification(handlers Handlers, verifier ROMVerifier) Handlers {
 	if verifier == nil {
 		return handlers
-	}
-	identify := handlers[jobsdomain.KindIdentifyROM]
-	if next := identify.Handle; next != nil {
-		identify.Handle = func(ctx context.Context, payload jobsdomain.Payload) error {
-			if err := next(ctx, payload); err != nil {
-				return err
-			}
-			if payload.ROMFileID != "" {
-				if err := queue.Enqueue(ctx, jobsdomain.Payload{Kind: jobsdomain.KindVerifyROM, UploadID: payload.UploadID, ROMFileID: payload.ROMFileID}); err != nil {
-					slog.WarnContext(ctx, "could not queue a DAT check", "rom_file_id", payload.ROMFileID, "error", err)
-				}
-			}
-			return nil
-		}
-		handlers[jobsdomain.KindIdentifyROM] = identify
 	}
 	handlers[jobsdomain.KindVerifyROM] = Handler{
 		Handle: func(ctx context.Context, payload jobsdomain.Payload) error {

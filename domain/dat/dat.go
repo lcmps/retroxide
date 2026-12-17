@@ -147,6 +147,7 @@ var (
 	roundGroup  = regexp.MustCompile(`\(([^()]*)\)`)
 	squareGroup = regexp.MustCompile(`\[([^\[\]]*)\]`)
 	discTag     = regexp.MustCompile(`(?i)\s*\(Disc ([0-9]+|[A-Z])(?: of [0-9]+)?\)`)
+	anyTag      = regexp.MustCompile(`\([^()]*\)|\[[^\[\]]*\]`)
 )
 
 // ParseFlags reads the flags of the names given, such as a game's name and its files' names,
@@ -193,6 +194,16 @@ func isDigits(text string) bool {
 // TitleKey is a game's name without its disc number, so every disc of a game shares it.
 func TitleKey(name string) string {
 	return strings.TrimSpace(discTag.ReplaceAllString(name, ""))
+}
+
+// PlainTitle is a game's name without its tags in round or square brackets: "Final Fantasy VII
+// (USA) (Disc 1)" is "Final Fantasy VII". A name that is only tags is kept whole.
+func PlainTitle(name string) string {
+	plain := strings.Join(strings.Fields(anyTag.ReplaceAllString(name, " ")), " ")
+	if plain == "" {
+		return strings.TrimSpace(name)
+	}
+	return plain
 }
 
 // DiscNumber reads the disc number from a name such as "Game (USA) (Disc 2)"; it is 0 for a

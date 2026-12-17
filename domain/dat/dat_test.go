@@ -49,3 +49,17 @@ func TestDiscsAndRegions(t *testing.T) {
 		t.Errorf("stored flags = %q", stored)
 	}
 }
+
+func TestPlainTitle(t *testing.T) {
+	for name, want := range map[string]string{
+		"Final Fantasy VII (USA) (Disc 1)":       "Final Fantasy VII",
+		"Pocket Quest (USA, Europe) (Rev 1) [b]": "Pocket Quest",
+		"Super Game  (Japan)  [T-En by Group]":   "Super Game",
+		"(Unl)":                                  "(Unl)",
+		"Plain":                                  "Plain",
+	} {
+		if got := PlainTitle(name); got != want {
+			t.Errorf("PlainTitle(%q) = %q, want %q", name, got, want)
+		}
+	}
+}
