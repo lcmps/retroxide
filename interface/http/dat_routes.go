@@ -1,11 +1,14 @@
 package http
 
 import (
+	"encoding/csv"
 	"errors"
 	"io"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -29,6 +32,7 @@ func registerDATRoutes(api *gin.RouterGroup, service appdat.AdminAPI, collection
 	group := api.Group("/dat", refuseClients)
 	group.GET("/completeness", requireService(collection != nil), handler.completeness)
 	group.GET("/missing", requireService(collection != nil), handler.missing)
+	group.GET("/missing.csv", requireService(collection != nil), handler.exportMissing)
 	admin := group.Group("", requireService(service != nil), adminOnly)
 	admin.GET("", handler.list)
 	admin.POST("", handler.upload)
@@ -77,6 +81,93 @@ func (handler datHandler) missing(c *gin.Context) {
 	}
 	page, err := handler.collection.Missing(c.Request.Context(), requesterFromContext(c), query)
 	respondJSON(c, http.StatusOK, page, err)
+}
+
+// missingCSVColumns heads the missing list's export: a row per title, its games and their regions
+// and flags joined by "; ".
+var missingCSVColumns = []string{"title", "missing_discs", "discs", "games", "regions", "flags", "dat", "dat_version"}
+
+// exportMissing streams a platform's whole missing list, with the same filters as the list, as
+// CSV. A refusal, such as a platform without a DAT, comes before any row as an ordinary error.
+func (handler datHandler) exportMissing(c *gin.Context) {
+	query, err := completenessQuery(c)
+	if err != nil {
+		writeError(c, err)
+		return
+	}
+	writer := csv.NewWriter(c.Writer)
+	var dat appdat.DATSummary
+	started := false
+	err = handler.collection.ExportMissing(c.Request.Context(), requesterFromContext(c), query, func(platform string, summary appdat.DATSummary) error {
+		started, dat = true, summary
+		header := c.Writer.Header()
+		header.Set("Content-Type", "text/csv; charset=utf-8")
+		header.Set("Content-Disposition", `attachment; filename="retroxide-missing-`+fileNamePart(platform)+"-"+time.Now().UTC().Format("2006-01-02")+`.csv"`)
+		header.Set("Cache-Control", "no-store")
+		c.Status(http.StatusOK)
+		return writer.Write(missingCSVColumns)
+	}, func(title appdat.MissingTitle) error {
+		return writer.Write(missingCSVRow(title, dat))
+	})
+	if err != nil {
+		if !started {
+			writeError(c, err)
+			return
+		}
+		slog.WarnContext(c.Request.Context(), "missing list export stopped early", "error", err)
+		_ = c.Error(err)
+		return
+	}
+	writer.Flush()
+	if err := writer.Error(); err != nil {
+		_ = c.Error(err)
+	}
+}
+
+func missingCSVRow(title appdat.MissingTitle, dat appdat.DATSummary) []string {
+	var games, regions, flags []string
+	seen := map[string]bool{}
+	add := func(list *[]string, kind, value string) {
+		if !seen[kind+value] {
+			seen[kind+value] = true
+			*list = append(*list, value)
+		}
+	}
+	for _, game := range title.Games {
+		games = append(games, game.Name)
+		for _, region := range game.Regions {
+			add(&regions, "r", region)
+		}
+		for _, flag := range game.Flags {
+			add(&flags, "f", flag)
+		}
+	}
+	missingDiscs := make([]string, len(title.MissingDiscs))
+	for index, disc := range title.MissingDiscs {
+		missingDiscs[index] = strconv.Itoa(disc)
+	}
+	discs := ""
+	if title.Discs > 0 {
+		discs = strconv.Itoa(title.Discs)
+	}
+	row := []string{
+		title.Title, strings.Join(missingDiscs, "; "), discs, strings.Join(games, "; "),
+		strings.Join(regions, "; "), strings.Join(flags, "; "), dat.Name, dat.Version,
+	}
+	for index, cell := range row {
+		row[index] = neutralizeFormula(cell)
+	}
+	return row
+}
+
+// fileNamePart keeps the letters, digits and dashes of value, for a download's file name.
+func fileNamePart(value string) string {
+	return strings.Map(func(r rune) rune {
+		if r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '-' {
+			return r
+		}
+		return -1
+	}, value)
 }
 
 func (handler datHandler) list(c *gin.Context) {

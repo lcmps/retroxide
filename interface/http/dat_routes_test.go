@@ -60,6 +60,27 @@ func (stub *stubCollection) Missing(_ context.Context, _ identity.Requester, que
 	stub.query = query
 	return appdat.MissingPage{Platform: query.Platform, Items: []appdat.MissingTitle{}}, nil
 }
+func (stub *stubCollection) ExportMissing(_ context.Context, _ identity.Requester, query appdat.CompletenessQuery, started func(string, appdat.DATSummary) error, write func(appdat.MissingTitle) error) error {
+	stub.query = query
+	if query.Platform != "psx" {
+		return fault.NotFound()
+	}
+	if err := started("psx", appdat.DATSummary{Name: "Sony - PlayStation", Version: "2026-12-01"}); err != nil {
+		return err
+	}
+	for _, title := range []appdat.MissingTitle{
+		{Title: "Beta (USA)", Discs: 2, MissingDiscs: []int{2}, Games: []appdat.MissingGame{{Name: "Beta (USA) (Disc 2)", Regions: []string{"USA"}, Disc: 2}}},
+		{Title: "=Gamma", Games: []appdat.MissingGame{
+			{Name: "=Gamma (Europe)", Regions: []string{"Europe"}, Flags: []string{"beta"}},
+			{Name: "=Gamma (USA, Europe)", Regions: []string{"USA", "Europe"}, Flags: []string{"beta"}},
+		}},
+	} {
+		if err := write(title); err != nil {
+			return err
+		}
+	}
+	return nil
+}
 
 func newDATRouter(t *testing.T) (http.Handler, *stubDATs) {
 	router, stub, _ := newDATRouterWithCollection(t)
@@ -163,5 +184,33 @@ func TestDATCollectionRoutes(t *testing.T) {
 	}
 	if response := sendAs(router, "member", http.MethodGet, "/api/v1/dat/missing?limit=x", ""); response.Code != http.StatusBadRequest {
 		t.Fatalf("bad limit = %d", response.Code)
+	}
+}
+
+func TestDATMissingExport(t *testing.T) {
+	router, _, collection := newDATRouterWithCollection(t)
+	for token, want := range map[string]int{"": http.StatusUnauthorized, "client": http.StatusForbidden, "member": http.StatusOK} {
+		if response := sendAs(router, token, http.MethodGet, "/api/v1/dat/missing.csv?platform=psx", ""); response.Code != want {
+			t.Errorf("export as %q = %d, want %d", token, response.Code, want)
+		}
+	}
+	response := sendAs(router, "member", http.MethodGet, "/api/v1/dat/missing.csv?platform=psx&region=Europe&include=beta", "")
+	if response.Code != http.StatusOK || collection.query.Region != "Europe" || len(collection.query.Include) != 1 {
+		t.Fatalf("export = %d, query %+v", response.Code, collection.query)
+	}
+	if got := response.Header().Get("Content-Type"); got != "text/csv; charset=utf-8" {
+		t.Errorf("content type = %q", got)
+	}
+	if got := response.Header().Get("Content-Disposition"); !strings.HasPrefix(got, `attachment; filename="retroxide-missing-psx-`) {
+		t.Errorf("disposition = %q", got)
+	}
+	want := "title,missing_discs,discs,games,regions,flags,dat,dat_version\n" +
+		"Beta (USA),2,2,Beta (USA) (Disc 2),USA,,Sony - PlayStation,2026-12-01\n" +
+		"'=Gamma,,,\"'=Gamma (Europe); =Gamma (USA, Europe)\",Europe; USA,beta,Sony - PlayStation,2026-12-01\n"
+	if response.Body.String() != want {
+		t.Errorf("body =\n%s\nwant\n%s", response.Body, want)
+	}
+	if response := sendAs(router, "member", http.MethodGet, "/api/v1/dat/missing.csv?platform=snes", ""); response.Code != http.StatusNotFound || strings.Contains(response.Header().Get("Content-Type"), "csv") {
+		t.Errorf("platform without a DAT = %d %q", response.Code, response.Header().Get("Content-Type"))
 	}
 }

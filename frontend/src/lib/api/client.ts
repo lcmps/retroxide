@@ -1223,3 +1223,14 @@ export function getMissingGames(platform: string, filters: CompletenessFilters &
   if (filters.limit) params.set('limit', String(filters.limit));
   return requestJson<unknown>(`/dat/missing?${params}`, { withAuth: true }).then(parseMissingPage);
 }
+
+/** A platform's whole missing list, with the same filters and search as the list, as a CSV file. */
+export async function downloadMissingCsv(platform: string, filters: CompletenessFilters & { q?: string } = {}): Promise<{ blob: Blob; filename: string }> {
+  const params = completenessParams(filters);
+  params.set('platform', platform);
+  if (filters.q) params.set('q', filters.q);
+  const response = await requestResponse(`/dat/missing.csv?${params}`, { withAuth: true, headers: { Accept: 'text/csv' } });
+  const disposition = response.headers.get('Content-Disposition') ?? '';
+  const filename = /filename="([^"]+)"/.exec(disposition)?.[1] ?? `retroxide-missing-${platform}.csv`;
+  return { blob: await response.blob(), filename };
+}
