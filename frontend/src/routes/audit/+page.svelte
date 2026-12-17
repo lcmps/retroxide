@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { saveFile } from '#lib/helpers/save.js';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { onMount, untrack } from 'svelte';
@@ -69,12 +70,7 @@
 		exportError = '';
 		try {
 			const { blob, filename } = await downloadAuditCsv(filters);
-			const url = URL.createObjectURL(blob);
-			const link = document.createElement('a');
-			link.href = url;
-			link.download = filename;
-			link.click();
-			setTimeout(() => URL.revokeObjectURL(url), 0);
+			saveFile(blob, filename);
 		} catch (caught) {
 			exportError = getErrorMessage(caught, 'audit.errors.export', 'Failed to export the audit log', t);
 		} finally {

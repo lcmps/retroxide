@@ -15,6 +15,10 @@ const (
 	maxMissingLimit     = 200
 	maxRegionLength     = 64
 	maxSearchLength     = 200
+	// MaxMissingExport is the most titles an export of the missing list holds.
+	MaxMissingExport = 50000
+	// exportPage is how many titles an export reads at a time.
+	exportPage = 1000
 )
 
 // GameFilter picks the games of a DAT that count.
@@ -98,6 +102,10 @@ type MissingPage struct {
 type CollectionAPI interface {
 	Completeness(ctx context.Context, requester identity.Requester, query CompletenessQuery) ([]PlatformCompleteness, error)
 	Missing(ctx context.Context, requester identity.Requester, query CompletenessQuery) (MissingPage, error)
+	// ExportMissing passes each title the missing list holds to write, in order, up to
+	// MaxMissingExport; query's cursor and limit are ignored. It returns the DAT the list is of
+	// before writing anything, through started, so a refusal comes before any title.
+	ExportMissing(ctx context.Context, requester identity.Requester, query CompletenessQuery, started func(platform string, dat DATSummary) error, write func(MissingTitle) error) error
 }
 
 // Collection counts each person's ROMs against the DATs: everything for administrators, and
@@ -183,15 +191,40 @@ func (collection *Collection) Completeness(ctx context.Context, requester identi
 	return results, nil
 }
 
-func (collection *Collection) Missing(ctx context.Context, requester identity.Requester, query CompletenessQuery) (MissingPage, error) {
+// missingList is what listing a platform's missing titles needs, checked once.
+type missingList struct {
+	owner    Owner
+	filter   GameFilter
+	platform string
+	active   File
+}
+
+// missingOf checks a request for a platform's missing titles: the requester, the filters, and the
+// platform's active DAT, which is not found when it has none.
+func (collection *Collection) missingOf(ctx context.Context, requester identity.Requester, query CompletenessQuery) (missingList, error) {
 	owner, err := ownerOf(requester)
 	if err != nil {
-		return MissingPage{}, err
+		return missingList{}, err
 	}
 	filter, err := filterOf(query)
 	if err != nil {
-		return MissingPage{}, err
+		return missingList{}, err
 	}
+	platform := strings.ToLower(strings.TrimSpace(query.Platform))
+	if platform == "" {
+		return missingList{}, fault.Validation("platform is required")
+	}
+	active, err := collection.files.ActiveDAT(ctx, platform)
+	if err != nil {
+		return missingList{}, err
+	}
+	if active == nil {
+		return missingList{}, fault.NotFound()
+	}
+	return missingList{owner: owner, filter: filter, platform: platform, active: *active}, nil
+}
+
+func (collection *Collection) Missing(ctx context.Context, requester identity.Requester, query CompletenessQuery) (MissingPage, error) {
 	limit := query.Limit
 	switch {
 	case limit == 0:
@@ -199,18 +232,12 @@ func (collection *Collection) Missing(ctx context.Context, requester identity.Re
 	case limit < 0 || limit > maxMissingLimit:
 		return MissingPage{}, fault.Validation("limit must be from 1 to 200")
 	}
-	platform := strings.ToLower(strings.TrimSpace(query.Platform))
-	if platform == "" {
-		return MissingPage{}, fault.Validation("platform is required")
-	}
-	active, err := collection.files.ActiveDAT(ctx, platform)
+	list, err := collection.missingOf(ctx, requester, query)
 	if err != nil {
 		return MissingPage{}, err
 	}
-	if active == nil {
-		return MissingPage{}, fault.NotFound()
-	}
-	titles, err := collection.repository.MissingTitles(ctx, active.ID, platform, owner, filter, query.Cursor, limit+1)
+	platform, active := list.platform, &list.active
+	titles, err := collection.repository.MissingTitles(ctx, active.ID, platform, list.owner, list.filter, query.Cursor, limit+1)
 	if err != nil {
 		return MissingPage{}, err
 	}
@@ -224,4 +251,33 @@ func (collection *Collection) Missing(ctx context.Context, requester identity.Re
 		page.Items = []MissingTitle{}
 	}
 	return page, nil
+}
+
+func (collection *Collection) ExportMissing(ctx context.Context, requester identity.Requester, query CompletenessQuery, started func(platform string, dat DATSummary) error, write func(MissingTitle) error) error {
+	list, err := collection.missingOf(ctx, requester, query)
+	if err != nil {
+		return err
+	}
+	if err := started(list.platform, summary(list.active)); err != nil {
+		return err
+	}
+	cursor, written := "", 0
+	for written < MaxMissingExport {
+		size := min(exportPage, MaxMissingExport-written)
+		titles, err := collection.repository.MissingTitles(ctx, list.active.ID, list.platform, list.owner, list.filter, cursor, size)
+		if err != nil {
+			return err
+		}
+		for _, title := range titles {
+			if err := write(title); err != nil {
+				return err
+			}
+		}
+		written += len(titles)
+		if len(titles) < size {
+			return nil
+		}
+		cursor = titles[len(titles)-1].Title
+	}
+	return nil
 }
