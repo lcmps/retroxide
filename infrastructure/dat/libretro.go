@@ -51,6 +51,7 @@ var LibretroDATs = map[string]string{
 	"wii":       "redump/Nintendo - Wii",
 	"3do":       "redump/The 3DO Company - 3DO",
 	"xbox":      "redump/Microsoft - Xbox",
+	"xbox360":   "redump/Microsoft - Xbox 360",
 }
 
 // LibretroKind is the kind of platform's libretro DAT.
@@ -71,12 +72,13 @@ var redumpSystems = map[string]string{
 
 // GuessPlatform names the platform a DAT is for from its header name, as No-Intro and Redump
 // write them ("Nintendo - Game Boy Color (20240101-000000)", "Sony - PlayStation - Datfile
-// (12345)"), or returns "" when it cannot tell.
+// (12345)"), or returns "" when it cannot tell. Case is ignored: No-Intro writes both "Xbox 360"
+// and "XBOX 360".
 func GuessPlatform(name string) string {
 	name = strings.TrimSpace(name)
 	best, bestLength := "", 0
 	consider := func(system, platform string) {
-		if len(system) <= bestLength || !strings.HasPrefix(name, system) {
+		if len(system) <= bestLength || len(name) < len(system) || !strings.EqualFold(name[:len(system)], system) {
 			return
 		}
 		// The system name ends there: "Sony - PlayStation 3" is not "Sony - PlayStation".

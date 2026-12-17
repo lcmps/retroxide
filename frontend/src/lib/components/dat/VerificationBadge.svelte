@@ -80,7 +80,7 @@
 	}
 
 	.flag {
-		background: var(--pixel-field);
+		border: 1px solid var(--pixel-border);
 		color: var(--pixel-text);
 	}
 

@@ -101,24 +101,25 @@
 		display: flex;
 		flex-wrap: wrap;
 		align-items: end;
-		gap: 0.75rem;
+		gap: 0.75rem 1rem;
 	}
 
 	.field {
 		display: grid;
 		gap: 0.4rem;
-		font-size: 0.55rem;
+		min-width: min(100%, 11rem);
+	}
+
+	.field span {
+		font-size: 0.5rem;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		color: var(--pixel-muted);
 	}
 
 	.field input,
 	.field select {
-		min-height: 2.4rem;
-		padding: 0.4rem 0.6rem;
-		border: 2px solid var(--pixel-border-strong);
-		border-radius: 0.4rem;
-		background: var(--pixel-field);
-		color: var(--pixel-text);
-		font: inherit;
+		font-size: 0.6rem;
 	}
 
 	.field select[aria-invalid='true'] {
@@ -128,7 +129,8 @@
 	.dat-upload__error {
 		flex-basis: 100%;
 		margin: 0;
-		font-size: 0.55rem;
+		font-size: 0.5rem;
+		line-height: 1.7;
 		color: var(--pixel-danger-text);
 	}
 </style>

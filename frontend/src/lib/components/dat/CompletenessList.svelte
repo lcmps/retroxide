@@ -54,8 +54,9 @@
 <style>
 	.completeness {
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
-		gap: 0.75rem;
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+		align-items: start;
+		gap: 1.25rem;
 		margin: 0;
 		padding: 0;
 		list-style: none;
@@ -63,34 +64,44 @@
 
 	.platform {
 		display: grid;
-		gap: 0.45rem;
+		gap: 0.6rem;
 		width: 100%;
-		padding: 0.75rem;
-		border: 2px solid var(--pixel-border);
-		border-radius: 0.4rem;
-		background: var(--pixel-panel);
+		min-height: 0;
+		min-width: 0;
+		padding: 1.25rem;
+		border: 2px solid var(--pixel-window-border, var(--pixel-border));
+		border-radius: 0.35rem;
+		background: var(--pixel-window, var(--pixel-panel));
+		box-shadow: var(--pixel-window-frame, none);
 		color: var(--pixel-text);
 		font: inherit;
-		font-size: 0.55rem;
 		text-align: left;
 		cursor: pointer;
 	}
 
+	.platform:hover,
 	.platform[aria-pressed='true'] {
-		border-color: var(--pixel-focus);
+		border-color: var(--pixel-border-strong);
 	}
 
-	.platform:focus-visible {
-		outline: 2px solid var(--pixel-focus);
+	.platform[aria-pressed='true'] {
+		outline: 2px solid var(--pixel-accent);
 		outline-offset: 2px;
 	}
 
 	.platform__name {
-		font-size: 0.6rem;
+		font-size: 0.7rem;
+		line-height: 1.5;
+		overflow-wrap: anywhere;
 	}
 
-	.platform__count,
+	.platform__count {
+		font-size: 0.55rem;
+	}
+
 	.platform__dat {
+		font-size: 0.5rem;
+		line-height: 1.7;
 		color: var(--pixel-muted);
 		overflow-wrap: anywhere;
 	}
@@ -98,14 +109,14 @@
 	.bar {
 		display: block;
 		height: 0.6rem;
-		border-radius: 0.3rem;
-		background: var(--pixel-field);
+		border: 2px solid var(--pixel-border);
+		background: var(--pixel-field, var(--pixel-panel));
 		overflow: hidden;
 	}
 
 	.bar__fill {
 		display: block;
 		height: 100%;
-		background: var(--pixel-accent-strong);
+		background: var(--pixel-accent);
 	}
 </style>

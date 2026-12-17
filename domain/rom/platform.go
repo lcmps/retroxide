@@ -65,6 +65,7 @@ var platformCatalog = []Platform{
 	{Key: "vectrex", Name: "Vectrex", Extensions: []string{"vec"}},
 	{Key: "3do", Name: "3DO", Aliases: []string{"3DO Interactive Multiplayer"}},
 	{Key: "xbox", Name: "Xbox", Aliases: []string{"Microsoft Xbox"}},
+	{Key: "xbox360", Name: "Xbox 360", Aliases: []string{"Microsoft Xbox 360", "X360"}},
 }
 
 // discImageExtensions are disc formats shared by many systems. They are attributed to the
