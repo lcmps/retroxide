@@ -508,10 +508,10 @@ func (service *Service) UploadCover(ctx context.Context, requester identity.Requ
 
 // Scrape fills only missing metadata and images. The title and platform are replaced only while
 // still inferred from the filename (an unknown platform is always filled in).
+//
+// The ROM's file is checked against its platform's DAT first (see WithDATCheck); that check is
+// kept even when the metadata services then fail or know nothing of the ROM.
 func (service *Service) Scrape(ctx context.Context, requester identity.Requester, romID string) (ROMDetailDTO, error) {
-	if service.scraper == nil {
-		return ROMDetailDTO{}, fault.Internal(errors.New("scraper is not configured"))
-	}
 	rom, err := service.findAccessibleROM(ctx, requester, romID)
 	if err != nil {
 		return ROMDetailDTO{}, err
@@ -521,6 +521,9 @@ func (service *Service) Scrape(ctx context.Context, requester identity.Requester
 	}
 	if rom == nil {
 		return ROMDetailDTO{}, fault.NotFound()
+	}
+	if service.scraper == nil {
+		return ROMDetailDTO{}, fault.Internal(errors.New("scraper is not configured"))
 	}
 	return service.scrape(ctx, requester, rom)
 }

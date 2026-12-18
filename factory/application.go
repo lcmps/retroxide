@@ -105,6 +105,7 @@ func assembleApplication(ctx context.Context, settings config.Config, logger *sl
 				sampleStorage(services.StorageUsage),
 				refreshDATs(services.DATImporter),
 				movePlatforms(repositories, services.Verifier, services.Audit),
+				checkUncheckedFiles(services.Verifier),
 			}
 			if services.BIOSList != nil {
 				tasks = append(tasks, refreshBIOSList(services.BIOSList, services.BIOS))

@@ -383,6 +383,24 @@ func refreshDATs(importer datRefresher) maintenanceTask {
 	}
 }
 
+// uncheckedVerifier checks files never checked against a DAT.
+type uncheckedVerifier interface {
+	VerifyUnchecked(ctx context.Context) (int, error)
+}
+
+// checkUncheckedFiles returns a task checking files never checked against their platform's DAT,
+// such as those stored before DAT checks existed, whose DAT has not changed since.
+func checkUncheckedFiles(verifier uncheckedVerifier) maintenanceTask {
+	return func(ctx context.Context, logger *slog.Logger) {
+		checked, err := verifier.VerifyUnchecked(ctx)
+		if err != nil && ctx.Err() == nil {
+			logger.Warn("could not check files against their DATs", "error", err, "checked", checked)
+		} else if checked > 0 {
+			logger.Info("checked files against their DATs", "files", checked)
+		}
+	}
+}
+
 // movePlatforms returns a task moving ROMs whose platform was stored as a name a metadata
 // source reported onto the catalog platform it names, such as "Xbox 360" onto xbox360.
 func movePlatforms(store rom.PlatformStore, verifier rom.FileVerifier, events audit.Recorder) maintenanceTask {

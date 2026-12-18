@@ -251,6 +251,14 @@
       } else {
         message = getErrorMessage(error, 'rom.messages.scrapeFailure', 'Scrape failed.', t);
       }
+      // The ROM was checked against its DAT before the metadata lookup failed, which may have
+      // renamed or moved it: show it as it is now.
+      try {
+        const current = await getRom(romId);
+        if (romId === data.romId) rom = current;
+      } catch {
+        // The page keeps the ROM as it was loaded.
+      }
     } finally {
       if (romId === data.romId) scraping = false;
     }

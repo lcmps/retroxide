@@ -495,6 +495,18 @@ func (repositories *Repositories) ROMFilesForPlatform(ctx context.Context, platf
 	return ids, nil
 }
 
+func (repositories *Repositories) UncheckedROMFiles(ctx context.Context, after string, limit int) ([]string, error) {
+	single := repositories.DB.Model(&ROMModel{}).Select("rom_file_id")
+	discs := repositories.DB.Table("rom_disc").Select("rom_file_id")
+	var ids []string
+	if err := repositories.DB.WithContext(ctx).Model(&ROMFileModel{}).
+		Where("dat_status IS NULL AND (id IN (?) OR id IN (?)) AND id > ?", single, discs, after).
+		Order(clause.OrderByColumn{Column: clause.Column{Name: "id"}}).Limit(limit).Pluck("id", &ids).Error; err != nil {
+		return nil, databaseError("listing ROM files never checked against a DAT", err)
+	}
+	return ids, nil
+}
+
 func (repositories *Repositories) PlatformsInUse(ctx context.Context) ([]string, error) {
 	var platforms []string
 	if err := repositories.DB.WithContext(ctx).Model(&ROMModel{}).Distinct("platform_key").Order("platform_key").Pluck("platform_key", &platforms).Error; err != nil {
