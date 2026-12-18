@@ -148,6 +148,8 @@ export type RomDiscEntry = {
   filename: string;
   size: number;
   hash: RomHash;
+  /** The product code read from the disc itself, such as SLUS-20312. */
+  serial?: string;
   disc?: RomDisc | null;
   downloads?: DownloadOption[];
   /** This disc's own check against the DAT; absent until checked. */

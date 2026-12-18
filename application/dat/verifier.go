@@ -25,6 +25,11 @@ type Storage interface {
 	Open(ctx context.Context, storagePath string) (rom.StoredContent, error)
 }
 
+// SerialReader reads the serial a disc carries in its own files; the zero value when it has none.
+type SerialReader interface {
+	DiscSerial(ctx context.Context, romFileID string) (romdomain.DiscSerial, error)
+}
+
 // unsupportedExtensions are formats stored compressed, whose hash is not the dump's.
 var unsupportedExtensions = map[string]bool{".cso": true, ".rvz": true, ".pbp": true, ".wbfs": true, ".zip": true, ".7z": true}
 
@@ -35,6 +40,8 @@ type Verifier struct {
 	events     audit.Recorder
 	// missing is told of a platform without a DAT, so one can be fetched.
 	missing func(ctx context.Context, platform string)
+	// serials reads discs' serials; without it discs are identified by their hashes only.
+	serials SerialReader
 	now     func() time.Time
 	logger  *slog.Logger
 }
@@ -58,6 +65,12 @@ func (verifier *Verifier) OnMissingDAT(missing func(ctx context.Context, platfor
 	return verifier
 }
 
+// WithSerials identifies discs no DAT has the hashes of by their serials, read by serials.
+func (verifier *Verifier) WithSerials(serials SerialReader) *Verifier {
+	verifier.serials = serials
+	return verifier
+}
+
 // Verify checks one ROM file. A file without a ROM, such as a BIOS, is left alone.
 func (verifier *Verifier) Verify(ctx context.Context, romFileID string) error {
 	file, err := verifier.repository.VerifiableFile(ctx, romFileID)
@@ -65,6 +78,7 @@ func (verifier *Verifier) Verify(ctx context.Context, romFileID string) error {
 		return err
 	}
 	result := Verification{ROMFileID: file.ID, At: verifier.now()}
+	verifier.readSerial(ctx, file, &result)
 	active, err := verifier.repository.ActiveDAT(ctx, file.Platform)
 	if err != nil {
 		return err
@@ -157,6 +171,24 @@ func unsupported(file *VerifiableFile) bool {
 		return false
 	}
 	return unsupportedExtensions[strings.ToLower(path.Ext(file.Filename))]
+}
+
+// imageExtensions are the names of disc images kept as one file. A cartridge may be a .bin too;
+// it is found to be no disc by reading a few sectors, once.
+var imageExtensions = map[string]bool{".iso": true, ".img": true, ".bin": true}
+
+// readSerial reads a disc's serial, once. One that cannot be read now, such as on storage that is
+// offline, is read at the next check.
+func (verifier *Verifier) readSerial(ctx context.Context, file *VerifiableFile, result *Verification) {
+	if verifier.serials == nil || file.Serial != nil || len(file.Tracks) == 0 && !imageExtensions[strings.ToLower(path.Ext(file.Filename))] {
+		return
+	}
+	serial, err := verifier.serials.DiscSerial(ctx, file.ID)
+	if err != nil {
+		verifier.logger.WarnContext(ctx, "could not read a disc's serial", "rom_file_id", file.ID, "error", err)
+		return
+	}
+	file.Serial, result.Serial = &serial, &serial
 }
 
 // headerless hashes a file of a header platform without its header, once. A file without a

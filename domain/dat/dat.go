@@ -36,6 +36,8 @@ type Game struct {
 	Flags   []Flag
 	// Disc is the disc number, for one disc of a multi-disc game.
 	Disc int
+	// Serials are the game's product codes, reduced by rom.SerialKey, each once.
+	Serials []string
 }
 
 // Kind is who maintains a DAT.

@@ -440,6 +440,7 @@
   "rom.files.disc": "Disc",
   "rom.files.name": "Name",
   "rom.files.format": "Format",
+  "rom.files.serial": "Serial",
   "rom.files.total": "Total",
   "rom.media.title": "Screenshots",
   "rom.media.titleScreen": "Title screen",

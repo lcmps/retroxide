@@ -24,6 +24,15 @@ describe('RomFiles', () => {
 		}
 	});
 
+	it('shows the serial only when a disc has one', () => {
+		const { unmount } = render(RomFiles, { files: [file(1, 'Game.sfc', 1)] });
+		expect(screen.queryByRole('columnheader', { name: 'Serial' })).toBeNull();
+		unmount();
+		render(RomFiles, { files: [file(1, 'Game (Disc 1).chd', 1, { serial: 'SLUS-20312' }), file(2, 'Game (Disc 2).chd', 1)] });
+		expect(screen.getByRole('columnheader', { name: 'Serial' })).toBeTruthy();
+		expect(screen.getByText('SLUS-20312')).toBeTruthy();
+	});
+
 	it('lists every disc of a title with its own format and size, and the total', () => {
 		render(RomFiles, {
 			files: [
