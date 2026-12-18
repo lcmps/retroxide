@@ -135,6 +135,34 @@ func (images Images) WriteDVD(ctx context.Context, content io.ReaderAt, size int
 	return err
 }
 
+// Sectors reads single sectors of a CD or DVD CHD.
+func (images Images) Sectors(content io.ReaderAt, size int64) (discs.SectorReader, bool, error) {
+	reader, err := chd.Open(content, size)
+	switch {
+	case errors.Is(err, chd.ErrNotCHD), errors.Is(err, chd.ErrUnsupported), errors.Is(err, chd.ErrCorrupt):
+		return nil, false, nil
+	case err != nil:
+		return nil, false, err
+	}
+	if disc := reader.Info().Disc; disc != chdman.DiscCD && disc != chdman.DiscDVD {
+		return nil, false, nil
+	}
+	return userData{reader}, true, nil
+}
+
+// userData gives sectors without user data, such as audio, and damaged ones no content instead
+// of an error: whoever looks for a file there finds none.
+type userData struct{ reader *chd.Reader }
+
+func (sectors userData) ReadUserData(lba uint32, sector []byte) error {
+	err := sectors.reader.ReadUserData(lba, sector)
+	if errors.Is(err, chdman.ErrNoUserData) || errors.Is(err, chd.ErrCorrupt) {
+		clear(sector)
+		return nil
+	}
+	return err
+}
+
 // copyDVD writes the ISO image a DVD CHD holds to out, decompressing on workers goroutines.
 func copyDVD(ctx context.Context, reader *chd.Reader, workers int, out io.Writer) (int64, error) {
 	info := reader.Info()

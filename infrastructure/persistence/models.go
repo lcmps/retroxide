@@ -69,6 +69,9 @@ type ROMFileModel struct {
 	VerifiedAt      *string `gorm:"column:verified_at"`
 	HeaderlessSHA1  *string `gorm:"column:headerless_sha1;size:40"`
 	HeaderlessCRC32 *string `gorm:"column:headerless_crc32;size:8"`
+	// DiscSerial is the serial read from the disc itself: nil until looked for, "" for none.
+	DiscSerial         *string `gorm:"column:disc_serial;size:32"`
+	DiscSerialPlatform *string `gorm:"column:disc_serial_platform;size:64"`
 }
 
 func (ROMFileModel) TableName() string { return "rom_file" }
@@ -344,6 +347,7 @@ type DATFileModel struct {
 	CreatedBy  *string `gorm:"column:created_by;size:64"`
 	ImportedAt *string `gorm:"column:imported_at"`
 	UpdatedAt  string  `gorm:"column:updated_at;not null"`
+	Reader     int     `gorm:"column:reader;not null"`
 }
 
 func (DATFileModel) TableName() string { return "dat_file" }
@@ -361,6 +365,15 @@ type DATGameModel struct {
 }
 
 func (DATGameModel) TableName() string { return "dat_game" }
+
+// DATSerialModel is a product code of a game, reduced by rom.SerialKey.
+type DATSerialModel struct {
+	DATFileID int64  `gorm:"column:dat_file_id;primaryKey;autoIncrement:false"`
+	Serial    string `gorm:"column:serial;primaryKey;size:32"`
+	DATGameID int64  `gorm:"column:dat_game_id;primaryKey;autoIncrement:false;index:idx_dat_serial_game"`
+}
+
+func (DATSerialModel) TableName() string { return "dat_serial" }
 
 type DATEntryModel struct {
 	ID        int64  `gorm:"column:id;primaryKey;autoIncrement"`

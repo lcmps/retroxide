@@ -497,6 +497,7 @@
   "rom.files.disc": "Disco",
   "rom.files.name": "Nome",
   "rom.files.format": "Formato",
+  "rom.files.serial": "Serial",
   "rom.files.total": "Total",
   "rom.media.title": "Capturas de tela",
   "rom.media.titleScreen": "Tela de título",

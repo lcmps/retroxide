@@ -191,7 +191,8 @@ func parseClrmamepro(reader *bufio.Reader, visit Visit) (datdomain.Header, error
 				Version: current.fields["version"], Homepage: current.fields["homepage"],
 			}
 		case "game", "machine":
-			var entries []datdomain.Entry
+			game := pendingGame{name: current.fields["name"], parent: current.fields["cloneof"], region: current.fields["region"]}
+			game.addSerial(current.fields["serial"])
 			for _, nested := range current.children {
 				if nested.key != "rom" {
 					continue
@@ -202,10 +203,11 @@ func parseClrmamepro(reader *bufio.Reader, visit Visit) (datdomain.Header, error
 					return header, err
 				}
 				if ok {
-					entries = append(entries, entry)
+					game.entries = append(game.entries, entry)
 				}
+				game.addSerial(fields["serial"])
 			}
-			if err := counter.add(current.fields["name"], current.fields["cloneof"], current.fields["region"], entries); err != nil {
+			if err := counter.add(game); err != nil {
 				return header, err
 			}
 		}

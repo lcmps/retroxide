@@ -88,6 +88,8 @@ type DiscEntryDTO struct {
 	Filename  string     `json:"filename"`
 	Size      uint64     `json:"size"`
 	Hash      ROMHashDTO `json:"hash"`
+	// Serial is the product code read from the disc itself, such as SLUS-20312.
+	Serial string `json:"serial,omitempty"`
 	// Verification is this disc's own check; absent until it was checked.
 	Verification *FileVerification `json:"verification,omitempty"`
 	// Disc describes a CD or GD-ROM image's tracks; absent for other files.

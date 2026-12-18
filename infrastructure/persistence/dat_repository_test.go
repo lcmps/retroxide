@@ -98,6 +98,8 @@ func exerciseDATRepository(t *testing.T, ctx context.Context, repositories *Repo
 		t.Fatalf("game id = %d, %v", more[0].ID, err)
 	}
 	more[0].Entries = discFiles[1:]
+	// The game is listed again with a serial, which it may repeat.
+	more[0].Game.Serials = []string{"SLES00001", "SLES00001"}
 	if err := repositories.AppendDATGames(ctx, pending.ID, more); err != nil {
 		t.Fatal(err)
 	}
@@ -113,6 +115,12 @@ func exerciseDATRepository(t *testing.T, ctx context.Context, repositories *Repo
 	entries, err := repositories.GameEntries(ctx, matches[0].GameID)
 	if err != nil || len(entries) != 2 || entries[0].Name != "Disc Game (USA) (Disc 2).cue" {
 		t.Fatalf("entries = %+v, %v", entries, err)
+	}
+	if games, err := repositories.FindGamesBySerial(ctx, pending.ID, "SLES00001"); err != nil || len(games) != 1 || games[0].GameID != matches[0].GameID || games[0].Disc != 2 {
+		t.Fatalf("games by serial = %+v, %v", games, err)
+	}
+	if games, err := repositories.FindGamesBySerial(ctx, first.ID, "SLES00001"); err != nil || len(games) != 0 {
+		t.Fatalf("another DAT's games by serial = %+v, %v", games, err)
 	}
 	var regions string
 	repositories.DB.Model(&DATGameModel{}).Where("id = ?", matches[0].GameID).Pluck("regions", &regions)

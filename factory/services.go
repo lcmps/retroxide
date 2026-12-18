@@ -147,6 +147,7 @@ func NewServices(settings config.Config, repositories *persistence.Repositories,
 				logger.WarnContext(ctx, "could not queue a DAT check", "rom_file_id", romFileID, "error", err)
 			}
 		})
+	verifier.WithSerials(discService)
 	discsUploaded := make(chan struct{}, 1)
 	wakeCompressor := func() {
 		select {

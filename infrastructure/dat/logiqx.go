@@ -67,7 +67,8 @@ func parseLogiqx(reader *bufio.Reader, visit Visit) (datdomain.Header, error) {
 				if ok {
 					game.entries = append(game.entries, entry)
 				}
-			case inHeader || (game != nil && name == "region"):
+				game.addSerial(attribute(element, "serial"))
+			case inHeader || (game != nil && (name == "region" || name == "serial")):
 				field = name
 				text.Reset()
 			}
@@ -81,7 +82,9 @@ func parseLogiqx(reader *bufio.Reader, visit Visit) (datdomain.Header, error) {
 			switch {
 			case field != "" && name == field:
 				value := strings.TrimSpace(text.String())
-				if game != nil {
+				if game != nil && field == "serial" {
+					game.addSerial(value)
+				} else if game != nil {
 					game.region = value
 				} else {
 					switch field {
@@ -101,7 +104,7 @@ func parseLogiqx(reader *bufio.Reader, visit Visit) (datdomain.Header, error) {
 			case name == "header":
 				inHeader = false
 			case (name == "game" || name == "machine") && game != nil:
-				if err := counter.add(game.name, game.parent, game.region, game.entries); err != nil {
+				if err := counter.add(*game); err != nil {
 					return header, err
 				}
 				game = nil

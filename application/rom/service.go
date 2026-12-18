@@ -717,6 +717,7 @@ func (service *Service) detailFrom(ctx context.Context, requester identity.Reque
 		detail.Discs[index] = DiscEntryDTO{
 			Number: subject.disc.Number, ROMFileID: subject.file.ID, Filename: filename, Size: subject.file.Size,
 			Hash:      hashDTO(subject.file),
+			Serial:    subject.file.DiscSerial,
 			Disc:      service.discDetail(ctx, subject),
 			Downloads: subject.options,
 		}

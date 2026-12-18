@@ -65,6 +65,12 @@ func (reader *Reader) ReadAt(content []byte, offset int64) (int, error) {
 	return read, err
 }
 
+// ReadUserData reads the 2048 bytes of user data of a CD's or DVD's sector lba into sector.
+func (reader *Reader) ReadUserData(lba uint32, sector []byte) error {
+	_, err := reader.image.ReadUserData(lba, sector, chdman.ReadOptions{})
+	return readError(err)
+}
+
 // metadata returns the data of every metadata entry with tag, in order.
 func (reader *Reader) metadata(tag string) [][]byte {
 	var found [][]byte

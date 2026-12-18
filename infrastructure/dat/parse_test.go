@@ -72,7 +72,8 @@ func TestParseMultiTrackDiscInBothFormats(t *testing.T) {
 		t.Fatalf("xml header = %+v", header)
 	}
 	// The text DAT also lists disc 2 twice, once per serial, as libretro does.
-	if len(text) != 2 || len(text[1].entries) != 1 || text[1].game.Disc != 2 || text[1].game.TitleKey != "Gamma Saga (Europe)" {
+	if len(text) != 2 || len(text[1].entries) != 1 || text[1].game.Disc != 2 || text[1].game.TitleKey != "Gamma Saga (Europe)" ||
+		!reflect.DeepEqual(text[1].game.Serials, []string{"SLES00001"}) {
 		t.Fatalf("disc 2 = %+v", text[1:])
 	}
 	if !reflect.DeepEqual(text[:1], xml) {

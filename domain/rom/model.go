@@ -105,6 +105,9 @@ type ROMFile struct {
 	// both are nil until a compression fails, and cleared when compression is asked again.
 	CompressFailedReason *string
 	CompressFailedAt     *time.Time
+	// DiscSerial is the serial read from the disc itself, such as SLUS-20312; "" when it has
+	// none or it was not looked for yet.
+	DiscSerial string
 }
 
 // ArchiveDisc is a disc to put in a zip of a whole title. Name is the disc's name there, without

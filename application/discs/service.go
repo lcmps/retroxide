@@ -72,6 +72,9 @@ type Images interface {
 	InspectDVD(ctx context.Context, content io.ReaderAt, size int64) (track romdomain.DiscTrack, ok bool, err error)
 	// WriteDVD writes the ISO image the DVD CHD in content holds.
 	WriteDVD(ctx context.Context, content io.ReaderAt, size int64, out io.Writer) error
+	// Sectors reads single sectors of the CD or DVD CHD in content; ok is false for anything
+	// else, a GD-ROM included.
+	Sectors(content io.ReaderAt, size int64) (sectors SectorReader, ok bool, err error)
 }
 
 // AddFile adds a file of size bytes, written by write, to an archive.
