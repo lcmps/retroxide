@@ -121,6 +121,9 @@ type DiscDTO struct {
 	// compressed.
 	CanCompress          bool `json:"can_compress"`
 	CompressionRequested bool `json:"compression_requested"`
+	// CanRecompress says the disc is a CHD made with weaker settings than this server's, which
+	// compressing again should make smaller.
+	CanRecompress bool `json:"can_recompress"`
 	// CompressionPercent is how far along the disc being compressed is, and 100 while the result
 	// is checked; it is absent while the disc waits its turn.
 	CompressionPercent *int `json:"compression_percent,omitempty"`

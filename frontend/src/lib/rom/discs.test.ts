@@ -40,6 +40,10 @@ describe('compressionOutcome', () => {
 	it('reports failed when a requested disc stopped waiting without becoming a CHD', () => {
 		expect(compressionOutcome(['file-1', 'file-2'], [entry(1, disc('chd')), entry(2, disc('tracks'))])).toBe('failed');
 	});
+
+	it('reports failed when compressing a CHD again failed, though it is still a CHD', () => {
+		expect(compressionOutcome(['file-1'], [entry(1, { ...disc('chd'), compression_failed: 'not smaller' })])).toBe('failed');
+	});
 });
 
 describe('a round across several polls', () => {

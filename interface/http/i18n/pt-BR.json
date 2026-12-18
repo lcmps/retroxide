@@ -524,6 +524,8 @@
   "rom.download.gdi": "GDI e faixas (.zip)",
   "rom.download.file": "Original ({extension})",
   "rom.actions.compress": "Compactar em CHD",
+  "rom.actions.recompress": "Recompactar CHD",
+  "rom.actions.recompressHint": "Este CHD foi feito com uma compactação mais rápida, porém mais fraca. Compactá-lo de novo economiza espaço sem alterar o jogo, mas dispositivos lentos podem demorar mais para lê-lo",
   "rom.actions.compressing": "Compactando em CHD...",
   "rom.compression.checking": "Conferindo o disco compactado...",
   "rom.compression.running": "Compactando em CHD: {percent}%",

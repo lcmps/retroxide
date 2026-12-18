@@ -455,6 +455,8 @@ func (discs *fakeDiscs) CanCompressFile(_ context.Context, romFile romdomain.ROM
 	return discs.canCompress && !discs.cannot[romFile.ID]
 }
 
+func (discs *fakeDiscs) CanRecompressFile(context.Context, romdomain.ROMFile) bool { return false }
+
 func (discs *fakeDiscs) CompressionProgress(string) (int, bool) { return discs.percent, discs.running }
 
 func TestROMsOfferEveryFormatTheyDownloadIn(t *testing.T) {

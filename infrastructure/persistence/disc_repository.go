@@ -150,12 +150,11 @@ func (repositories *Repositories) ClearCompressionFailures(ctx context.Context, 
 	return result.RowsAffected, nil
 }
 
-// ListCompressionRequests returns up to limit discs kept as tracks, or files kept as uploaded
-// (ISO images), that were asked to be compressed, oldest ID first.
+// ListCompressionRequests returns up to limit discs kept as tracks, files kept as uploaded (ISO
+// images), or CHDs, that were asked to be compressed, oldest ID first.
 func (repositories *Repositories) ListCompressionRequests(ctx context.Context, limit int) ([]romdomain.ROMFile, error) {
 	var models []ROMFileModel
-	formats := []string{string(romdomain.FormatTracks), string(romdomain.FormatFile)}
-	query := repositories.DB.WithContext(ctx).Where("format IN ? AND compress_requested = ?", formats, true)
+	query := repositories.DB.WithContext(ctx).Where("format IN ? AND compress_requested = ?", compressibleFormats, true)
 	if err := query.Order("id").Limit(limit).Find(&models).Error; err != nil {
 		return nil, databaseError("listing compression requests", err)
 	}

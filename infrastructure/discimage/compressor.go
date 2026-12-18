@@ -2,9 +2,11 @@ package discimage
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"runtime"
+	"strings"
 
 	chdman "github.com/lcmps/chdman-go"
 
@@ -20,6 +22,7 @@ type Compressor struct {
 var (
 	_ discs.Compressor    = Compressor{}
 	_ discs.DVDCompressor = Compressor{}
+	_ discs.Recompressor  = Compressor{}
 )
 
 // NewCompressor returns a compressor using chdman's default codecs: for CDs LZMA, deflate, and
@@ -59,6 +62,34 @@ func (compressor Compressor) CompressDVD(ctx context.Context, isoPath, output st
 		return fmt.Errorf("createdvd: %w", err)
 	}
 	logWarnings(ctx, result)
+	return nil
+}
+
+// Recompress makes a CHD at output from the CD or DVD CHD at source, as chdman copy does with its
+// default codecs. A panic in the library is returned as an error.
+func (compressor Compressor) Recompress(ctx context.Context, source, output string, progress func(done, total uint64)) (err error) {
+	defer func() {
+		if value := recover(); value != nil {
+			err = fmt.Errorf("chd compression panicked: %v", value)
+		}
+	}()
+	before, err := chdman.Open(source)
+	if err != nil {
+		return fmt.Errorf("copy: %w", err)
+	}
+	stored := before.Info().RawSHA1
+	if err := before.Close(); err != nil {
+		return err
+	}
+	result, err := chdman.Copy(ctx, source, output, chdman.CreateOptions{Workers: backgroundWorkers(), Progress: progress})
+	if err != nil {
+		return fmt.Errorf("copy: %w", err)
+	}
+	logWarnings(ctx, result)
+	// An uncompressed CHD stores no hash, which reads as zeros.
+	if strings.Trim(stored, "0") != "" && result.RawSHA1 != stored {
+		return errors.New("the stored CHD does not match its own hash, so it may be damaged; it is kept as it was")
+	}
 	return nil
 }
 

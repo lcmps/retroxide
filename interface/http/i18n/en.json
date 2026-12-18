@@ -461,6 +461,8 @@
   "rom.download.gdi": "GDI and tracks (.zip)",
   "rom.download.file": "Original ({extension})",
   "rom.actions.compress": "Compress to CHD",
+  "rom.actions.recompress": "Recompress CHD",
+  "rom.actions.recompressHint": "This CHD was made with faster but weaker compression. Compressing it again saves space without changing the game, but slow devices may take longer to read it",
   "rom.actions.compressing": "Compressing to CHD...",
   "rom.compression.checking": "Checking the compressed disc...",
   "rom.compression.running": "Compressing to CHD: {percent}%",

@@ -75,6 +75,8 @@ type Images interface {
 	// Sectors reads single sectors of the CD or DVD CHD in content; ok is false for anything
 	// else, a GD-ROM included.
 	Sectors(content io.ReaderAt, size int64) (sectors SectorReader, ok bool, err error)
+	// WeaklyCompressed reports a CD or DVD CHD compressed without LZMA, the strongest codec.
+	WeaklyCompressed(content io.ReaderAt, size int64) (bool, error)
 }
 
 // AddFile adds a file of size bytes, written by write, to an archive.
@@ -111,6 +113,8 @@ type Service struct {
 	// kept as tracks can be compressed. A stored sheet never changes, so the answer is read once
 	// rather than from disk on every view of the ROM's page.
 	compressible sync.Map
+	// recompressible remembers the same of each CHD, by its storage key.
+	recompressible sync.Map
 
 	events audit.Recorder
 	names  CompressionNames
