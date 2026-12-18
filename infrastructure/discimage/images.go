@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"runtime"
 
 	chdman "github.com/lcmps/chdman-go"
 
@@ -20,7 +21,7 @@ type Hasher interface {
 	NewDigest() romdomain.Digest
 }
 
-// Images reads CHD images with the built-in reader.
+// Images reads CHD images.
 type Images struct {
 	hasher Hasher
 }
@@ -42,7 +43,7 @@ func (images Images) Inspect(ctx context.Context, content io.ReaderAt, size int6
 			return nil, true, err
 		}
 		digest := images.hasher.NewDigest()
-		written, err := reader.ExtractTrack(track, digest)
+		written, err := reader.ExtractTrack(ctx, track, backgroundWorkers(), digest)
 		if err != nil {
 			return nil, true, err
 		}
@@ -79,7 +80,7 @@ func (images Images) Extract(ctx context.Context, content io.ReaderAt, size int6
 			return err
 		}
 		if err := add(disc.TrackFileName(base, track), track.FileBytes(), func(writer io.Writer) error {
-			_, err := reader.ExtractTrack(track, writer)
+			_, err := reader.ExtractTrack(ctx, track, downloadWorkers(), writer)
 			return err
 		}); err != nil {
 			return err
@@ -99,7 +100,7 @@ func (images Images) WriteTrack(ctx context.Context, content io.ReaderAt, size i
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	_, err = reader.ExtractTrack(disc.Tracks[number-1], out)
+	_, err = reader.ExtractTrack(ctx, disc.Tracks[number-1], downloadWorkers(), out)
 	return err
 }
 
@@ -109,10 +110,8 @@ func (images Images) InspectDVD(ctx context.Context, content io.ReaderAt, size i
 	if !ok || err != nil {
 		return romdomain.DiscTrack{}, ok, err
 	}
-	defer reader.Close()
 	digest := images.hasher.NewDigest()
-	logical := int64(reader.Info().LogicalBytes)
-	written, err := copyLogical(ctx, reader, logical, digest)
+	written, err := copyDVD(ctx, reader, backgroundWorkers(), digest)
 	if err != nil {
 		return romdomain.DiscTrack{}, true, err
 	}
@@ -132,61 +131,34 @@ func (images Images) WriteDVD(ctx context.Context, content io.ReaderAt, size int
 	if !ok {
 		return errors.New("discimage: not a DVD image")
 	}
-	defer reader.Close()
-	_, err = copyLogical(ctx, reader, int64(reader.Info().LogicalBytes), out)
+	_, err = copyDVD(ctx, reader, downloadWorkers(), out)
 	return err
 }
 
-// copyLogical copies the first size bytes of reader to out, stopping when ctx ends.
-func copyLogical(ctx context.Context, reader io.ReaderAt, size int64, out io.Writer) (int64, error) {
-	buffer := make([]byte, 1<<20)
-	var written int64
-	for written < size {
-		if err := ctx.Err(); err != nil {
-			return written, err
-		}
-		chunk := buffer[:min(int64(len(buffer)), size-written)]
-		read, err := reader.ReadAt(chunk, written)
-		if read < len(chunk) {
-			if err == nil || errors.Is(err, io.EOF) {
-				err = io.ErrUnexpectedEOF
-			}
-			return written, err
-		}
-		if _, err := out.Write(chunk); err != nil {
-			return written, err
-		}
-		written += int64(len(chunk))
-	}
-	return written, nil
+// copyDVD writes the ISO image a DVD CHD holds to out, decompressing on workers goroutines.
+func copyDVD(ctx context.Context, reader *chd.Reader, workers int, out io.Writer) (int64, error) {
+	info := reader.Info()
+	return chd.Copy(ctx, out, reader, 0, int64(info.LogicalBytes), int(info.HunkBytes), workers, nil)
 }
 
-// chdMagic begins every CHD.
-var chdMagic = []byte("MComprHD")
+// maxDownloadWorkers bounds the goroutines decompressing one download, so several at once share
+// the server's cores.
+const maxDownloadWorkers = 4
+
+func downloadWorkers() int { return min(runtime.GOMAXPROCS(0), maxDownloadWorkers) }
 
 // openDVD opens content as a DVD CHD; ok is false for anything else.
-func openDVD(content io.ReaderAt, size int64) (*chdman.Reader, bool, error) {
-	magic := make([]byte, len(chdMagic))
-	if size < int64(len(magic)) {
-		return nil, false, nil
-	}
-	if _, err := content.ReadAt(magic, 0); err != nil {
-		return nil, false, err
-	}
-	if !bytes.Equal(magic, chdMagic) {
-		return nil, false, nil
-	}
-	reader, err := chdman.NewReader(content, size)
-	if err != nil {
+func openDVD(content io.ReaderAt, size int64) (*chd.Reader, bool, error) {
+	reader, err := chd.Open(content, size)
+	switch {
+	case errors.Is(err, chd.ErrNotCHD), errors.Is(err, chd.ErrUnsupported), errors.Is(err, chd.ErrCorrupt):
 		// Not this reader's to judge: a CHD it cannot open is not taken for a DVD.
 		return nil, false, nil
-	}
-	if reader.Info().Disc != chdman.DiscDVD {
-		reader.Close()
+	case err != nil:
+		return nil, false, err
+	case reader.Info().Disc != chdman.DiscDVD:
 		return nil, false, nil
-	}
-	if reader.Info().LogicalBytes%romdomain.ISOSectorBytes != 0 {
-		reader.Close()
+	case reader.Info().LogicalBytes%romdomain.ISOSectorBytes != 0:
 		return nil, true, fmt.Errorf("discimage: a DVD CHD of %d bytes is not whole sectors", reader.Info().LogicalBytes)
 	}
 	return reader, true, nil
