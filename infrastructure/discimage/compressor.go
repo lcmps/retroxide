@@ -37,7 +37,7 @@ func (compressor Compressor) Compress(ctx context.Context, sheetPath, output str
 			err = fmt.Errorf("chd compression panicked: %v", value)
 		}
 	}()
-	result, err := compressor.createCD(ctx, sheetPath, output, chdman.CreateOptions{Workers: compressionWorkers(runtime.GOMAXPROCS(0)), Progress: progress})
+	result, err := compressor.createCD(ctx, sheetPath, output, chdman.CreateOptions{Workers: backgroundWorkers(), Progress: progress})
 	if err != nil {
 		return fmt.Errorf("createcd: %w", err)
 	}
@@ -54,7 +54,7 @@ func (compressor Compressor) CompressDVD(ctx context.Context, isoPath, output st
 			err = fmt.Errorf("chd compression panicked: %v", value)
 		}
 	}()
-	result, err := compressor.createDVD(ctx, isoPath, output, chdman.CreateOptions{Workers: compressionWorkers(runtime.GOMAXPROCS(0)), Progress: progress})
+	result, err := compressor.createDVD(ctx, isoPath, output, chdman.CreateOptions{Workers: backgroundWorkers(), Progress: progress})
 	if err != nil {
 		return fmt.Errorf("createdvd: %w", err)
 	}
@@ -68,8 +68,11 @@ func logWarnings(ctx context.Context, result chdman.CreateResult) {
 	}
 }
 
-// compressionWorkers leaves a core free so the server stays responsive while a disc compresses.
+// backgroundWorkers is how many goroutines compress a disc, or read one back to check it.
+func backgroundWorkers() int { return workersFor(runtime.GOMAXPROCS(0)) }
+
+// workersFor leaves a core free so the server stays responsive during background work on discs.
 // It follows GOMAXPROCS rather than the CPU count, which ignores a container's CPU limit.
-func compressionWorkers(procs int) int {
+func workersFor(procs int) int {
 	return max(1, procs-1)
 }

@@ -1,7 +1,9 @@
+//go:build chdfixtures
+
 package chd
 
-// CD-ROM error correction (ECMA-130 P and Q parity), which CD codecs drop when it can be
-// regenerated and which the reader must recompute to restore the original sector.
+// CD-ROM error correction (ECMA-130 P and Q parity) for the fixture sources: CD codecs drop it
+// when it can be regenerated, so valid parity tests that reading restores it.
 
 var syncHeader = [12]byte{0x00, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x00}
 

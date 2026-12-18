@@ -1,93 +1,122 @@
 package chd
 
 import (
-	"runtime"
+	"context"
+	"errors"
+	"fmt"
+	"io"
 	"sync"
 )
 
-// maxDecoders bounds the goroutines decompressing hunks for one stream: enough to use a small
-// board's cores, without taking every core of a large server for one disc.
-const maxDecoders = 4
+// pieceBytes is about how much content a worker reads at a time: many hunks, so handing out
+// pieces costs little next to decompressing them.
+const pieceBytes = 1 << 20
 
-// hunkStream decompresses a range of hunks in parallel and returns them in order.
-type hunkStream struct {
-	ahead   chan struct{}
-	results []chan hunkResult
-	cursor  int
-	done    chan struct{}
-	once    sync.Once
-	wg      sync.WaitGroup
+// piece is a stretch of content read by a worker.
+type piece struct {
+	content []byte
+	err     error
 }
 
-type hunkResult struct {
-	data []byte
-	err  error
-}
-
-// decodeHunks starts decompressing hunks first through last (inclusive). Each worker takes the
-// next hunk in turn, and at most a few hunks per worker wait to be consumed.
-func (reader *Reader) decodeHunks(first, last int) *hunkStream {
-	count := last - first + 1
-	workers := min(runtime.GOMAXPROCS(0), maxDecoders, count)
-	stream := &hunkStream{results: make([]chan hunkResult, count), done: make(chan struct{})}
-	for index := range stream.results {
-		stream.results[index] = make(chan hunkResult, 1)
+// Copy writes length bytes of source from offset on to out, in order, decompressing on workers
+// goroutines at once. blockBytes is the size of source's hunks: pieces begin and end on them, so
+// none is decompressed twice. convert, if set, turns a piece's content into what is written; it
+// may reuse the piece's memory. At most two pieces a worker wait to be written, so a slow out
+// holds the workers back. Copy returns how many bytes it wrote, once every worker has stopped.
+func Copy(ctx context.Context, out io.Writer, source io.ReaderAt, offset, length int64, blockBytes, workers int, convert func([]byte) []byte) (int64, error) {
+	if length <= 0 {
+		return 0, ctx.Err()
 	}
-	// ahead admits a hunk once the one window hunks before it has been consumed.
-	ahead := make(chan struct{}, workers*2)
-	var next int
-	var nextMu sync.Mutex
+	if blockBytes <= 0 {
+		return 0, errors.New("chd: the block size must be positive")
+	}
+	size := int64(max(1, pieceBytes/blockBytes)) * int64(blockBytes)
+	first, end := offset/size, offset+length
+	count := (end-1)/size - first + 1
+	workers = int(min(int64(max(workers, 1)), count))
+
+	ctx, cancel := context.WithCancel(ctx)
+	var wg sync.WaitGroup
+	defer wg.Wait()
+	defer cancel()
+
+	type job struct {
+		index  int64
+		result chan piece
+	}
+	jobs := make(chan job)
+	// queued holds each piece's result in order; its capacity bounds the pieces in memory.
+	queued := make(chan chan piece, workers*2)
+	buffers := sync.Pool{New: func() any { return new(make([]byte, size)) }}
+
+	wg.Go(func() {
+		defer close(queued)
+		defer close(jobs)
+		for index := first; index < first+count; index++ {
+			result := make(chan piece, 1)
+			select {
+			case queued <- result:
+			case <-ctx.Done():
+				return
+			}
+			select {
+			case jobs <- job{index: index, result: result}:
+			case <-ctx.Done():
+				return
+			}
+		}
+	})
 	for range workers {
-		stream.wg.Go(func() {
-			for {
-				// Check for a stop first: once a stream stops, admission tokens are drained
-				// freely, and a worker must not take that as leave to keep decoding.
-				select {
-				case <-stream.done:
-					return
-				default:
-				}
-				select {
-				case ahead <- struct{}{}:
-				case <-stream.done:
-					return
-				}
-				nextMu.Lock()
-				index := next
-				next++
-				nextMu.Unlock()
-				if index >= count {
-					return
-				}
-				data := make([]byte, reader.header.HunkBytes)
-				err := reader.ReadHunk(uint32(first+index), data)
-				stream.results[index] <- hunkResult{data: data, err: err}
+		wg.Go(func() {
+			for next := range jobs {
+				start := max(offset, next.index*size)
+				buffer := *buffers.Get().(*[]byte)
+				next.result <- readPiece(source, buffer[:min(end, (next.index+1)*size)-start], start, convert)
 			}
 		})
 	}
-	stream.ahead = ahead
-	return stream
-}
 
-// next returns the next hunk in order.
-func (stream *hunkStream) next() ([]byte, error) {
-	if stream.cursor >= len(stream.results) {
-		return nil, ErrCorrupt
+	var written int64
+	for result := range queued {
+		var read piece
+		select {
+		case read = <-result:
+		case <-ctx.Done():
+			return written, ctx.Err()
+		}
+		if read.err != nil {
+			return written, read.err
+		}
+		count, err := out.Write(read.content)
+		written += int64(count)
+		if err != nil {
+			return written, err
+		}
+		buffer := read.content[:0]
+		if int64(cap(buffer)) >= size {
+			buffer = buffer[:size]
+			buffers.Put(&buffer)
+		}
 	}
-	result := <-stream.results[stream.cursor]
-	stream.cursor++
-	<-stream.ahead
-	return result.data, result.err
+	return written, ctx.Err()
 }
 
-// stop ends the workers; hunks not yet consumed are discarded.
-func (stream *hunkStream) stop() {
-	stream.once.Do(func() { close(stream.done) })
-	// Free workers blocked on admission or on a full result slot, then wait for them.
-	go func() {
-		for range stream.ahead {
+// readPiece fills buffer from source. It runs on a worker, where a panic over a malformed image
+// would end the server, so one is returned as an error.
+func readPiece(source io.ReaderAt, buffer []byte, offset int64, convert func([]byte) []byte) (read piece) {
+	defer func() {
+		if value := recover(); value != nil {
+			read = piece{err: fmt.Errorf("%w: reading it panicked: %v", ErrCorrupt, value)}
 		}
 	}()
-	stream.wg.Wait()
-	close(stream.ahead)
+	if count, err := source.ReadAt(buffer, offset); count < len(buffer) {
+		if err == nil || errors.Is(err, io.EOF) {
+			err = io.ErrUnexpectedEOF
+		}
+		return piece{err: err}
+	}
+	if convert != nil {
+		buffer = convert(buffer)
+	}
+	return piece{content: buffer}
 }

@@ -1,19 +1,26 @@
 package chd
 
 import (
-	"bufio"
+	"context"
 	"fmt"
 	"io"
 	"strconv"
 	"strings"
 )
 
+// CD geometry: each frame is a 2352-byte sector followed by 96 bytes of subcode.
+const (
+	sectorBytes  = 2352
+	subcodeBytes = 96
+	frameBytes   = sectorBytes + subcodeBytes
+)
+
 // Metadata tags describing CD tracks.
 const (
-	tagCDTrack   = 'C'<<24 | 'H'<<16 | 'T'<<8 | 'R' // CHTR: track, type, subtype, frames
-	tagCDTrack2  = 'C'<<24 | 'H'<<16 | 'T'<<8 | '2' // CHT2: adds pregap and postgap
-	tagGDTrack   = 'C'<<24 | 'H'<<16 | 'G'<<8 | 'D' // CHGD: GD-ROM, adds padding
-	tagGDTrackLE = 'C'<<24 | 'H'<<16 | 'G'<<8 | 'T' // CHGT: legacy little-endian GD-ROM
+	tagCDTrack   = "CHTR" // track, type, subtype, frames
+	tagCDTrack2  = "CHT2" // adds pregap and postgap
+	tagGDTrack   = "CHGD" // GD-ROM, adds padding
+	tagGDTrackLE = "CHGT" // legacy little-endian GD-ROM
 	trackPadding = 4
 	maxTracks    = 99
 )
@@ -75,7 +82,7 @@ type Disc struct {
 
 // IsCD reports whether the CHD holds a CD or GD-ROM (rather than a DVD or hard disk).
 func (reader *Reader) IsCD() bool {
-	return reader.header.UnitBytes == frameBytes && reader.header.HunkBytes%frameBytes == 0
+	return reader.info.UnitBytes == frameBytes && reader.info.HunkBytes%frameBytes == 0
 }
 
 // Disc reads the CHD's track layout.
@@ -84,19 +91,16 @@ func (reader *Reader) Disc() (*Disc, error) {
 		return nil, fmt.Errorf("%w: not a CD image", ErrUnsupported)
 	}
 	disc := &Disc{}
-	entries, err := reader.Metadata(tagCDTrack2)
-	if err == nil && len(entries) == 0 {
-		entries, err = reader.Metadata(tagCDTrack)
+	entries := reader.metadata(tagCDTrack2)
+	if len(entries) == 0 {
+		entries = reader.metadata(tagCDTrack)
 	}
-	if err == nil && len(entries) == 0 {
-		if legacy, _ := reader.Metadata(tagGDTrackLE); len(legacy) > 0 {
+	if len(entries) == 0 {
+		if len(reader.metadata(tagGDTrackLE)) > 0 {
 			return nil, fmt.Errorf("%w: legacy GD-ROM CHD (convert it with chdman copy)", ErrUnsupported)
 		}
-		entries, err = reader.Metadata(tagGDTrack)
+		entries = reader.metadata(tagGDTrack)
 		disc.GDROM = true
-	}
-	if err != nil {
-		return nil, err
 	}
 	if len(entries) == 0 || len(entries) > maxTracks {
 		return nil, fmt.Errorf("%w: no track metadata", ErrCorrupt)
@@ -128,7 +132,7 @@ func (reader *Reader) Disc() (*Disc, error) {
 		discOffset += track.Frames
 		disc.Tracks[index] = track
 	}
-	if uint64(chdFrame)*frameBytes > uint64(reader.header.HunkCount)*uint64(reader.header.HunkBytes) {
+	if uint64(chdFrame)*frameBytes > uint64(reader.info.HunkCount)*uint64(reader.info.HunkBytes) {
 		return nil, fmt.Errorf("%w: tracks exceed the image", ErrCorrupt)
 	}
 	return disc, nil
@@ -146,46 +150,27 @@ func parseFields(entry []byte) map[string]string {
 }
 
 // ExtractTrack writes the track's file (as chdman extractcd writes it, so its hashes match
-// the disc databases): each sector's data bytes, with audio in little-endian byte order.
-// Hunks are decompressed on several cores at once, which matters most for LZMA.
-func (reader *Reader) ExtractTrack(track Track, out io.Writer) (int64, error) {
-	if track.FileFrames() == 0 {
-		return 0, nil
+// the disc databases): each sector's data bytes, with audio in little-endian byte order. It
+// decompresses on workers goroutines at once.
+func (reader *Reader) ExtractTrack(ctx context.Context, track Track, workers int, out io.Writer) (int64, error) {
+	offset, length := int64(track.chdFrame)*frameBytes, int64(track.FileFrames())*frameBytes
+	return Copy(ctx, out, reader, offset, length, int(reader.info.HunkBytes), workers, track.fileContent)
+}
+
+// fileContent turns whole frames of the track, as the CHD holds them, into its file's content,
+// in place.
+func (track Track) fileContent(frames []byte) []byte {
+	content := frames[:0]
+	for ; len(frames) >= frameBytes; frames = frames[frameBytes:] {
+		content = append(content, frames[:track.SectorBytes]...)
 	}
-	writer := bufio.NewWriterSize(out, 1<<20)
-	framesPerHunk := int(reader.header.HunkBytes) / frameBytes
-	first := track.chdFrame / framesPerHunk
-	last := (track.chdFrame + track.FileFrames() - 1) / framesPerHunk
-	hunks := reader.decodeHunks(first, last)
-	defer hunks.stop()
-	sector := make([]byte, track.SectorBytes)
-	var written int64
-	var hunk []byte
-	loaded := -1
-	for frame := 0; frame < track.FileFrames(); frame++ {
-		position := track.chdFrame + frame
-		if hunkIndex := position / framesPerHunk; hunkIndex != loaded {
-			var err error
-			if hunk, err = hunks.next(); err != nil {
-				return written, err
-			}
-			loaded = hunkIndex
-		}
-		offset := position % framesPerHunk * frameBytes
-		copy(sector, hunk[offset:offset+track.SectorBytes])
-		if track.Audio() {
-			// CHD keeps audio big-endian; track files hold it little-endian.
-			for index := 0; index+1 < len(sector); index += 2 {
-				sector[index], sector[index+1] = sector[index+1], sector[index]
-			}
-		}
-		count, err := writer.Write(sector)
-		written += int64(count)
-		if err != nil {
-			return written, err
+	if track.Audio() {
+		// CHD keeps audio big-endian; track files hold it little-endian.
+		for index := 0; index+1 < len(content); index += 2 {
+			content[index], content[index+1] = content[index+1], content[index]
 		}
 	}
-	return written, writer.Flush()
+	return content
 }
 
 // TrackFileName names a track's file as chdman extractcd does for the sheet base name.
