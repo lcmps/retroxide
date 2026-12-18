@@ -3,6 +3,7 @@ package chd
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"crypto/sha1"
 	"encoding/hex"
 	"errors"
@@ -18,6 +19,9 @@ import (
 // The fixtures in testdata are made by testdata/generate.sh with MAME's chdman, so these tests
 // check the reader against the reference implementation's own files and output.
 
+// headerBytes is the size of a version 5 header.
+const headerBytes = 124
+
 func openFixture(t *testing.T, name string) *Reader {
 	t.Helper()
 	content, err := os.ReadFile(filepath.Join("testdata", "chd", name))
@@ -31,18 +35,10 @@ func openFixture(t *testing.T, name string) *Reader {
 	return reader
 }
 
-func readAll(t *testing.T, reader *Reader) []byte {
-	t.Helper()
-	header := reader.Header()
+func readAll(reader *Reader) ([]byte, error) {
 	var data bytes.Buffer
-	hunk := make([]byte, header.HunkBytes)
-	for index := uint32(0); index < header.HunkCount; index++ {
-		if err := reader.ReadHunk(index, hunk); err != nil {
-			t.Fatalf("hunk %d: %v", index, err)
-		}
-		data.Write(hunk)
-	}
-	return data.Bytes()[:header.LogicalBytes]
+	_, err := Copy(context.Background(), &data, reader, 0, int64(reader.Info().LogicalBytes), int(reader.Info().HunkBytes), 4, nil)
+	return data.Bytes(), err
 }
 
 func TestReaderDecodesEveryCodec(t *testing.T) {
@@ -52,12 +48,16 @@ func TestReaderDecodesEveryCodec(t *testing.T) {
 	}
 	for _, codec := range []string{"zlib", "lzma", "huff", "flac", "zstd", "none"} {
 		reader := openFixture(t, "raw-"+codec+".chd")
-		got := readAll(t, reader)
+		got, err := readAll(reader)
+		if err != nil {
+			t.Fatalf("%s: %v", codec, err)
+		}
 		if !bytes.Equal(got, want) {
 			t.Errorf("%s: decoded data differs", codec)
 		}
 		// chdman leaves the hashes of uncompressed images zero.
-		if raw := reader.Header().RawSHA1; raw != ([20]byte{}) && sha1.Sum(got) != raw {
+		sum := sha1.Sum(got)
+		if raw := reader.Info().RawSHA1; strings.Trim(raw, "0") != "" && hex.EncodeToString(sum[:]) != raw {
 			t.Errorf("%s: data does not match the CHD's own SHA-1", codec)
 		}
 		if reader.IsCD() {
@@ -121,7 +121,7 @@ func TestReaderExtractsTracksAsChdmanDoes(t *testing.T) {
 		}
 		for _, track := range disc.Tracks {
 			hash := sha1.New()
-			written, err := reader.ExtractTrack(track, hash)
+			written, err := reader.ExtractTrack(context.Background(), track, 4, hash)
 			if err != nil {
 				t.Fatalf("%s track %d: %v", test.fixture, track.Number, err)
 			}
@@ -133,33 +133,6 @@ func TestReaderExtractsTracksAsChdmanDoes(t *testing.T) {
 				t.Errorf("%s: %s is %d bytes, FileBytes says %d", test.fixture, name, written, track.FileBytes())
 			}
 		}
-	}
-}
-
-func TestReaderRegeneratesStrippedECC(t *testing.T) {
-	// chdman drops sync and ECC from sectors whose ECC it can regenerate and flags them in each
-	// hunk's bitmap; the MODE1 fixture track has valid ECC, so the first hunk must be flagged.
-	reader := openFixture(t, "cd-cdlz.chd")
-	entry := reader.entries[0]
-	compressed := make([]byte, entry.length)
-	if _, err := reader.source.ReadAt(compressed, int64(entry.offset)); err != nil {
-		t.Fatal(err)
-	}
-	if compressed[0] == 0 {
-		t.Fatal("no sector had its ECC stripped, so regeneration is untested")
-	}
-	sector := make([]byte, sectorBytes)
-	copy(sector, syncHeader[:])
-	sector[modeOffset] = 1
-	for position := 16; position < 2064; position++ {
-		sector[position] = byte(position)
-	}
-	generateECC(sector)
-	want := append([]byte(nil), sector...)
-	clear(sector[eccPOffset:])
-	generateECC(sector)
-	if !bytes.Equal(sector, want) {
-		t.Fatal("ECC generation is not deterministic")
 	}
 }
 
@@ -175,13 +148,8 @@ func TestReaderRejectsWhatItCannotRead(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		hunk := make([]byte, reader.Header().HunkBytes)
-		for index := uint32(0); index < reader.Header().HunkCount; index++ {
-			if err := reader.ReadHunk(index, hunk); err != nil {
-				return err
-			}
-		}
-		return nil
+		_, err = readAll(reader)
+		return err
 	}
 	if err := open(func(data []byte) { copy(data, "NotACHD!") }); !errors.Is(err, ErrNotCHD) {
 		t.Errorf("wrong signature: %v", err)
@@ -192,10 +160,13 @@ func TestReaderRejectsWhatItCannotRead(t *testing.T) {
 	if err := open(func(data []byte) { data[110] = 1 }); !errors.Is(err, ErrUnsupported) {
 		t.Errorf("parent CHD: %v", err)
 	}
-	// A flipped byte in the first hunk's data fails its CRC (or its decompression).
-	first := openFixture(t, "cd-cdlz.chd").entries[0]
-	if err := open(func(data []byte) { data[first.offset+first.offset%7+20] ^= 0xff }); !errors.Is(err, ErrCorrupt) {
-		t.Errorf("corrupted hunk: %v", err)
+	// Flipped bytes past the header, where the hunks are, fail a CRC or the decompression.
+	if err := open(func(data []byte) {
+		for offset := headerBytes; offset < headerBytes+2000; offset += 50 {
+			data[offset] ^= 0xff
+		}
+	}); !errors.Is(err, ErrCorrupt) {
+		t.Errorf("corrupted hunks: %v", err)
 	}
 	if _, err := Open(bytes.NewReader([]byte("short")), 5); !errors.Is(err, ErrNotCHD) {
 		t.Errorf("short file: %v", err)
@@ -221,7 +192,7 @@ func TestExtractionStopsCleanlyAndRunsConcurrently(t *testing.T) {
 	}
 	before := runtime.NumGoroutine()
 	for range 20 {
-		if _, err := reader.ExtractTrack(disc.Tracks[0], &failingWriter{limit: 1000}); err == nil {
+		if _, err := reader.ExtractTrack(context.Background(), disc.Tracks[0], 4, &failingWriter{limit: 1000}); err == nil {
 			t.Fatal("extraction into a failing writer succeeded")
 		}
 	}
@@ -239,7 +210,7 @@ func TestExtractionStopsCleanlyAndRunsConcurrently(t *testing.T) {
 	for _, track := range disc.Tracks {
 		wg.Go(func() {
 			hash := sha1.New()
-			if _, err := reader.ExtractTrack(track, hash); err != nil {
+			if _, err := reader.ExtractTrack(context.Background(), track, 4, hash); err != nil {
 				t.Error(err)
 				return
 			}

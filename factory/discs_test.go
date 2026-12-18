@@ -47,7 +47,7 @@ func discTracks(t *testing.T) (map[string][]byte, string) {
 	files := map[string][]byte{}
 	for _, track := range disc.Tracks {
 		var data bytes.Buffer
-		if _, err := reader.ExtractTrack(track, &data); err != nil {
+		if _, err := reader.ExtractTrack(context.Background(), track, 1, &data); err != nil {
 			t.Fatal(err)
 		}
 		files[disc.TrackFileName("Game", track)] = data.Bytes()
@@ -384,7 +384,7 @@ func discFixture(t *testing.T, files *storage.Filesystem, chdName, base string) 
 	var parts []discs.Part
 	for _, track := range disc.Tracks {
 		var data bytes.Buffer
-		if _, err := reader.ExtractTrack(track, &data); err != nil {
+		if _, err := reader.ExtractTrack(context.Background(), track, 1, &data); err != nil {
 			t.Fatal(err)
 		}
 		hash, _ := romhash.New().Hash(data.Bytes())

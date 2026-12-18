@@ -6,7 +6,6 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -16,7 +15,7 @@ import (
 )
 
 // discOnDisk rebuilds a fixture CD as the sheet and track files a person would upload.
-func discOnDisk(t *testing.T) (sheetPath string, fixture chd.Header) {
+func discOnDisk(t *testing.T) (sheetPath string, fixture chdman.Info) {
 	t.Helper()
 	content, err := os.ReadFile(filepath.Join(fixtures, "chd", "cd-cdlz.chd"))
 	if err != nil {
@@ -33,7 +32,7 @@ func discOnDisk(t *testing.T) (sheetPath string, fixture chd.Header) {
 	directory := t.TempDir()
 	for _, track := range disc.Tracks {
 		var data bytes.Buffer
-		if _, err := reader.ExtractTrack(track, &data); err != nil {
+		if _, err := reader.ExtractTrack(context.Background(), track, 1, &data); err != nil {
 			t.Fatal(err)
 		}
 		if err := os.WriteFile(filepath.Join(directory, disc.TrackFileName("Game", track)), data.Bytes(), 0o600); err != nil {
@@ -44,7 +43,7 @@ func discOnDisk(t *testing.T) (sheetPath string, fixture chd.Header) {
 	if err := os.WriteFile(sheetPath, []byte(disc.Sheet("Game")), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	return sheetPath, reader.Header()
+	return sheetPath, reader.Info()
 }
 
 func TestCompressMatchesChdman(t *testing.T) {
@@ -61,8 +60,8 @@ func TestCompressMatchesChdman(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the built-in reader cannot open the CHD: %v", err)
 	}
-	if got := reader.Header(); got.RawSHA1 != fixture.RawSHA1 || got.SHA1 != fixture.SHA1 {
-		t.Fatalf("hashes = %x %x, want chdman's %x %x", got.RawSHA1, got.SHA1, fixture.RawSHA1, fixture.SHA1)
+	if got := reader.Info(); got.RawSHA1 != fixture.RawSHA1 || got.SHA1 != fixture.SHA1 {
+		t.Fatalf("hashes = %s %s, want chdman's %s %s", got.RawSHA1, got.SHA1, fixture.RawSHA1, fixture.SHA1)
 	}
 }
 
@@ -118,15 +117,15 @@ func TestCompressionLeavesACoreFree(t *testing.T) {
 	if err := compressor.Compress(context.Background(), "disc.cue", "disc.chd", nil); err != nil {
 		t.Fatal(err)
 	}
-	if want := compressionWorkers(runtime.GOMAXPROCS(0)); workers != want {
+	if want := backgroundWorkers(); workers != want {
 		t.Fatalf("workers = %d, want %d", workers, want)
 	}
 }
 
-func TestCompressionWorkers(t *testing.T) {
+func TestBackgroundWorkers(t *testing.T) {
 	for procs, want := range map[int]int{8: 7, 2: 1, 1: 1, 0: 1} {
-		if got := compressionWorkers(procs); got != want {
-			t.Errorf("compressionWorkers(%d) = %d, want %d", procs, got, want)
+		if got := workersFor(procs); got != want {
+			t.Errorf("workersFor(%d) = %d, want %d", procs, got, want)
 		}
 	}
 }
