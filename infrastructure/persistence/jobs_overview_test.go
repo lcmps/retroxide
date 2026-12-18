@@ -245,6 +245,8 @@ func exerciseJobsOverview(t *testing.T, ctx context.Context, repositories *Repos
 	}
 	if after := queue(jobsdomain.StateQueued, jobsdomain.KindScrape); len(after.Items) != 1 {
 		t.Errorf("queued scrapes after retrying = %v, want the retried one", listIDs(after))
+	} else if after.Items[0].EnqueuedAt == nil {
+		t.Error("the retried job does not say when it was queued")
 	}
 	if removed, err := repositories.DeleteDeadLetters(ctx, filter(jobsdomain.KindIdentify), []string{trimPrefix(fixture.identifyFailed)}); err != nil || removed != 1 {
 		t.Errorf("dismissing = %d, %v", removed, err)

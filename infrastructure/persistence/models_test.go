@@ -53,6 +53,8 @@ func TestDatabaseOwnedTimestampDefaultsArePreserved(t *testing.T) {
 		{name: "migration application", model: SchemaMigrationModel{}, field: "AppliedAt"},
 		{name: "queue creation", model: JobQueueModel{}, field: "CreatedAt"},
 		{name: "dead-letter creation", model: JobDeadLetterModel{}, field: "DeadLetteredAt"},
+		{name: "BIOS creation", model: BIOSModel{}, field: "CreatedAt"},
+		{name: "share link creation", model: ROMShareLinkModel{}, field: "CreatedAt"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -64,8 +66,9 @@ func TestDatabaseOwnedTimestampDefaultsArePreserved(t *testing.T) {
 			if field == nil {
 				t.Fatalf("field %q not parsed", test.field)
 			}
-			if !field.HasDefaultValue || field.DefaultValue != "CURRENT_TIMESTAMP" {
-				t.Fatalf("default metadata = hasDefault:%t value:%q, want CURRENT_TIMESTAMP", field.HasDefaultValue, field.DefaultValue)
+			// A parsed default would be inserted as the text "CURRENT_TIMESTAMP".
+			if !field.HasDefaultValue || field.DefaultValue != "(CURRENT_TIMESTAMP)" || field.DefaultValueInterface != nil {
+				t.Fatalf("default metadata = hasDefault:%t value:%q parsed:%v, want the database's own", field.HasDefaultValue, field.DefaultValue, field.DefaultValueInterface)
 			}
 		})
 	}
