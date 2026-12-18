@@ -3,12 +3,13 @@
 	import CompletenessList from '#lib/components/dat/CompletenessList.svelte';
 	import DatFiles from '#lib/components/dat/DatFiles.svelte';
 	import MissingList from '#lib/components/dat/MissingList.svelte';
-	import { getCompleteness, getProfile } from '#lib/api/client.js';
+	import { getCompleteness } from '#lib/api/client.js';
 	import type { CompletenessFilters, DatFlag, PlatformCompleteness } from '#lib/api/types.js';
 	import { flagLabel, HIDDEN_BY_DEFAULT } from '#lib/dat/labels.js';
 	import { getErrorMessage } from '#lib/helpers/error.js';
 	import { useTranslate } from '#lib/i18n/helpers.js';
 	import { i18n } from '#lib/i18n/store.svelte.js';
+	import { account } from '#lib/session/account.svelte.js';
 
 	const t = useTranslate(i18n);
 	/** The regions DATs most often name; a game can be in several. */
@@ -17,13 +18,13 @@
 	let items = $state<PlatformCompleteness[]>([]);
 	let loading = $state(true);
 	let error = $state('');
-	let admin = $state(false);
 	let region = $state('');
 	let include = $state<DatFlag[]>([]);
 	let selected = $state<string | undefined>();
 	/** Each load is numbered, so an answer to older filters is dropped. */
 	let generation = 0;
 
+	const admin = $derived(account.isAdmin);
 	const filters = $derived<CompletenessFilters>({ region: region || undefined, include: include.length ? [...include] : undefined });
 	const selectedItem = $derived(items.find((item) => item.platform === selected));
 	const owned = $derived(items.reduce((sum, item) => sum + item.owned, 0));
@@ -54,14 +55,7 @@
 		include = on ? [...include, flag] : include.filter((item) => item !== flag);
 	}
 
-	onMount(() => {
-		void i18n.initialize();
-		void getProfile()
-			.then((profile) => (admin = profile.role === 'admin'))
-			.catch(() => {
-				// The administrators' section stays hidden.
-			});
-	});
+	onMount(() => void i18n.initialize());
 </script>
 
 <svelte:head>

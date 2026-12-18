@@ -98,12 +98,30 @@ func (verifier *Verifier) Verify(ctx context.Context, romFileID string) error {
 	return verifier.identify(ctx, file, result)
 }
 
+// VerifyUnchecked checks every ROM file never checked against a DAT, such as files stored before
+// DAT checks existed, a page at a time, until done or ctx ends. A file without a DAT for its
+// platform is marked so (and its DAT asked for), so it is not checked again until one arrives. A
+// file that cannot be checked is logged, skipped, and tried again next time.
+func (verifier *Verifier) VerifyUnchecked(ctx context.Context) (int, error) {
+	return verifier.verifyPages(ctx, func(after string) ([]string, error) {
+		return verifier.repository.UncheckedROMFiles(ctx, after, VerifyPageSize)
+	})
+}
+
 // VerifyPlatform checks every ROM file of platform, a page at a time, until done or ctx ends.
 // A file that cannot be checked is logged and skipped.
 func (verifier *Verifier) VerifyPlatform(ctx context.Context, platform string) (int, error) {
+	return verifier.verifyPages(ctx, func(after string) ([]string, error) {
+		return verifier.repository.ROMFilesForPlatform(ctx, platform, after, VerifyPageSize)
+	})
+}
+
+// verifyPages checks the files page returns, a page at a time, each page after the last ID of
+// the one before.
+func (verifier *Verifier) verifyPages(ctx context.Context, page func(after string) ([]string, error)) (int, error) {
 	verified, after := 0, ""
 	for {
-		ids, err := verifier.repository.ROMFilesForPlatform(ctx, platform, after, VerifyPageSize)
+		ids, err := page(after)
 		if err != nil || len(ids) == 0 {
 			return verified, err
 		}

@@ -153,6 +153,9 @@ type Repository interface {
 	SaveVerification(ctx context.Context, verification Verification) error
 	// ROMFilesForPlatform pages through the IDs of the ROM files of platform, after the ID given.
 	ROMFilesForPlatform(ctx context.Context, platform, after string, limit int) ([]string, error)
+	// UncheckedROMFiles pages through the IDs of the ROM files never checked against a DAT,
+	// after the ID given.
+	UncheckedROMFiles(ctx context.Context, after string, limit int) ([]string, error)
 	// PlatformsInUse lists the platforms the library has ROMs on.
 	PlatformsInUse(ctx context.Context) ([]string, error)
 }
