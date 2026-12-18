@@ -13,6 +13,7 @@
 	import { loginPathFor } from "#lib/share/paths.js";
 	import { useTranslate } from "#lib/i18n/helpers.js";
 	import { display } from '#lib/display.svelte.js';
+	import { account } from '#lib/session/account.svelte.js';
 	import { setUserAppearance } from "#lib/appearance.js";
 	import { platforms } from "#lib/platforms/catalog.svelte.js";
 	import { librarySearchTarget } from "#lib/library/search.js";
@@ -42,7 +43,7 @@
 
 	let selectedPlatform = $state("");
 	// Administrators get the Users page; learned from the profile once signed in.
-	let isAdmin = $state(false);
+	const isAdmin = $derived(account.isAdmin);
 	/** Background work that failed, shown on the menu for administrators. */
 	let failedJobs = $state(0);
 	let searchText = $state("");
@@ -104,6 +105,7 @@
 		// The sign-in page shows the application default font and theme, not this user's.
 		setUserAppearance(null);
 		display.apply(null);
+		account.set(null);
 		await goto(resolve("/login"), { replace: true });
 	}
 
@@ -129,6 +131,7 @@
 			uploadQueue.cancel();
 			setUserAppearance(null);
 			display.apply(null);
+			account.set(null);
 			// Someone opening a share link with an expired session comes back to it after signing in.
 			void goto(`${resolve("/login")}${loginPathFor(page.url.pathname).slice("/login".length)}`, { replace: true });
 		};
@@ -149,7 +152,7 @@
 			.initialize()
 			.then(() => bootstrapSession.takeProfile() ?? getProfile())
 			.then((profile) => {
-				isAdmin = profile.role === "admin";
+				account.set(profile);
 				refreshFailedJobs();
 				setUserAppearance(profile);
 				display.apply(profile);
