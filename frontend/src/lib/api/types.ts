@@ -269,6 +269,8 @@ export type RomDisc = {
   tracks: RomDiscTrack[];
   /** Whether the disc can be compressed to CHD now. */
   can_compress: boolean;
+  /** Whether this is a CHD made with weaker settings, which compressing again should make smaller. */
+  can_recompress?: boolean;
   /** Whether the disc is waiting to be, or being, compressed. */
   compression_requested: boolean;
   /** How far along compressing is; 100 while the result is checked, absent while waiting. */

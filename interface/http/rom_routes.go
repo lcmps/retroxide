@@ -186,7 +186,8 @@ func (handler romHandler) scrape(c *gin.Context) {
 	respondJSON(c, http.StatusOK, scraped, err)
 }
 
-// compress asks for a disc kept as tracks to be compressed to CHD in the background.
+// compress asks for a disc to be compressed to CHD, or a CHD to be compressed again, in the
+// background.
 func (handler romHandler) compress(c *gin.Context) {
 	disc, err := discQuery(c)
 	if err != nil {

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"runtime"
+	"slices"
 
 	chdman "github.com/lcmps/chdman-go"
 
@@ -148,6 +149,23 @@ func (images Images) Sectors(content io.ReaderAt, size int64) (discs.SectorReade
 		return nil, false, nil
 	}
 	return userData{reader}, true, nil
+}
+
+// WeaklyCompressed reports a CD or DVD CHD made without LZMA: uncompressed, or with the faster
+// codecs some tools prefer, zstd or deflate.
+func (images Images) WeaklyCompressed(content io.ReaderAt, size int64) (bool, error) {
+	reader, err := chd.Open(content, size)
+	if errors.Is(err, chd.ErrNotCHD) || errors.Is(err, chd.ErrUnsupported) || errors.Is(err, chd.ErrCorrupt) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	info := reader.Info()
+	if info.Disc != chdman.DiscCD && info.Disc != chdman.DiscDVD {
+		return false, nil
+	}
+	return !slices.Contains(info.Codecs, "lzma") && !slices.Contains(info.Codecs, "cdlz"), nil
 }
 
 // userData gives sectors without user data, such as audio, and damaged ones no content instead
