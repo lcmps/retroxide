@@ -245,8 +245,17 @@ func (repositories *Repositories) DeleteRetiredDATRows(ctx context.Context, limi
 	if files.Error != nil {
 		return 0, databaseError("deleting retired DATs", files.Error)
 	}
-	superseded := db.Where("state = ? AND EXISTS (SELECT 1 FROM dat_file newer WHERE newer.platform = dat_file.platform AND newer.state = ? AND newer.id > dat_file.id)",
-		string(datdomain.StateFailed), string(datdomain.StateActive)).Delete(&DATFileModel{})
+	// Found first: MySQL refuses to delete from a table the same statement reads.
+	var ids []int64
+	if err := db.Model(&DATFileModel{}).
+		Where("state = ? AND EXISTS (SELECT 1 FROM dat_file newer WHERE newer.platform = dat_file.platform AND newer.state = ? AND newer.id > dat_file.id)",
+			string(datdomain.StateFailed), string(datdomain.StateActive)).Pluck("id", &ids).Error; err != nil {
+		return 0, databaseError("finding superseded DATs", err)
+	}
+	if len(ids) == 0 {
+		return files.RowsAffected, nil
+	}
+	superseded := db.Where("id IN ?", ids).Delete(&DATFileModel{})
 	if superseded.Error != nil {
 		return 0, databaseError("deleting superseded DATs", superseded.Error)
 	}

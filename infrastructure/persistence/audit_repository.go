@@ -102,11 +102,12 @@ func (repositories *Repositories) ListAuditEvents(ctx context.Context, filter au
 func (repositories *Repositories) DeleteAuditEventsBefore(ctx context.Context, cutoff time.Time, batch int) (int64, error) {
 	at := cutoff.UTC().Format(sqlTimestampLayout)
 	db := repositories.DB.WithContext(ctx)
-	var result = db.Exec("DELETE FROM audit_event WHERE id IN (SELECT id FROM audit_event WHERE at < ? ORDER BY id LIMIT ?)", at, batch)
+	statement := "DELETE FROM audit_event WHERE id IN (SELECT id FROM audit_event WHERE at < ? ORDER BY id LIMIT ?)"
 	if isMySQL(db) {
 		// MySQL refuses LIMIT inside an IN subquery, but allows it on DELETE itself.
-		result = db.Exec("DELETE FROM audit_event WHERE at < ? ORDER BY id LIMIT ?", at, batch)
+		statement = "DELETE FROM audit_event WHERE at < ? ORDER BY id LIMIT ?"
 	}
+	result := db.Exec(statement, at, batch)
 	if result.Error != nil {
 		return 0, databaseError("pruning audit events", result.Error)
 	}

@@ -125,6 +125,9 @@ type ROMDiscModel struct {
 
 func (ROMDiscModel) TableName() string { return "rom_disc" }
 
+// Timestamp defaults are written in parentheses, default:(CURRENT_TIMESTAMP), so GORM leaves an
+// empty field to the database instead of inserting the words "CURRENT_TIMESTAMP".
+
 type JobQueueModel struct {
 	ID          uint64  `gorm:"column:id;primaryKey;autoIncrement"`
 	Kind        string  `gorm:"column:kind;not null;size:64"`
@@ -132,7 +135,7 @@ type JobQueueModel struct {
 	ROMFileID   string  `gorm:"column:rom_file_id;not null;size:67"`
 	ROMID       *string `gorm:"column:rom_id;size:64"`
 	Attempt     uint8   `gorm:"column:attempt;not null"`
-	CreatedAt   string  `gorm:"column:created_at;not null;default:CURRENT_TIMESTAMP;autoCreateTime:false"`
+	CreatedAt   string  `gorm:"column:created_at;not null;default:(CURRENT_TIMESTAMP);autoCreateTime:false"`
 	ClaimedAt   *string `gorm:"column:claimed_at"`
 	AvailableAt string  `gorm:"column:available_at;not null"`
 }
@@ -147,7 +150,7 @@ type JobDeadLetterModel struct {
 	ROMID          *string `gorm:"column:rom_id;size:64"`
 	Attempt        uint8   `gorm:"column:attempt;not null"`
 	Reason         string  `gorm:"column:reason;not null;type:text"`
-	DeadLetteredAt string  `gorm:"column:dead_lettered_at;not null;default:CURRENT_TIMESTAMP;autoCreateTime:false"`
+	DeadLetteredAt string  `gorm:"column:dead_lettered_at;not null;default:(CURRENT_TIMESTAMP);autoCreateTime:false"`
 }
 
 func (JobDeadLetterModel) TableName() string { return "job_dead_letter" }
@@ -156,7 +159,7 @@ type LibraryModel struct {
 	ID        string `gorm:"column:id;primaryKey;size:64"`
 	UserID    string `gorm:"column:user_id;not null;default:system;size:64;index:idx_library_user_id"`
 	Name      string `gorm:"column:name;not null;size:255"`
-	CreatedAt string `gorm:"column:created_at;not null;default:CURRENT_TIMESTAMP;autoCreateTime:false"`
+	CreatedAt string `gorm:"column:created_at;not null;default:(CURRENT_TIMESTAMP);autoCreateTime:false"`
 }
 
 func (LibraryModel) TableName() string { return "library" }
@@ -221,7 +224,7 @@ type BIOSModel struct {
 	Model        *string `gorm:"column:model;size:64"`
 	ReleaseDate  *string `gorm:"column:release_date;size:16"`
 	Note         *string `gorm:"column:note;size:255"`
-	CreatedAt    string  `gorm:"column:created_at;not null;default:CURRENT_TIMESTAMP;autoCreateTime:false"`
+	CreatedAt    string  `gorm:"column:created_at;not null;default:(CURRENT_TIMESTAMP);autoCreateTime:false"`
 }
 
 func (BIOSModel) TableName() string { return "bios" }
@@ -231,7 +234,7 @@ type ROMShareLinkModel struct {
 	TokenHash string  `gorm:"column:token_hash;primaryKey;size:64"`
 	ROMID     string  `gorm:"column:rom_id;not null;size:64"`
 	CreatedBy string  `gorm:"column:created_by;not null;size:64"`
-	CreatedAt string  `gorm:"column:created_at;not null;default:CURRENT_TIMESTAMP;autoCreateTime:false"`
+	CreatedAt string  `gorm:"column:created_at;not null;default:(CURRENT_TIMESTAMP);autoCreateTime:false"`
 	UsedBy    *string `gorm:"column:used_by;size:64"`
 	UsedAt    *string `gorm:"column:used_at"`
 }
@@ -376,7 +379,7 @@ func (DATEntryModel) TableName() string { return "dat_entry" }
 type SchemaMigrationModel struct {
 	Version   uint64 `gorm:"column:version;primaryKey"`
 	Name      string `gorm:"column:name;not null;size:255"`
-	AppliedAt string `gorm:"column:applied_at;not null;default:CURRENT_TIMESTAMP;autoCreateTime:false"`
+	AppliedAt string `gorm:"column:applied_at;not null;default:(CURRENT_TIMESTAMP);autoCreateTime:false"`
 }
 
 func (SchemaMigrationModel) TableName() string { return "schema_migration" }

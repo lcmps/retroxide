@@ -108,6 +108,10 @@ func TestMySQLMigrationAndAtomicRepositories(t *testing.T) {
 	if err != nil || !removed {
 		t.Fatalf("removing integration library item = %t, %v", removed, err)
 	}
+	// The claim below takes the oldest job, which must be this one.
+	if err := db.Exec("DELETE FROM job_queue").Error; err != nil {
+		t.Fatal(err)
+	}
 	if err := repositories.Enqueue(ctx, jobsdomain.Payload{Kind: "identify_rom", UploadID: "upl-" + userID, ROMFileID: romFile.ID}); err != nil {
 		t.Fatal(err)
 	}
