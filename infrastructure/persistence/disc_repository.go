@@ -111,6 +111,14 @@ func (repositories *Repositories) FindROMFileByDiscIdentity(ctx context.Context,
 	return mapOptional(model, err, romFileEntity)
 }
 
+// SetCHDCheck records how a CHD compares with the hashes stored in it.
+func (repositories *Repositories) SetCHDCheck(ctx context.Context, romFileID string, check romdomain.CHDCheck) error {
+	if err := repositories.DB.WithContext(ctx).Model(&ROMFileModel{}).Where("id = ?", romFileID).Update("chd_check", string(check)).Error; err != nil {
+		return databaseError("recording a CHD check", err)
+	}
+	return nil
+}
+
 // SetCompressRequested asks for (or stops asking for) a disc to be compressed to CHD.
 func (repositories *Repositories) SetCompressRequested(ctx context.Context, romFileID string, requested bool) error {
 	updates := map[string]any{"compress_requested": requested}
@@ -186,6 +194,10 @@ func (repositories *Repositories) ListROMFilesByFormat(ctx context.Context, form
 	return files, nil
 }
 
+// compressedCheck is the check of a CHD this server made: it replaces a disc only after being read
+// back whole and compared with it.
+const compressedCheck = string(romdomain.CHDCheckOK)
+
 // ReplaceROMFileContent points a ROM file at new stored content (a disc compressed to CHD),
 // with its hashes and format, and forgets its tracks' separate files. The ROM file keeps its
 // ID, so ROMs and uploads referring to it are unaffected.
@@ -194,6 +206,7 @@ func (repositories *Repositories) ReplaceROMFileContent(ctx context.Context, rom
 		result := tx.Model(&ROMFileModel{}).Where("id = ?", romFileID).Updates(map[string]any{
 			"sha256": hash.SHA256, "sha1": hash.SHA1, "md5": hash.MD5, "crc32": hash.CRC32,
 			"size": size, "storage_path": storagePath, "format": string(format), "compress_requested": false,
+			"chd_check": compressedCheck,
 		})
 		if result.Error != nil {
 			return result.Error
@@ -222,7 +235,7 @@ func (repositories *Repositories) ReplaceROMFileDisc(ctx context.Context, romFil
 		result := tx.Model(&ROMFileModel{}).Where("id = ?", romFileID).Updates(map[string]any{
 			"sha256": hash.SHA256, "sha1": hash.SHA1, "md5": hash.MD5, "crc32": hash.CRC32,
 			"size": size, "storage_path": storagePath, "format": string(format),
-			"disc_identity": identity, "compress_requested": false,
+			"disc_identity": identity, "compress_requested": false, "chd_check": compressedCheck,
 		})
 		if result.Error != nil {
 			return result.Error

@@ -7,6 +7,7 @@ package chd
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -69,6 +70,16 @@ func (reader *Reader) ReadAt(content []byte, offset int64) (int, error) {
 func (reader *Reader) ReadUserData(lba uint32, sector []byte) error {
 	_, err := reader.image.ReadUserData(lba, sector, chdman.ReadOptions{})
 	return readError(err)
+}
+
+// Verify compares the CHD's content with the hashes stored in it, decompressing on workers
+// goroutines. A mismatch is a status, not an error.
+func (reader *Reader) Verify(ctx context.Context, workers int) (chdman.VerifyStatus, error) {
+	result, err := reader.image.Verify(ctx, chdman.VerifyOptions{Workers: workers})
+	if errors.Is(err, chdman.ErrHashMismatch) {
+		return chdman.VerifyMismatch, nil
+	}
+	return result.Status, readError(err)
 }
 
 // metadata returns the data of every metadata entry with tag, in order.

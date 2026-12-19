@@ -33,6 +33,14 @@ describe('RomFiles', () => {
 		expect(screen.getByText('SLUS-20312')).toBeTruthy();
 	});
 
+	it('warns about the disc whose CHD failed its own check, and no other', () => {
+		render(RomFiles, { files: [file(1, 'Game (Disc 1).chd', 1, { chd_check: 'ok' }), file(2, 'Game (Disc 2).chd', 1, { chd_check: 'damaged' })] });
+		const warnings = screen.getAllByRole('status');
+		expect(warnings).toHaveLength(1);
+		expect(warnings[0].textContent).toContain('Disc 2');
+		expect(warnings[0].textContent).toContain('damaged');
+	});
+
 	it('lists every disc of a title with its own format and size, and the total', () => {
 		render(RomFiles, {
 			files: [

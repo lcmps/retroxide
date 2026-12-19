@@ -33,6 +33,9 @@ func (service *Service) Index(ctx context.Context, romFile romdomain.ROMFile, ba
 	if err != nil {
 		return err
 	}
+	if err := service.checkCHD(ctx, romFile, random, content.Size); err != nil {
+		return err
+	}
 	tracks, ok, err := service.images.Inspect(ctx, random, content.Size, base)
 	if err != nil {
 		// A damaged or unsupported CHD stays a plain file: it can still be downloaded.

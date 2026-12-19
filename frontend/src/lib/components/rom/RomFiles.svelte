@@ -51,6 +51,16 @@
 			</tfoot>
 		{/if}
 	</table>
+	{#each files as file (file.rom_file_id || file.number)}
+		{#if file.chd_check === 'damaged' || file.chd_check === 'mismatch'}
+			<p class="warning" role="status">
+				{#if multi}<strong>{t('rom.discs.item', 'Disc {number}', { number: file.number })}:</strong>{/if}
+				{file.chd_check === 'damaged'
+					? t('rom.files.chdDamaged', 'This CHD is damaged and cannot be read whole. Replace it with a good copy.')
+					: t('rom.files.chdMismatch', 'This CHD does not match the hash stored in it, so it may be damaged. Compare it with another copy.')}
+			</p>
+		{/if}
+	{/each}
 </div>
 
 <style>
@@ -95,6 +105,13 @@
 	tfoot td,
 	tfoot th {
 		border-bottom: 0;
+	}
+
+	.warning {
+		margin: 0;
+		color: var(--pixel-danger-text);
+		font-size: 0.55rem;
+		line-height: 1.6;
 	}
 
 	.name {
