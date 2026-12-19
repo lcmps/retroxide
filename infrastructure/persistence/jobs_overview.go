@@ -3,6 +3,8 @@ package persistence
 import (
 	"context"
 	"fmt"
+	"maps"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -83,7 +85,7 @@ func (repositories *Repositories) ListQueueItems(ctx context.Context, state jobs
 			item.EnqueuedAt = &at
 		}
 		page.Items = append(page.Items, item)
-		subjects = append(subjects, jobSubject{uploadID: model.UploadID, romID: textOrEmpty(model.ROMID)})
+		subjects = append(subjects, jobSubject{uploadID: model.UploadID, romID: textOrEmpty(model.ROMID), fileID: model.ROMFileID})
 	}
 	return page, repositories.describeUploadItems(ctx, page.Items, subjects)
 }
@@ -123,20 +125,22 @@ func (repositories *Repositories) ListDeadLetterItems(ctx context.Context, filte
 			item.FailedAt = &at
 		}
 		page.Items = append(page.Items, item)
-		subjects = append(subjects, jobSubject{uploadID: model.UploadID, romID: textOrEmpty(model.ROMID)})
+		subjects = append(subjects, jobSubject{uploadID: model.UploadID, romID: textOrEmpty(model.ROMID), fileID: model.ROMFileID})
 	}
 	return page, repositories.describeUploadItems(ctx, page.Items, subjects)
 }
 
 // jobSubject is what a queue job is about: an upload, or (for jobs such as fetching a ROM's
-// metadata again) a ROM.
+// metadata again) a ROM. fileID is the file it works on, which is all that checking a stored file
+// names.
 type jobSubject struct {
-	uploadID, romID string
+	uploadID, romID, fileID string
 }
 
 // describeUploadItems fills in what each item is about: its upload's filename, uploader and ROM,
-// or, for a job about a ROM, that ROM and its owner. subjects[i] is items[i]'s; an upload or ROM
-// since deleted leaves those details empty.
+// or, for a job about a ROM, that ROM and its owner. A job naming neither, or whose upload is
+// gone, is described by the ROM using its file. subjects[i] is items[i]'s; what was since deleted
+// leaves those details empty.
 func (repositories *Repositories) describeUploadItems(ctx context.Context, items []jobsdomain.Item, subjects []jobSubject) error {
 	if len(subjects) == 0 {
 		return nil
@@ -186,7 +190,13 @@ func (repositories *Repositories) describeUploadItems(ctx context.Context, items
 			}
 		}
 	}
-	return repositories.nameUploaders(ctx, items)
+	files := make([]string, len(items))
+	for index, subject := range subjects {
+		if items[index].ROMID == "" && items[index].Filename == "" {
+			files[index] = subject.fileID
+		}
+	}
+	return repositories.describeFileItems(ctx, items, files)
 }
 
 type jobROM struct {
@@ -315,10 +325,17 @@ func (repositories *Repositories) DescribeCompression(ctx context.Context, romFi
 }
 
 // describeFileItems fills in the ROM using each file (the oldest, when several users' ROMs share
-// it) and the disc's filename. files[i] is items[i]'s file ID.
+// it) and the disc's filename, and names every item's uploader. files[i] is items[i]'s file ID, or
+// "" to leave the item as it is.
 func (repositories *Repositories) describeFileItems(ctx context.Context, items []jobsdomain.Item, files []string) error {
-	if len(files) == 0 {
-		return nil
+	positions := make(map[string][]int, len(files))
+	for position, id := range files {
+		if id != "" {
+			positions[id] = append(positions[id], position)
+		}
+	}
+	if len(positions) == 0 {
+		return repositories.nameUploaders(ctx, items)
 	}
 	var rows []struct {
 		ROMFileID  string
@@ -331,20 +348,18 @@ func (repositories *Repositories) describeFileItems(ctx context.Context, items [
 	if err := repositories.DB.WithContext(ctx).Table("rom_disc AS d").
 		Select("d.rom_file_id, d.rom_id, d.filename, r.title, r.platform, r.uploader_id").
 		Joins("JOIN rom AS r ON r.id = d.rom_id").
-		Where("d.rom_file_id IN ?", files).Order("d.rom_id ASC").Scan(&rows).Error; err != nil {
+		Where("d.rom_file_id IN ?", slices.Collect(maps.Keys(positions))).Order("d.rom_id ASC").Scan(&rows).Error; err != nil {
 		return databaseError("describing compressions' ROMs", err)
 	}
-	index := make(map[string]int, len(files))
-	for position, id := range files {
-		index[id] = position
-	}
 	for _, row := range rows {
-		position, ok := index[row.ROMFileID]
-		if !ok || items[position].ROMID != "" {
-			continue
+		for _, position := range positions[row.ROMFileID] {
+			item := &items[position]
+			if item.ROMID != "" {
+				continue
+			}
+			item.ROMID, item.ROMTitle, item.Platform = row.ROMID, row.Title, row.Platform
+			item.Filename, item.UploaderID = row.Filename, row.UploaderID
 		}
-		items[position].ROMID, items[position].ROMTitle, items[position].Platform = row.ROMID, row.Title, row.Platform
-		items[position].Filename, items[position].UploaderID = row.Filename, row.UploaderID
 	}
 	return repositories.nameUploaders(ctx, items)
 }
@@ -513,6 +528,12 @@ func (repositories *Repositories) DescribeJobSubject(ctx context.Context, payloa
 			if rom, ok := roms[romID]; ok {
 				return rom.ID, rom.Title
 			}
+		}
+	}
+	if filename == "" && payload.ROMFileID != "" {
+		items := make([]jobsdomain.Item, 1)
+		if err := repositories.describeFileItems(ctx, items, []string{payload.ROMFileID}); err == nil {
+			return items[0].ROMID, items[0].ROMTitle
 		}
 	}
 	return "", filename
