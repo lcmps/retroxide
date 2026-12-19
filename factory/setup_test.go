@@ -37,7 +37,7 @@ func TestSetupCompleteWritesConfigAndHandsOffApplication(t *testing.T) {
 	var handedOff *Application
 	service := NewSetupService(configPath, mapLookup(nil), slog.New(slog.NewTextHandler(io.Discard, nil)), func(application *Application) {
 		handedOff = application
-	})
+	}).WithVersion("v1.2.3")
 	if !service.Status().Required {
 		t.Fatal("setup should be required before completion")
 	}
@@ -65,6 +65,9 @@ func TestSetupCompleteWritesConfigAndHandsOffApplication(t *testing.T) {
 		t.Fatal("admin credentials must not be persisted")
 	}
 	login(t, handedOff.Router, request.AdminPassword)
+	if handedOff.Config.Version != "v1.2.3" {
+		t.Fatalf("version after setup = %q", handedOff.Config.Version)
+	}
 
 	if service.Status().Required {
 		t.Fatal("setup should not be required after completion")

@@ -333,4 +333,10 @@
 	<main class="app-shell__content" id="app-shell-content" tabindex="-1">
 		{@render children()}
 	</main>
+
+	{#if account.profile?.server_version}
+		<footer class="app-shell__footer">
+			{translate("app.shell.brand", "Retroxide")} {account.profile.server_version}
+		</footer>
+	{/if}
 </div>

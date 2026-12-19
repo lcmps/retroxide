@@ -40,6 +40,7 @@ type SetupService struct {
 	process    config.Lookup
 	logger     *slog.Logger
 	onComplete func(*Application)
+	version    string
 
 	mu        sync.Mutex
 	completed bool
@@ -53,6 +54,12 @@ func NewSetupService(configPath string, process config.Lookup, logger *slog.Logg
 		process = func(string) (string, bool) { return "", false }
 	}
 	return &SetupService{configPath: configPath, process: process, logger: logger, onComplete: onComplete}
+}
+
+// WithVersion sets the release the application reports once set up.
+func (service *SetupService) WithVersion(version string) *SetupService {
+	service.version = version
+	return service
 }
 
 func NewSetupRouter(service setup.Service, logger *slog.Logger) (http.Handler, error) {
@@ -151,6 +158,7 @@ func (service *SetupService) Complete(ctx context.Context, request setup.Request
 	}
 	settings.AdminEmail = strings.TrimSpace(request.AdminEmail)
 	settings.AdminPassword = request.AdminPassword
+	settings.Version = service.version
 
 	application, err := NewApplication(ctx, settings, service.logger)
 	if err != nil {
