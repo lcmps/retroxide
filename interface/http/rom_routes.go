@@ -50,6 +50,7 @@ func registerROMRoutes(api *gin.RouterGroup, roms rom.API, biosService bios.API,
 	group.POST("/:rom_id/cover", handler.uploadCover)
 	group.POST("/:rom_id/scrape", handler.scrape)
 	group.POST("/:rom_id/compress", handler.compress)
+	group.POST("/:rom_id/repair", handler.repair)
 	group.POST("/:rom_id/merge", handler.mergeROM)
 	group.PUT("/:rom_id/discs/order", handler.reorderDiscs)
 	group.POST("/:rom_id/discs/:number/split", handler.splitDisc)
@@ -195,6 +196,17 @@ func (handler romHandler) compress(c *gin.Context) {
 		return
 	}
 	detail, err := handler.roms.RequestCompression(c.Request.Context(), requesterFromContext(c), c.Param("rom_id"), disc)
+	respondJSON(c, http.StatusAccepted, detail, err)
+}
+
+// repair asks for the hashes stored in a CHD to be corrected, in the background.
+func (handler romHandler) repair(c *gin.Context) {
+	disc, err := discQuery(c)
+	if err != nil {
+		writeError(c, err)
+		return
+	}
+	detail, err := handler.roms.RequestCHDRepair(c.Request.Context(), requesterFromContext(c), c.Param("rom_id"), disc)
 	respondJSON(c, http.StatusAccepted, detail, err)
 }
 

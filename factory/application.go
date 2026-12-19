@@ -151,8 +151,9 @@ func newJobPools(settings config.Config, queue jobs.Enqueuer, services *Services
 		services.Identifier.AfterIdentify(jobs.CheckAfterIdentify(queue, services.Verifier))
 	}
 	handlers := jobs.WithVerification(jobs.ROMPipeline(services.Identifier, queue, services.ROMs), fileChecks{services.Verifier, services.Discs})
+	handlers = jobs.WithCHDRepair(handlers, services.Discs)
 	scrapes := jobsdomain.KindFilter{Kinds: []string{jobsdomain.KindScrapeROM, jobsdomain.KindRescrapeROM}}
-	checks := jobsdomain.KindFilter{Kinds: []string{jobsdomain.KindVerifyROM}}
+	checks := jobsdomain.KindFilter{Kinds: []string{jobsdomain.KindVerifyROM, jobsdomain.KindRepairCHD}}
 	var failed func(context.Context, jobsdomain.Job, uint8, string)
 	if services.Audit != nil {
 		failed = jobs.RecordFailures(services.Audit, services.JobSubjects)

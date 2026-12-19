@@ -31,13 +31,15 @@ func TestScrapePoolTakesEveryMetadataFetch(t *testing.T) {
 // checks must not hold up new uploads, which get their cover only once identified.
 func TestChecksOfStoredFilesDoNotDelayUploads(t *testing.T) {
 	pools := newJobPools(config.Config{WorkerCount: 1, ScrapeWorkerCount: 1}, nil, &Services{}, jobs.NewNotifier(), jobs.NewNotifier(), jobs.NewNotifier())
-	takers := []string{}
-	for _, pool := range pools {
-		if slices.Contains(pool.Kinds.Kinds, jobsdomain.KindVerifyROM) != pool.Kinds.Exclude {
-			takers = append(takers, pool.Name)
+	for _, kind := range []string{jobsdomain.KindVerifyROM, jobsdomain.KindRepairCHD} {
+		takers := []string{}
+		for _, pool := range pools {
+			if slices.Contains(pool.Kinds.Kinds, kind) != pool.Kinds.Exclude {
+				takers = append(takers, pool.Name)
+			}
 		}
-	}
-	if !slices.Equal(takers, []string{"check"}) {
-		t.Fatalf("pools taking checks = %v", takers)
+		if !slices.Equal(takers, []string{"check"}) {
+			t.Errorf("pools taking %s = %v", kind, takers)
+		}
 	}
 }

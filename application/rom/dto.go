@@ -90,8 +90,8 @@ type DiscEntryDTO struct {
 	Hash      ROMHashDTO `json:"hash"`
 	// Serial is the product code read from the disc itself, such as SLUS-20312.
 	Serial string `json:"serial,omitempty"`
-	// CHDCheck is how a CHD compares with the hashes stored in it: ok, mismatch, damaged, or
-	// unavailable when it stores none. It is absent for other files and until checked.
+	// CHDCheck is how a CHD compares with the hashes stored in it: ok, mismatch, repairing
+	// (a mismatch being corrected), damaged, or unavailable when it stores none. It is absent for other files and until checked.
 	CHDCheck string `json:"chd_check,omitempty"`
 	// Verification is this disc's own check; absent until it was checked.
 	Verification *FileVerification `json:"verification,omitempty"`

@@ -146,6 +146,9 @@ func NewServices(settings config.Config, repositories *persistence.Repositories,
 			logger.WarnContext(ctx, "could not queue a file's check", "rom_file_id", romFileID, "error", err)
 		}
 	}
+	queueCHDRepair := func(ctx context.Context, romFileID string) error {
+		return queue.Enqueue(ctx, jobsdomain.Payload{Kind: jobsdomain.KindRepairCHD, ROMFileID: romFileID})
+	}
 	discService := discs.NewService(repositories, pool, hashadapter.New(), discimage.NewImages(hashadapter.New()), discimage.NewCompressor()).WithAudit(recorder, repositories).
 		OnDiscChanged(queueFileCheck)
 	verifier.WithSerials(discService)
@@ -183,7 +186,7 @@ func NewServices(settings config.Config, repositories *persistence.Repositories,
 				AllowedExtensions: settings.AllowedUploadExtensions,
 			},
 		).WithSessions(repositories, pool, hashadapter.New()).WithDiscAssembly(discService, wakeCompressor, settings.CompressDiscs),
-		ROMs:          rom.NewService(repositories, pool, uploadAudit, metrics.NewCountingScraper(scraperClient, registry)).WithThumbnails(imaging.NewThumbnailer()).WithDiscs(discService, wakeCompressor).WithImageLinks(imageLinks).WithAudit(recorder).WithVerifications(repositories).WithDATCheck(verifier.Verify).WithCHDCheck(queueFileCheck),
+		ROMs:          rom.NewService(repositories, pool, uploadAudit, metrics.NewCountingScraper(scraperClient, registry)).WithThumbnails(imaging.NewThumbnailer()).WithDiscs(discService, wakeCompressor).WithImageLinks(imageLinks).WithAudit(recorder).WithVerifications(repositories).WithDATCheck(verifier.Verify).WithCHDCheck(queueFileCheck).WithCHDRepair(queueCHDRepair),
 		Libraries:     libraries.NewService(repositories, repositories),
 		Sessions:      sessions,
 		Metrics:       registry,

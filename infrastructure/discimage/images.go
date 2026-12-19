@@ -258,3 +258,26 @@ func openDisc(content io.ReaderAt, size int64) (*chd.Reader, *chd.Disc, bool, er
 	}
 	return reader, disc, true, nil
 }
+
+// WriteRepaired writes the CHD in content with its stored hashes corrected. Only the header
+// changes. A panic in the library is returned as an error, as by Check.
+func (images Images) WriteRepaired(ctx context.Context, content io.ReaderAt, size int64, out io.Writer) (err error) {
+	defer func() {
+		if value := recover(); value != nil {
+			err = fmt.Errorf("repairing a chd panicked: %v", value)
+		}
+	}()
+	reader, err := chd.Open(content, size)
+	if err != nil {
+		return err
+	}
+	hashes, offset, err := reader.CorrectHashes(ctx, backgroundWorkers())
+	if err != nil {
+		return err
+	}
+	rest := offset + int64(len(hashes))
+	_, err = io.Copy(out, io.MultiReader(
+		io.NewSectionReader(content, 0, offset), bytes.NewReader(hashes), io.NewSectionReader(content, rest, size-rest),
+	))
+	return err
+}

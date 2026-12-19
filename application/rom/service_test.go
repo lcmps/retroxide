@@ -29,6 +29,13 @@ type romTestRepository struct {
 	loads []string
 }
 
+func (repository *romTestRepository) SetCHDCheck(_ context.Context, romFileID string, check romdomain.CHDCheck) error {
+	file := repository.romFiles[romFileID]
+	file.CHDCheck = check
+	repository.romFiles[romFileID] = file
+	return nil
+}
+
 // FindROMDiscs returns the discs set for the ROM, or one disc for its file, named as it was
 // uploaded.
 func (repository *romTestRepository) FindROMDiscs(_ context.Context, romID string) ([]romdomain.ROMDisc, error) {

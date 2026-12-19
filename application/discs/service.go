@@ -81,6 +81,9 @@ type Images interface {
 	// Check compares the content of the CHD in content, of any kind, with the hashes stored in
 	// it; "" when the content is not a CHD.
 	Check(ctx context.Context, content io.ReaderAt, size int64) (romdomain.CHDCheck, error)
+	// WriteRepaired writes the CHD in content with the hashes stored in it corrected to those
+	// of its content, which has to be readable whole.
+	WriteRepaired(ctx context.Context, content io.ReaderAt, size int64, out io.Writer) error
 }
 
 // AddFile adds a file of size bytes, written by write, to an archive.

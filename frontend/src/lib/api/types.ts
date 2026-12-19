@@ -150,8 +150,8 @@ export type RomDiscEntry = {
   hash: RomHash;
   /** The product code read from the disc itself, such as SLUS-20312. */
   serial?: string;
-  /** How a CHD compares with the hashes stored in it; absent for other files and until checked. */
-  chd_check?: 'ok' | 'mismatch' | 'damaged' | 'unavailable';
+  /** How a CHD compares with the hashes stored in it; absent for other files and until checked. repairing is a mismatch being corrected. */
+  chd_check?: 'ok' | 'mismatch' | 'repairing' | 'damaged' | 'unavailable';
   disc?: RomDisc | null;
   downloads?: DownloadOption[];
   /** This disc's own check against the DAT; absent until checked. */

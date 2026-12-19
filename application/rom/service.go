@@ -32,6 +32,7 @@ type Service struct {
 	verifications  Verifications
 	datCheck       func(ctx context.Context, romFileID string) error
 	queueCHDCheck  func(ctx context.Context, romFileID string)
+	queueCHDRepair func(ctx context.Context, romFileID string) error
 }
 
 // Verifications reads the last checks of files against their platform's DAT.
