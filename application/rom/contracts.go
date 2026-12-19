@@ -196,6 +196,9 @@ type ScrapeQuery struct {
 	SHA1     string
 	CRC32    string
 	MD5      string
+	// Serial is the product code read from a disc itself, if any: it identifies the game of a
+	// disc whose hashes nobody lists.
+	Serial string
 }
 
 // ScrapeResult leaves fields empty when the source had no value; images are validated PNG, JPEG, or WebP bytes.
@@ -212,6 +215,9 @@ type ScrapeResult struct {
 	Cover       []byte
 	TitleScreen []byte
 	Screenshot  []byte
+	// CoverFailed says why there is no cover when a service failed, rather than has none, so
+	// asking again later may find one.
+	CoverFailed error
 }
 
 // Scraper returns nil, nil when no source recognizes the ROM.
