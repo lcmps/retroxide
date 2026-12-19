@@ -60,34 +60,45 @@ func (system libretroSystem) genreDatabase() string {
 // libretroSystems maps platform keys to libretro's database and thumbnail repository names.
 var libretroSystems = func() map[string]libretroSystem {
 	databases := map[string]string{
-		"nes":      "no-intro/Nintendo - Nintendo Entertainment System",
-		"fds":      "no-intro/Nintendo - Family Computer Disk System",
-		"snes":     "no-intro/Nintendo - Super Nintendo Entertainment System",
-		"gb":       "no-intro/Nintendo - Game Boy",
-		"gbc":      "no-intro/Nintendo - Game Boy Color",
-		"gba":      "no-intro/Nintendo - Game Boy Advance",
-		"n64":      "no-intro/Nintendo - Nintendo 64",
-		"nds":      "no-intro/Nintendo - Nintendo DS",
-		"vb":       "no-intro/Nintendo - Virtual Boy",
-		"pokemini": "no-intro/Nintendo - Pokemon Mini",
-		"sg1000":   "no-intro/Sega - SG-1000",
-		"sms":      "no-intro/Sega - Master System - Mark III",
-		"gg":       "no-intro/Sega - Game Gear",
-		"genesis":  "no-intro/Sega - Mega Drive - Genesis",
-		"32x":      "no-intro/Sega - 32X",
-		"psx":      "redump/Sony - PlayStation",
-		"pce":      "no-intro/NEC - PC Engine - TurboGrafx 16",
-		"ngp":      "no-intro/SNK - Neo Geo Pocket",
-		"ngpc":     "no-intro/SNK - Neo Geo Pocket Color",
-		"ws":       "no-intro/Bandai - WonderSwan",
-		"wsc":      "no-intro/Bandai - WonderSwan Color",
-		"a2600":    "no-intro/Atari - 2600",
-		"a7800":    "no-intro/Atari - 7800",
-		"lynx":     "no-intro/Atari - Lynx",
-		"jaguar":   "no-intro/Atari - Jaguar",
-		"coleco":   "no-intro/Coleco - ColecoVision",
-		"vectrex":  "no-intro/GCE - Vectrex",
-		"intv":     "no-intro/Mattel - Intellivision",
+		"nes":       "no-intro/Nintendo - Nintendo Entertainment System",
+		"fds":       "no-intro/Nintendo - Family Computer Disk System",
+		"snes":      "no-intro/Nintendo - Super Nintendo Entertainment System",
+		"gb":        "no-intro/Nintendo - Game Boy",
+		"gbc":       "no-intro/Nintendo - Game Boy Color",
+		"gba":       "no-intro/Nintendo - Game Boy Advance",
+		"n64":       "no-intro/Nintendo - Nintendo 64",
+		"nds":       "no-intro/Nintendo - Nintendo DS",
+		"vb":        "no-intro/Nintendo - Virtual Boy",
+		"pokemini":  "no-intro/Nintendo - Pokemon Mini",
+		"sg1000":    "no-intro/Sega - SG-1000",
+		"sms":       "no-intro/Sega - Master System - Mark III",
+		"gg":        "no-intro/Sega - Game Gear",
+		"genesis":   "no-intro/Sega - Mega Drive - Genesis",
+		"32x":       "no-intro/Sega - 32X",
+		"psx":       "redump/Sony - PlayStation",
+		"ps2":       "redump/Sony - PlayStation 2",
+		"psp":       "redump/Sony - PlayStation Portable",
+		"saturn":    "redump/Sega - Saturn",
+		"segacd":    "redump/Sega - Mega-CD - Sega CD",
+		"dreamcast": "redump/Sega - Dreamcast",
+		"pcecd":     "redump/NEC - PC Engine CD - TurboGrafx-CD",
+		"gc":        "redump/Nintendo - GameCube",
+		"wii":       "redump/Nintendo - Wii",
+		"3do":       "redump/The 3DO Company - 3DO",
+		"xbox":      "redump/Microsoft - Xbox",
+		"xbox360":   "redump/Microsoft - Xbox 360",
+		"pce":       "no-intro/NEC - PC Engine - TurboGrafx 16",
+		"ngp":       "no-intro/SNK - Neo Geo Pocket",
+		"ngpc":      "no-intro/SNK - Neo Geo Pocket Color",
+		"ws":        "no-intro/Bandai - WonderSwan",
+		"wsc":       "no-intro/Bandai - WonderSwan Color",
+		"a2600":     "no-intro/Atari - 2600",
+		"a7800":     "no-intro/Atari - 7800",
+		"lynx":      "no-intro/Atari - Lynx",
+		"jaguar":    "no-intro/Atari - Jaguar",
+		"coleco":    "no-intro/Coleco - ColecoVision",
+		"vectrex":   "no-intro/GCE - Vectrex",
+		"intv":      "no-intro/Mattel - Intellivision",
 	}
 	systems := make(map[string]libretroSystem, len(databases))
 	for key, database := range databases {
@@ -115,6 +126,9 @@ type Client struct {
 	diskCache *datDiskCache
 	// idleAfter is how long a parsed database stays in memory unused.
 	idleAfter time.Duration
+	// busyWait is how long to wait at first when a service asks for fewer requests without
+	// saying for how long; it doubles each time.
+	busyWait time.Duration
 
 	mu       sync.Mutex
 	datCache map[string]*cachedIndex
@@ -142,7 +156,7 @@ var _ rom.Scraper = (*Client)(nil)
 
 func NewClient(httpClient *http.Client, endpoints Endpoints) *Client {
 	return &Client{
-		http: httpClient, endpoints: endpoints, idleAfter: defaultIdleAfter,
+		http: httpClient, endpoints: endpoints, idleAfter: defaultIdleAfter, busyWait: defaultBusyWait,
 		datCache: make(map[string]*cachedIndex), datLoads: make(map[string]*datLoad),
 	}
 }
@@ -175,6 +189,18 @@ func (client *Client) Scrape(ctx context.Context, query rom.ScrapeQuery) (*rom.S
 	}
 
 	match, err := client.lookupHasheous(ctx, query)
+	// A disc no database has the hashes of, such as a translation, is looked up as the known
+	// dump its serial belongs to.
+	var entry *datEntry
+	if system, ok := libretroSystems[query.Platform]; ok && match == nil && err == nil && query.Serial != "" {
+		var known *datEntry
+		if known, err = client.lookupLibretro(ctx, system, query); err == nil && known == nil {
+			if known, err = client.lookupSerial(ctx, system, query.Serial); known != nil {
+				entry = known
+				match, err = client.lookupHasheous(ctx, rom.ScrapeQuery{SHA1: known.sha1})
+			}
+		}
+	}
 	hasheousCover := ""
 	if err != nil {
 		failures.add(err)
@@ -203,18 +229,20 @@ func (client *Client) Scrape(ctx context.Context, query rom.ScrapeQuery) (*rom.S
 		platform = result.Platform
 	}
 	system, known := libretroSystems[platform]
-	var entry *datEntry
-	if known {
+	if known && entry == nil {
 		if entry, err = client.lookupLibretro(ctx, system, query); err != nil {
 			failures.add(err)
-		} else if entry != nil {
-			matched = true
-			if result.Source == "" {
-				result.Source = SourceLibretro
-				result.Title = canonicalTitle(entry.name)
-			}
-			result.Region = entry.region
 		}
+	} else if platform != query.Platform {
+		entry = nil // the serial's game is of another system than the one to take images from
+	}
+	if entry != nil {
+		matched = true
+		if result.Source == "" {
+			result.Source = SourceLibretro
+			result.Title = canonicalTitle(entry.name)
+		}
+		result.Region = entry.region
 	}
 
 	var fetches sync.WaitGroup
@@ -260,6 +288,9 @@ func (client *Client) Scrape(ctx context.Context, query rom.ScrapeQuery) (*rom.S
 			return nil, fault.UpstreamUnavailable("metadata services are unavailable, try again later", errors.Join(errs...))
 		}
 		return nil, nil
+	}
+	if errs := failures.all(); len(result.Cover) == 0 && len(errs) > 0 {
+		result.CoverFailed = errors.Join(errs...)
 	}
 	return result, nil
 }
@@ -339,11 +370,29 @@ type datEntry struct {
 	name   string
 	region string
 	genre  string
+	serial string
+	// sha1 is that of the game's first file.
+	sha1 string
 }
 
 type datIndex struct {
 	bySHA1 map[string]datEntry
 	byCRC  map[string]datEntry
+	// bySerial finds a disc's game by rom.SerialKey of its serial. A serial of games with
+	// different titles has an entry without a name.
+	bySerial map[string]datEntry
+}
+
+// lookupSerial finds the game a disc's serial belongs to; nil when that is not one title.
+func (client *Client) lookupSerial(ctx context.Context, system libretroSystem, serial string) (*datEntry, error) {
+	index, err := client.datIndex(ctx, system.database, false)
+	if err != nil {
+		return nil, err
+	}
+	if entry, ok := index.bySerial[romdomain.SerialKey(serial)]; ok && entry.name != "" {
+		return &entry, nil
+	}
+	return nil, nil
 }
 
 func (client *Client) lookupLibretro(ctx context.Context, system libretroSystem, query rom.ScrapeQuery) (*datEntry, error) {
@@ -451,7 +500,7 @@ func (client *Client) loadDAT(ctx context.Context, database string, optional boo
 }
 
 func emptyDATIndex() *datIndex {
-	return &datIndex{bySHA1: map[string]datEntry{}, byCRC: map[string]datEntry{}}
+	return &datIndex{bySHA1: map[string]datEntry{}, byCRC: map[string]datEntry{}, bySerial: map[string]datEntry{}}
 }
 
 func (client *Client) downloadDAT(ctx context.Context, database string, optional bool) (*datIndex, error) {
@@ -468,7 +517,7 @@ func (client *Client) downloadDAT(ctx context.Context, database string, optional
 // parseDAT reads clrmamepro DAT files, mapping each ROM's SHA1 and CRC to its game. Genre
 // databases name games in a comment instead of a name.
 func parseDAT(reader io.Reader) (*datIndex, error) {
-	index := &datIndex{bySHA1: make(map[string]datEntry), byCRC: make(map[string]datEntry)}
+	index := emptyDATIndex()
 	scanner := bufio.NewScanner(reader)
 	scanner.Buffer(make([]byte, 64<<10), 1<<20)
 	var current datEntry
@@ -485,8 +534,18 @@ func parseDAT(reader io.Reader) (*datIndex, error) {
 			current.region = datString(strings.TrimPrefix(line, "region "))
 		case strings.HasPrefix(line, "genre "):
 			current.genre = datString(strings.TrimPrefix(line, "genre "))
+		case strings.HasPrefix(line, "serial "):
+			current.serial = datString(strings.TrimPrefix(line, "serial "))
 		case strings.HasPrefix(line, "rom (") && current.name != "":
 			if match := datSHA1.FindStringSubmatch(line); match != nil {
+				if key := romdomain.SerialKey(current.serial); key != "" && current.sha1 == "" {
+					current.sha1 = strings.ToLower(match[1])
+					if other, taken := index.bySerial[key]; !taken {
+						index.bySerial[key] = current
+					} else if canonicalTitle(other.name) != canonicalTitle(current.name) {
+						index.bySerial[key] = datEntry{}
+					}
+				}
 				index.bySHA1[strings.ToUpper(match[1])] = current
 			}
 			if match := datCRC.FindStringSubmatch(line); match != nil {
@@ -528,16 +587,56 @@ func escapePath(path string) string {
 	return strings.Join(segments, "/")
 }
 
+// maxLinkBytes is more than any link to an image is long, and less than any image.
+const maxLinkBytes = 300
+
 func (client *Client) fetchImage(ctx context.Context, target string) ([]byte, error) {
 	body, err := client.get(ctx, target, maxImageBytes)
 	if err != nil {
 		return nil, err
+	}
+	// libretro keeps images several games share once, as links, which arrive as the name of the
+	// file they point to.
+	if name := strings.TrimSpace(string(body[:min(len(body), maxLinkBytes)])); len(body) < maxLinkBytes && strings.HasSuffix(name, ".png") && !strings.ContainsAny(name, "/\\\n") {
+		if body, err = client.get(ctx, target[:strings.LastIndexByte(target, '/')+1]+url.PathEscape(name), maxImageBytes); err != nil {
+			return nil, err
+		}
 	}
 	switch http.DetectContentType(body) {
 	case "image/png", "image/jpeg", "image/webp":
 		return body, nil
 	default:
 		return nil, errUpstreamNoHit
+	}
+}
+
+const (
+	defaultBusyWait = 2 * time.Second
+	// maxBusyWait is the longest wait before asking a busy service again, and busyRetries how
+	// often it is asked again. A job that still fails is retried later.
+	maxBusyWait = 15 * time.Second
+	busyRetries = 3
+)
+
+// do sends request, waiting and asking again when the service answers that there were too many.
+func (client *Client) do(request *http.Request) (*http.Response, error) {
+	wait := client.busyWait
+	for attempt := 0; ; attempt++ {
+		response, err := client.http.Do(request)
+		if err != nil || response.StatusCode != http.StatusTooManyRequests || attempt == busyRetries {
+			return response, err
+		}
+		response.Body.Close()
+		pause := wait
+		if seconds, err := strconv.Atoi(response.Header.Get("Retry-After")); err == nil && seconds >= 0 {
+			pause = time.Duration(min(seconds, int(maxBusyWait/time.Second))) * time.Second
+		}
+		select {
+		case <-time.After(pause):
+		case <-request.Context().Done():
+			return nil, request.Context().Err()
+		}
+		wait = min(wait*2, maxBusyWait)
 	}
 }
 
@@ -554,7 +653,7 @@ func (client *Client) getConditional(ctx context.Context, target, etag string, l
 	if etag != "" {
 		request.Header.Set("If-None-Match", etag)
 	}
-	response, err := client.http.Do(request)
+	response, err := client.do(request)
 	if err != nil {
 		return nil, "", err
 	}
@@ -584,7 +683,7 @@ func (client *Client) get(ctx context.Context, target string, limit int64) ([]by
 		return nil, err
 	}
 	request.Header.Set("User-Agent", userAgent)
-	response, err := client.http.Do(request)
+	response, err := client.do(request)
 	if err != nil {
 		return nil, err
 	}

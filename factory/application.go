@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 
@@ -65,8 +66,8 @@ func assembleApplication(ctx context.Context, settings config.Config, logger *sl
 	if err := seedAdmin(ctx, repositories, hasher, settings.AdminEmail, settings.AdminPassword); err != nil {
 		return fail(err)
 	}
-	identifyNotifier, scrapeNotifier := jobs.NewNotifier(), jobs.NewNotifier()
-	queue := jobs.NewNotifyingQueue(repositories, identifyNotifier, scrapeNotifier)
+	identifyNotifier, scrapeNotifier, checkNotifier := jobs.NewNotifier(), jobs.NewNotifier(), jobs.NewNotifier()
+	queue := jobs.NewNotifyingQueue(repositories, identifyNotifier, scrapeNotifier, checkNotifier)
 	services := NewServices(settings, repositories, queue, storage, hasher, tokens, logger)
 	// Volumes going offline or coming back are recorded from now on; those already offline are
 	// recorded once, so a webhook hears of a share that was not mounted at startup.
@@ -76,7 +77,7 @@ func assembleApplication(ctx context.Context, settings config.Config, logger *sl
 			appstorage.RecordHealth(services.Audit)(ctx, status.Volume, status.Health)
 		}
 	}
-	pools := newJobPools(settings, queue, services, identifyNotifier, scrapeNotifier)
+	pools := newJobPools(settings, queue, services, identifyNotifier, scrapeNotifier, checkNotifier)
 	router, err := NewRouter(settings, services, logger)
 	if err != nil {
 		return fail(err)
@@ -142,15 +143,16 @@ func seedAdmin(ctx context.Context, users authfeature.UserRepository, hasher aut
 	})
 }
 
-// newJobPools splits the workers so scraping, which waits on remote services, never delays
-// identifying new uploads: one pool takes every job except scrapes, the other only scrapes.
+// newJobPools splits the workers so nothing delays identifying new uploads: scraping, which waits
+// on remote services, and checking stored files, which reads whole discs, have pools of their own.
 // A zero scrape worker count (settings not loaded through config.Load) still runs one.
-func newJobPools(settings config.Config, queue jobs.Enqueuer, services *Services, identifyNotifier, scrapeNotifier *jobs.Notifier) []jobs.Pool {
+func newJobPools(settings config.Config, queue jobs.Enqueuer, services *Services, identifyNotifier, scrapeNotifier, checkNotifier *jobs.Notifier) []jobs.Pool {
 	if services.Identifier != nil && services.Verifier != nil {
 		services.Identifier.AfterIdentify(jobs.CheckAfterIdentify(queue, services.Verifier))
 	}
 	handlers := jobs.WithVerification(jobs.ROMPipeline(services.Identifier, queue, services.ROMs), fileChecks{services.Verifier, services.Discs})
 	scrapes := jobsdomain.KindFilter{Kinds: []string{jobsdomain.KindScrapeROM, jobsdomain.KindRescrapeROM}}
+	checks := jobsdomain.KindFilter{Kinds: []string{jobsdomain.KindVerifyROM}}
 	var failed func(context.Context, jobsdomain.Job, uint8, string)
 	if services.Audit != nil {
 		failed = jobs.RecordFailures(services.Audit, services.JobSubjects)
@@ -158,8 +160,9 @@ func newJobPools(settings config.Config, queue jobs.Enqueuer, services *Services
 	return []jobs.Pool{
 		{
 			Name: "identify", Workers: settings.WorkerCount, Handlers: handlers, Notifier: identifyNotifier,
-			Kinds: jobsdomain.KindFilter{Kinds: scrapes.Kinds, Exclude: true}, OnDeadLetter: failed,
+			Kinds: jobsdomain.KindFilter{Kinds: slices.Concat(scrapes.Kinds, checks.Kinds), Exclude: true}, OnDeadLetter: failed,
 		},
 		{Name: "scrape", Workers: max(settings.ScrapeWorkerCount, 1), Handlers: handlers, Notifier: scrapeNotifier, Kinds: scrapes, OnDeadLetter: failed},
+		{Name: "check", Workers: 1, Handlers: handlers, Notifier: checkNotifier, Kinds: checks, OnDeadLetter: failed},
 	}
 }
