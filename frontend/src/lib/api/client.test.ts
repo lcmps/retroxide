@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('$app/env', () => ({ browser: true }));
 
-import { createDownloadLink, getRom, hasStoredSession, logoutSession, mergeRom, persistStoredSession, removeDisc, reorderDiscs, requestCompression, splitDisc, uploadRom } from './client';
+import { createDownloadLink, getRom, hasStoredSession, logoutSession, mergeRom, persistStoredSession, removeDisc, reorderDiscs, requestChdRepair, requestCompression, splitDisc, uploadRom } from './client';
 
 function jsonResponse(payload: unknown, status = 200): Response {
 	return new Response(JSON.stringify(payload), {
@@ -205,6 +205,16 @@ describe('proactive session refresh', () => {
 		await requestCompression('rom-1', 3);
 
 		expect(fetchMock.mock.calls.map(([input]) => String(input))).toEqual(['/api/v1/rom/rom-1/compress', '/api/v1/rom/rom-1/compress?disc=3']);
+	});
+	it('asks for a CHD repair, naming the disc only when given', async () => {
+		persistStoredSession({ access_token: 'access', refresh_token: 'refresh', token_type: 'Bearer', expires_in: 900 });
+		const fetchMock = vi.fn<typeof fetch>(async () => jsonResponse({}));
+		vi.stubGlobal('fetch', fetchMock);
+
+		await requestChdRepair('rom-1');
+		await requestChdRepair('rom-1', 2);
+
+		expect(fetchMock.mock.calls.map(([input]) => String(input))).toEqual(['/api/v1/rom/rom-1/repair', '/api/v1/rom/rom-1/repair?disc=2']);
 	});
 	describe('disc management', () => {
 		function stubDiscRequests() {

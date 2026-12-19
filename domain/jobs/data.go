@@ -37,6 +37,8 @@ const (
 	KindScrapeROM = "scrape_rom"
 	// KindVerifyROM checks a ROM file against its platform's DAT of known good dumps.
 	KindVerifyROM = "verify_rom"
+	// KindRepairCHD corrects the hashes stored in a CHD.
+	KindRepairCHD = "repair_chd"
 )
 
 // KindFilter selects which job kinds a claim may return: those listed, or with Exclude, all

@@ -19,6 +19,8 @@ type Repository interface {
 	FindDiscTracks(ctx context.Context, romFileID string) ([]romdomain.DiscTrack, error)
 	// FindROMFilesByIDs returns the stored files with the given IDs, keyed by ID.
 	FindROMFilesByIDs(ctx context.Context, ids []string) (map[string]romdomain.ROMFile, error)
+	// SetCHDCheck records how a CHD compares with the hashes stored in it.
+	SetCHDCheck(ctx context.Context, romFileID string, check romdomain.CHDCheck) error
 	// FindDiscTracksByFileIDs returns each file's tracks in order, keyed by file ID.
 	FindDiscTracksByFileIDs(ctx context.Context, ids []string) (map[string][]romdomain.DiscTrack, error)
 	// SetCoverThumbnail records a ROM's cover thumbnail, unless its cover has changed since.
@@ -196,6 +198,9 @@ type ScrapeQuery struct {
 	SHA1     string
 	CRC32    string
 	MD5      string
+	// Serial is the product code read from a disc itself, if any: it identifies the game of a
+	// disc whose hashes nobody lists.
+	Serial string
 }
 
 // ScrapeResult leaves fields empty when the source had no value; images are validated PNG, JPEG, or WebP bytes.
@@ -212,6 +217,9 @@ type ScrapeResult struct {
 	Cover       []byte
 	TitleScreen []byte
 	Screenshot  []byte
+	// CoverFailed says why there is no cover when a service failed, rather than has none, so
+	// asking again later may find one.
+	CoverFailed error
 }
 
 // Scraper returns nil, nil when no source recognizes the ROM.
@@ -231,6 +239,9 @@ type API interface {
 	// RequestCompression asks for a disc kept as tracks to be compressed to CHD; disc 0 asks for
 	// every disc of a title that can be.
 	RequestCompression(ctx context.Context, requester identity.Requester, romID string, disc int) (ROMDetailDTO, error)
+	// RequestCHDRepair asks for the hashes stored in a CHD that does not match them to be
+	// corrected; disc 0 is the only disc of a title.
+	RequestCHDRepair(ctx context.Context, requester identity.Requester, romID string, disc int) (ROMDetailDTO, error)
 	// DownloadFilename returns the name an accessible ROM is downloaded as.
 	DownloadFilename(ctx context.Context, requester identity.Requester, romID string, format DownloadFormat, disc int) (string, error)
 	UploadCover(context.Context, identity.Requester, string, []byte) (ROMDetailDTO, error)

@@ -8,6 +8,8 @@ package chd
 import (
 	"bytes"
 	"context"
+	"crypto/sha1"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -80,6 +82,24 @@ func (reader *Reader) Verify(ctx context.Context, workers int) (chdman.VerifySta
 		return chdman.VerifyMismatch, nil
 	}
 	return result.Status, readError(err)
+}
+
+// hashOffset is where a CHD's header stores the SHA-1 of its content, followed by that of the
+// content and metadata together.
+const hashOffset = 64
+
+// CorrectHashes returns the hashes the CHD should store, as they are laid out in its header, and
+// their offset there. It reads the whole CHD, which must be readable and store hashes.
+func (reader *Reader) CorrectHashes(ctx context.Context, workers int) ([]byte, int64, error) {
+	result, err := reader.image.Verify(ctx, chdman.VerifyOptions{Workers: workers})
+	if err != nil && !errors.Is(err, chdman.ErrHashMismatch) {
+		return nil, 0, readError(err)
+	}
+	hashes, err := hex.DecodeString(result.ActualRawSHA1 + result.ActualSHA1)
+	if err != nil || len(hashes) != 2*sha1.Size {
+		return nil, 0, fmt.Errorf("%w: it stores no hashes", ErrUnsupported)
+	}
+	return hashes, hashOffset, nil
 }
 
 // metadata returns the data of every metadata entry with tag, in order.

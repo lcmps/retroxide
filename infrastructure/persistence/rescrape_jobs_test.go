@@ -96,9 +96,49 @@ func TestDescribeJobSubject(t *testing.T) {
 		// Not identified yet: the file is all there is to name it by.
 		{jobsdomain.Payload{UploadID: "upload-processing"}, "", "game.nes"},
 		{jobsdomain.Payload{UploadID: "gone"}, "", ""},
+		// Checking a stored file names only the file.
+		{jobsdomain.Payload{ROMFileID: rom.ROMFileID}, rom.ID, "Game"},
+		{jobsdomain.Payload{UploadID: "gone", ROMFileID: rom.ROMFileID}, rom.ID, "Game"},
 	} {
 		if romID, name := repositories.DescribeJobSubject(ctx, test.payload); romID != test.romID || name != test.name {
 			t.Errorf("%+v: %q %q, want %q %q", test.payload, romID, name, test.romID, test.name)
+		}
+	}
+}
+
+// Checks of stored files carry neither an upload nor a ROM, and are listed by the ROM using the
+// file, however many jobs are about the same one.
+func TestChecksOfStoredFilesAreListedByTheirROM(t *testing.T) {
+	repositories, ctx := openTestRepositories(t)
+	rom, _ := seedDeleteROM(t, repositories, storage.New(t.TempDir()))
+	if err := repositories.DB.Exec("DELETE FROM job_queue").Error; err != nil {
+		t.Fatal(err)
+	}
+	check := jobsdomain.Payload{Kind: jobsdomain.KindVerifyROM, ROMFileID: rom.ROMFileID}
+	for _, payload := range []jobsdomain.Payload{check, check, {Kind: jobsdomain.KindVerifyROM, ROMFileID: "rf-gone"}} {
+		if err := repositories.Enqueue(ctx, payload); err != nil {
+			t.Fatal(err)
+		}
+	}
+	failed := JobDeadLetterModel{Kind: jobsdomain.KindVerifyROM, ROMFileID: rom.ROMFileID, Reason: "x", DeadLetteredAt: sqlTimestamp(time.Now())}
+	if err := repositories.DB.Create(&failed).Error; err != nil {
+		t.Fatal(err)
+	}
+	queued, err := repositories.ListQueueItems(ctx, jobsdomain.StateQueued, jobsdomain.KindFilter{}, time.Now(), testClaimTimeout, 10, nil)
+	if err != nil || len(queued.Items) != 3 {
+		t.Fatalf("queued = %+v, %v", queued, err)
+	}
+	dead, err := repositories.ListDeadLetterItems(ctx, jobsdomain.KindFilter{Kinds: []string{jobsdomain.KindVerifyROM}}, 10, nil)
+	if err != nil || len(dead.Items) != 1 {
+		t.Fatalf("failed = %+v, %v", dead, err)
+	}
+	for index, item := range append(queued.Items, dead.Items...) {
+		want := "Game"
+		if index == 2 {
+			want = ""
+		}
+		if item.ROMTitle != want || (item.ROMID == rom.ID) != (want != "") {
+			t.Errorf("item %d = %+v, want title %q", index, item, want)
 		}
 	}
 }

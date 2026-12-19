@@ -32,6 +32,7 @@ type Service struct {
 	verifications  Verifications
 	datCheck       func(ctx context.Context, romFileID string) error
 	queueCHDCheck  func(ctx context.Context, romFileID string)
+	queueCHDRepair func(ctx context.Context, romFileID string) error
 }
 
 // Verifications reads the last checks of files against their platform's DAT.
@@ -644,7 +645,7 @@ func (service *Service) scrape(ctx context.Context, requester identity.Requester
 	if romFile == nil {
 		return ROMDetailDTO{}, fault.Internal(fmt.Errorf("rom_file %s not found", rom.ROMFileID))
 	}
-	query := ScrapeQuery{Platform: rom.Identity.Platform, SHA1: romFile.Hash.SHA1, CRC32: romFile.Hash.CRC32, MD5: romFile.Hash.MD5}
+	query := ScrapeQuery{Platform: rom.Identity.Platform, SHA1: romFile.Hash.SHA1, CRC32: romFile.Hash.CRC32, MD5: romFile.Hash.MD5, Serial: romFile.DiscSerial}
 	// Disc databases list track files, so a disc is looked up by its primary track.
 	tracks, err := service.repository.FindDiscTracks(ctx, romFile.ID)
 	if err != nil {
@@ -702,6 +703,10 @@ func (service *Service) scrape(ctx context.Context, requester identity.Requester
 	}
 	if err := service.repository.UpdateROM(ctx, *rom); err != nil {
 		return ROMDetailDTO{}, err
+	}
+	if identity.CoverArtPath == nil && result.CoverFailed != nil {
+		// What was found is saved; failing makes a background job try again for the cover.
+		return ROMDetailDTO{}, fault.UpstreamUnavailable("the details were saved, but the cover could not be downloaded; try again later", result.CoverFailed)
 	}
 	return service.detail(ctx, requester, *rom)
 }

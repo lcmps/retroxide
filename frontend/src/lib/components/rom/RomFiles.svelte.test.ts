@@ -1,5 +1,5 @@
 import { render, screen, within } from '@testing-library/svelte';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { RomDiscEntry } from '#lib/api/types.js';
 import RomFiles from './RomFiles.svelte';
 
@@ -39,6 +39,23 @@ describe('RomFiles', () => {
 		expect(warnings).toHaveLength(1);
 		expect(warnings[0].textContent).toContain('Disc 2');
 		expect(warnings[0].textContent).toContain('damaged');
+	});
+
+	it('offers to correct a wrong hash, and nothing while that runs or for a damaged CHD', async () => {
+		const onrepair = vi.fn();
+		const mismatch = file(1, 'Game.chd', 1, { chd_check: 'mismatch' });
+		const { rerender } = render(RomFiles, { files: [mismatch], onrepair });
+		expect(screen.getByRole('status').textContent).toContain('could not be confirmed');
+		screen.getByRole('button', { name: 'Correct the hash' }).click();
+		expect(onrepair).toHaveBeenCalledWith(mismatch);
+
+		await rerender({ files: [{ ...mismatch, verification: { status: 'verified', flags: [] } }] });
+		expect(screen.getByRole('status').textContent).toContain('known good dump. It is safe');
+		for (const chd_check of ['repairing', 'damaged'] as const) {
+			await rerender({ files: [{ ...mismatch, chd_check }] });
+			expect(screen.getByRole('status')).toBeTruthy();
+			expect(screen.queryByRole('button')).toBeNull();
+		}
 	});
 
 	it('lists every disc of a title with its own format and size, and the total', () => {

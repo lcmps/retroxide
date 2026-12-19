@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ActionButton from '#lib/components/ActionButton.svelte';
 	import type { RomDiscEntry } from '#lib/api/types.js';
 	import { formatBytes } from '#lib/helpers/format.js';
 	import { useTranslate } from '#lib/i18n/helpers.js';
@@ -6,7 +7,16 @@
 	import { fileFormat, totalSize } from '#lib/rom/files.js';
 
 	/** Every file of the ROM: one for most ROMs, one per disc for a title of several. */
-	let { files, selected }: { files: RomDiscEntry[]; selected?: number } = $props();
+	type Props = {
+		files: RomDiscEntry[];
+		selected?: number;
+		/** Corrects the hash stored in a CHD; without it, no fix is offered. */
+		onrepair?: (file: RomDiscEntry) => void;
+		/** Holds the fix while something else changes the ROM. */
+		busy?: boolean;
+	};
+
+	let { files, selected, onrepair, busy = false }: Props = $props();
 
 	const t = useTranslate(i18n);
 	const id = $props.id();
@@ -52,13 +62,26 @@
 		{/if}
 	</table>
 	{#each files as file (file.rom_file_id || file.number)}
-		{#if file.chd_check === 'damaged' || file.chd_check === 'mismatch'}
-			<p class="warning" role="status">
-				{#if multi}<strong>{t('rom.discs.item', 'Disc {number}', { number: file.number })}:</strong>{/if}
-				{file.chd_check === 'damaged'
-					? t('rom.files.chdDamaged', 'This CHD is damaged and cannot be read whole. Replace it with a good copy.')
-					: t('rom.files.chdMismatch', 'This CHD does not match the hash stored in it, so it may be damaged. Compare it with another copy.')}
-			</p>
+		{#if file.chd_check === 'damaged' || file.chd_check === 'mismatch' || file.chd_check === 'repairing'}
+			<div class="check">
+				<p class="warning" class:warning--repairing={file.chd_check === 'repairing'} role="status">
+					{#if multi}<strong>{t('rom.discs.item', 'Disc {number}', { number: file.number })}:</strong>{/if}
+					{#if file.chd_check === 'damaged'}
+						{t('rom.files.chdDamaged', 'This CHD is damaged and cannot be read whole. Replace it with a good copy.')}
+					{:else if file.chd_check === 'repairing'}
+						{t('rom.files.chdRepairing', 'Correcting the hash stored in this CHD...')}
+					{:else if file.verification?.status === 'verified'}
+						{t('rom.files.chdWrongHash', 'The hash stored in this CHD is wrong, but the disc itself is a known good dump. It is safe to correct the hash.')}
+					{:else}
+						{t('rom.files.chdMismatch', 'This CHD does not match the hash stored in it. It can be read whole, so the hash is probably what is wrong, but the disc could not be confirmed as a known good dump. Correcting the hash does not change the disc.')}
+					{/if}
+				</p>
+				{#if file.chd_check === 'mismatch' && onrepair}
+					<ActionButton type="button" variant="secondary" disabled={busy} onclick={() => onrepair(file)}>
+						{t('rom.files.repair', 'Correct the hash')}
+					</ActionButton>
+				{/if}
+			</div>
 		{/if}
 	{/each}
 </div>
@@ -112,6 +135,16 @@
 		color: var(--pixel-danger-text);
 		font-size: 0.55rem;
 		line-height: 1.6;
+	}
+
+	.warning--repairing {
+		color: var(--pixel-muted);
+	}
+
+	.check {
+		display: grid;
+		justify-items: start;
+		gap: 0.6rem;
 	}
 
 	.name {
