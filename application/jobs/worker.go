@@ -166,6 +166,22 @@ func WithVerification(handlers Handlers, verifier ROMVerifier) Handlers {
 	return handlers
 }
 
+// CHDRepairer corrects the hashes stored in a CHD.
+type CHDRepairer interface {
+	RepairCHD(ctx context.Context, romFileID string) error
+}
+
+// WithCHDRepair adds the repair of CHDs to handlers.
+func WithCHDRepair(handlers Handlers, repairer CHDRepairer) Handlers {
+	handlers[jobsdomain.KindRepairCHD] = Handler{
+		Handle: func(ctx context.Context, payload jobsdomain.Payload) error {
+			return repairer.RepairCHD(ctx, payload.ROMFileID)
+		},
+		RetryBase: identifyRetryBase,
+	}
+	return handlers
+}
+
 func runWorker(ctx context.Context, queue Queue, pool Pool) {
 	idleWait := minIdleWait
 	for ctx.Err() == nil {

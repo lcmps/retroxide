@@ -14,7 +14,7 @@
   import RomFiles from '#lib/components/rom/RomFiles.svelte';
   import RomMedia from '#lib/components/rom/RomMedia.svelte';
   import SignedImage from '#lib/components/SignedImage.svelte';
-  import { requestCompression, uploadRomCover } from '#lib/api/client.js';
+  import { requestChdRepair, requestCompression, uploadRomCover } from '#lib/api/client.js';
   import DiscSwitcher from '#lib/components/rom/DiscSwitcher.svelte';
   import DiscManager from '#lib/components/rom/DiscManager.svelte';
   import { compressionOutcome, pickDisc, rememberRequested } from '#lib/rom/discs.js';
@@ -212,6 +212,49 @@
     }
   }
 
+  const repairing = $derived(discs.filter((entry) => entry.chd_check === 'repairing').map((entry) => entry.rom_file_id));
+  let repairRequesting = $state(false);
+
+  async function repairDisc(file: RomDiscEntry): Promise<void> {
+    if (!rom) return;
+    const romId = rom.rom_id;
+    repairRequesting = true;
+    message = '';
+    try {
+      const updated = await requestChdRepair(romId, multiDisc ? file.number : undefined);
+      if (romId !== data.romId) return;
+      rom = updated;
+    } catch (error) {
+      if (romId !== data.romId) return;
+      message = getErrorMessage(error, 'rom.errors.repair', 'Failed to start correcting the CHD', t);
+    } finally {
+      if (romId === data.romId) repairRequesting = false;
+    }
+  }
+
+  // While a CHD is being corrected, refresh until it is done, so the page shows the result.
+  $effect(() => {
+    if (!repairing.length) return;
+    const romId = data.romId;
+    const timer = setInterval(async () => {
+      const waiting = repairing;
+      try {
+        const updated = await getRom(romId);
+        if (romId !== data.romId || !waiting.length) return;
+        const finished = discEntries(updated).filter((entry) => waiting.includes(entry.rom_file_id) && entry.chd_check !== 'repairing');
+        rom = updated;
+        if (finished.length) {
+          message = finished.every((entry) => entry.chd_check === 'ok')
+            ? t('rom.messages.repaired', 'The hash stored in the CHD was corrected.')
+            : t('rom.messages.repairFailed', 'The CHD could not be corrected; it is kept as it was. The jobs page says why.');
+        }
+      } catch {
+        // Try again on the next round.
+      }
+    }, 2000);
+    return () => clearInterval(timer);
+  });
+
   async function downloadCurrentRom(format?: DownloadFormat, disc?: number): Promise<void> {
     if (!rom) {
       return;
@@ -319,6 +362,7 @@
       editing = false;
       deleteOpen = false;
       compressing = false;
+      repairRequesting = false;
       scraping = false;
       deleting = false;
       uploadingCover = false;
@@ -455,7 +499,7 @@
           {#if rom.description}<p class="rom-description">{rom.description}</p>{/if}
           <!-- Every ROM shows its files' formats and sizes; a title of several discs lists each disc. -->
           <RomMedia title={rom.title} titleScreenUrl={rom.title_screen_url} screenshotUrl={rom.screenshot_url} />
-          {#if discs.length}<RomFiles files={discs} selected={current?.number} />{/if}
+          {#if discs.length}<RomFiles files={discs} selected={current?.number} onrepair={repairDisc} busy={repairRequesting || deleting || discBusy || anyRequested} />{/if}
           {#if currentDisc && currentDisc.format !== 'iso'}<DiscTracks disc={currentDisc} />{/if}
         {/if}
       </div>

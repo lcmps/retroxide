@@ -120,6 +120,8 @@ const (
 	CHDCheckOK CHDCheck = "ok"
 	// CHDCheckMismatch is a CHD whose content can be read but is not what it was made from.
 	CHDCheckMismatch CHDCheck = "mismatch"
+	// CHDCheckRepairing is such a CHD while the hashes stored in it are being corrected.
+	CHDCheckRepairing CHDCheck = "repairing"
 	// CHDCheckDamaged is a CHD that cannot be read whole.
 	CHDCheckDamaged CHDCheck = "damaged"
 	// CHDCheckUnavailable is a CHD without a hash, as uncompressed ones are, or of a kind that

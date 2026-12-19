@@ -187,6 +187,12 @@ export function requestCompression(romId: string, disc?: number): Promise<RomDet
   return requestJson<RomDetail>(`/rom/${encodeURIComponent(romId)}/compress${query}`, { method: 'POST', withAuth: true });
 }
 
+/** Asks for the hashes stored in a CHD that does not match them to be corrected, in the background. */
+export function requestChdRepair(romId: string, disc?: number): Promise<RomDetail> {
+  const query = disc ? `?disc=${disc}` : '';
+  return requestJson<RomDetail>(`/rom/${encodeURIComponent(romId)}/repair${query}`, { method: 'POST', withAuth: true });
+}
+
 /** Moves every disc of the source ROM onto this one and deletes the source. */
 export function mergeRom(romId: string, sourceRomId: string): Promise<RomDetail> {
   return requestJson<RomDetail>(`/rom/${encodeURIComponent(romId)}/merge`, {
