@@ -7,6 +7,7 @@ import (
 	"time"
 
 	datdomain "github.com/lcmps/retroxide/domain/dat"
+	romdomain "github.com/lcmps/retroxide/domain/rom"
 )
 
 // File is an imported, or importing, DAT.
@@ -28,7 +29,13 @@ type File struct {
 	CreatedBy  string
 	ImportedAt *time.Time
 	UpdatedAt  time.Time
+	// Reader is the ReaderVersion the DAT was imported with.
+	Reader int
 }
+
+// ReaderVersion is raised when importing keeps more of a DAT than before, so libretro's DATs
+// imported earlier are read again. Version 1 keeps serials.
+const ReaderVersion = 1
 
 // ImportGame is a game to store with its files. ID is set once it is stored; a game whose name
 // was stored earlier in the same import carries that game's ID, and only its files are added.
@@ -78,6 +85,8 @@ type VerifiableFile struct {
 	HeaderlessSHA1  string
 	HeaderlessCRC32 string
 	Tracks          []Track
+	// Serial is the serial read from the disc itself; nil until it was looked for.
+	Serial *romdomain.DiscSerial
 	// The last result, to tell whether it changed.
 	Status datdomain.Status
 	Game   string
@@ -106,6 +115,8 @@ type Verification struct {
 	// HeaderlessSHA1 and HeaderlessCRC32 are stored when not empty.
 	HeaderlessSHA1  string
 	HeaderlessCRC32 string
+	// Serial is stored when not nil; the zero serial records that the disc has none.
+	Serial *romdomain.DiscSerial
 }
 
 // Repository stores DATs and verification results.
@@ -139,12 +150,17 @@ type Repository interface {
 
 	FindEntriesBySHA1(ctx context.Context, fileID int64, sha1s []string) ([]Match, error)
 	FindEntriesByCRC(ctx context.Context, fileID int64, crc32 string, size int64) ([]Match, error)
+	// FindGamesBySerial finds the games with a serial, reduced by rom.SerialKey.
+	FindGamesBySerial(ctx context.Context, fileID int64, serial string) ([]Match, error)
 	// GameEntries lists a game's files.
 	GameEntries(ctx context.Context, gameID int64) ([]datdomain.Entry, error)
 	// IdentifyROMFromDAT names a ROM after its DAT game: its platform, title and, when known, its
 	// region, marking it identified by the DAT. Only a ROM still identified by its filename
 	// changes, so an edit or a metadata fetch made meanwhile is kept; it reports whether it did.
 	IdentifyROMFromDAT(ctx context.Context, romID string, identity DATIdentity) (bool, error)
+	// MoveGuessedROM moves a ROM still identified by its filename to platform, leaving it named
+	// as it is; it reports whether the ROM changed.
+	MoveGuessedROM(ctx context.Context, romID, platform string) (bool, error)
 	// ROMFileIDs lists the files of a ROM: one, or one per disc.
 	ROMFileIDs(ctx context.Context, romID string) ([]string, error)
 

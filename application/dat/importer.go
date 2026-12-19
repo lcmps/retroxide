@@ -261,7 +261,7 @@ func (importer *Importer) fetch(ctx context.Context, platform string, active *Fi
 		importer.logger.WarnContext(ctx, "could not read a downloaded DAT", "platform", platform, "error", err)
 		return false
 	}
-	if active != nil && active.SHA256 == digest {
+	if active != nil && active.SHA256 == digest && active.Reader >= ReaderVersion {
 		if err := importer.repository.TouchDATFile(ctx, active.ID); err != nil {
 			importer.logger.WarnContext(ctx, "could not note a DAT is current", "platform", platform, "error", err)
 		}
@@ -269,7 +269,7 @@ func (importer *Importer) fetch(ctx context.Context, platform string, active *Fi
 	}
 	kind := importer.remote.Kind(platform)
 	file, err := importer.repository.CreateDATFile(ctx, File{
-		Platform: platform, Source: datdomain.SourceLibretro, Kind: kind, Name: platform, SHA256: digest, Tracks: tracksFor(datdomain.SourceLibretro, kind),
+		Platform: platform, Source: datdomain.SourceLibretro, Kind: kind, Name: platform, SHA256: digest, Tracks: tracksFor(datdomain.SourceLibretro, kind), Reader: ReaderVersion,
 	})
 	if err != nil {
 		importer.logger.WarnContext(ctx, "could not start a DAT import", "platform", platform, "error", err)
@@ -350,6 +350,7 @@ func (importer *Importer) load(ctx context.Context, file *File, path string) err
 		// A game listed again further on gets its files added to the one stored.
 		if index, ok := inBatch[game.Name]; ok {
 			batch[index].Entries = append(batch[index].Entries, entries...)
+			batch[index].Game.Serials = append(batch[index].Game.Serials, game.Serials...)
 		} else {
 			id := stored[game.Name]
 			if id == 0 {

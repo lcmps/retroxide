@@ -491,6 +491,10 @@
           <ActionButton type="button" onclick={compressCurrentRom} disabled={compressing || deleting || discBusy || currentDisc.compression_requested} aria-busy={currentDisc.compression_requested} title={t('rom.actions.compressHint', 'Compress the disc to CHD in the background; its uploaded files can still be downloaded exactly as they are')}>
             {currentDisc.compression_requested ? t('rom.actions.compressing', 'Compressing to CHD...') : t('rom.actions.compress', 'Compress to CHD')}
           </ActionButton>
+        {:else if currentDisc?.can_recompress}
+          <ActionButton type="button" onclick={compressCurrentRom} disabled={compressing || deleting || discBusy} title={t('rom.actions.recompressHint', 'This CHD was made with faster but weaker compression. Compressing it again saves space without changing the game, but slow devices may take longer to read it')}>
+            {t('rom.actions.recompress', 'Recompress CHD')}
+          </ActionButton>
         {/if}
         <ActionButton type="button" onclick={scrapeCurrentRom} disabled={scraping || deleting || uploadingCover || discBusy} aria-busy={scraping} title={t('rom.actions.scrapeHint', 'Fetch the title, details, and artwork from online game databases')}>
           {scraping ? t('rom.actions.scraping', 'Scraping...') : t('rom.actions.scrape', 'Scrape')}

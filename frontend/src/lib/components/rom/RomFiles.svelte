@@ -11,6 +11,7 @@
 	const t = useTranslate(i18n);
 	const id = $props.id();
 	const multi = $derived(files.length > 1);
+	const hasSerial = $derived(files.some((file) => file.serial));
 </script>
 
 <div class="files">
@@ -22,6 +23,7 @@
 				<th scope="col">{t('rom.files.name', 'Name')}</th>
 				<th scope="col">{t('rom.files.format', 'Format')}</th>
 				<th scope="col">{t('rom.disc.size', 'Size')}</th>
+				{#if hasSerial}<th scope="col">{t('rom.files.serial', 'Serial')}</th>{/if}
 				<th scope="col">SHA-1</th>
 				<th scope="col">CRC32</th>
 			</tr>
@@ -33,6 +35,7 @@
 					<td class="name" data-label={t('rom.files.name', 'Name')}>{file.filename}</td>
 					<td data-label={t('rom.files.format', 'Format')}>{fileFormat(file) || '—'}</td>
 					<td data-label={t('rom.disc.size', 'Size')}>{formatBytes(file.size, i18n.locale)}</td>
+					{#if hasSerial}<td data-label={t('rom.files.serial', 'Serial')}>{file.serial ?? '—'}</td>{/if}
 					<td class="mono" data-label="SHA-1" title={`SHA-1 ${file.hash.sha1}\nMD5 ${file.hash.md5}\nSHA-256 ${file.hash.sha256}`}>{file.hash.sha1}</td>
 					<td class="mono" data-label="CRC32">{file.hash.crc32 ?? '—'}</td>
 				</tr>
@@ -43,11 +46,21 @@
 				<tr>
 					<th scope="row" colspan="3">{t('rom.files.total', 'Total')}</th>
 					<td data-label={t('rom.files.total', 'Total')}>{formatBytes(totalSize(files), i18n.locale)}</td>
-					<td colspan="2"></td>
+					<td colspan={hasSerial ? 3 : 2}></td>
 				</tr>
 			</tfoot>
 		{/if}
 	</table>
+	{#each files as file (file.rom_file_id || file.number)}
+		{#if file.chd_check === 'damaged' || file.chd_check === 'mismatch'}
+			<p class="warning" role="status">
+				{#if multi}<strong>{t('rom.discs.item', 'Disc {number}', { number: file.number })}:</strong>{/if}
+				{file.chd_check === 'damaged'
+					? t('rom.files.chdDamaged', 'This CHD is damaged and cannot be read whole. Replace it with a good copy.')
+					: t('rom.files.chdMismatch', 'This CHD does not match the hash stored in it, so it may be damaged. Compare it with another copy.')}
+			</p>
+		{/if}
+	{/each}
 </div>
 
 <style>
@@ -92,6 +105,13 @@
 	tfoot td,
 	tfoot th {
 		border-bottom: 0;
+	}
+
+	.warning {
+		margin: 0;
+		color: var(--pixel-danger-text);
+		font-size: 0.55rem;
+		line-height: 1.6;
 	}
 
 	.name {

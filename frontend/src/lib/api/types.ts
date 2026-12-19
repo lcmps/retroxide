@@ -148,6 +148,10 @@ export type RomDiscEntry = {
   filename: string;
   size: number;
   hash: RomHash;
+  /** The product code read from the disc itself, such as SLUS-20312. */
+  serial?: string;
+  /** How a CHD compares with the hashes stored in it; absent for other files and until checked. */
+  chd_check?: 'ok' | 'mismatch' | 'damaged' | 'unavailable';
   disc?: RomDisc | null;
   downloads?: DownloadOption[];
   /** This disc's own check against the DAT; absent until checked. */
@@ -267,6 +271,8 @@ export type RomDisc = {
   tracks: RomDiscTrack[];
   /** Whether the disc can be compressed to CHD now. */
   can_compress: boolean;
+  /** Whether this is a CHD made with weaker settings, which compressing again should make smaller. */
+  can_recompress?: boolean;
   /** Whether the disc is waiting to be, or being, compressed. */
   compression_requested: boolean;
   /** How far along compressing is; 100 while the result is checked, absent while waiting. */
@@ -364,6 +370,8 @@ export type Profile = {
   theme: UITheme | null;
   /** Whether library covers show the verification badge; servers before it leave it out. */
   cover_badges?: boolean;
+  /** The release the server is, such as v0.18.4, or "dev"; servers before it leave it out. */
+  server_version?: string;
 };
 
 /**

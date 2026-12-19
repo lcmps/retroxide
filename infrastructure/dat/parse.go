@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	datdomain "github.com/lcmps/retroxide/domain/dat"
+	romdomain "github.com/lcmps/retroxide/domain/rom"
 )
 
 const (
@@ -59,9 +60,18 @@ type counter struct {
 type pendingGame struct {
 	name, parent, region string
 	entries              []datdomain.Entry
+	serials              []string
 }
 
-func (counter *counter) add(name, parent, region string, entries []datdomain.Entry) error {
+// addSerial notes a product code of the game, written as the DAT does.
+func (game *pendingGame) addSerial(serial string) {
+	if key := romdomain.SerialKey(serial); key != "" && !slices.Contains(game.serials, key) {
+		game.serials = append(game.serials, key)
+	}
+}
+
+func (counter *counter) add(game pendingGame) error {
+	name, entries := game.name, game.entries
 	if name == "" {
 		return errors.New("the DAT has a game without a name")
 	}
@@ -85,14 +95,17 @@ func (counter *counter) add(name, parent, region string, entries []datdomain.Ent
 			}
 		}
 		if counter.pending.region == "" {
-			counter.pending.region = region
+			counter.pending.region = game.region
+		}
+		for _, serial := range game.serials {
+			counter.pending.addSerial(serial)
 		}
 		return nil
 	}
 	if err := counter.flush(); err != nil {
 		return err
 	}
-	counter.pending = &pendingGame{name: name, parent: parent, region: region, entries: entries}
+	counter.pending = &game
 	return nil
 }
 
@@ -103,7 +116,9 @@ func (counter *counter) flush() error {
 	pending := counter.pending
 	counter.pending = nil
 	counter.games++
-	return counter.visit(datdomain.NewGame(pending.name, pending.parent, pending.region, pending.entries), pending.entries)
+	game := datdomain.NewGame(pending.name, pending.parent, pending.region, pending.entries)
+	game.Serials = pending.serials
+	return counter.visit(game, pending.entries)
 }
 
 func (counter *counter) finish() error {

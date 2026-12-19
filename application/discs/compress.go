@@ -199,10 +199,12 @@ func (service *Service) CanCompressFile(ctx context.Context, romFile romdomain.R
 	return compressible
 }
 
-// ErrNotCompressible reports a file that is neither a disc kept as tracks nor an ISO image.
-var ErrNotCompressible = errors.New("discs: not a disc kept as separate tracks or an ISO image")
+// ErrNotCompressible reports a file that is neither a disc kept as tracks, an ISO image, nor a CHD
+// that can be compressed further.
+var ErrNotCompressible = errors.New("discs: not a disc kept as separate tracks, an ISO image, or a CHD made with weaker settings")
 
-// Compress turns a disc kept as tracks into a CD CHD, or an ISO image into a DVD CHD. The CHD
+// Compress turns a disc kept as tracks into a CD CHD, or an ISO image into a DVD CHD, and
+// compresses a CHD made with weaker settings again (see recompress). The CHD
 // replaces the tracks (or the ISO) only once reading it back gives every track's (or the ISO's)
 // exact hashes; the files it replaces are then left for the storage sweep to remove.
 func (service *Service) Compress(ctx context.Context, romFileID string) error {
@@ -215,6 +217,9 @@ func (service *Service) Compress(ctx context.Context, romFileID string) error {
 	}
 	if romFile != nil && romFile.Format == romdomain.FormatFile {
 		return service.compressISO(ctx, *romFile)
+	}
+	if romFile != nil && (romFile.Format == romdomain.FormatCHD || romFile.Format == romdomain.FormatDVD) {
+		return service.recompress(ctx, *romFile)
 	}
 	if romFile == nil || romFile.Format != romdomain.FormatTracks {
 		return ErrNotCompressible
@@ -286,20 +291,7 @@ func (service *Service) Compress(ctx context.Context, romFileID string) error {
 	if romdomain.DiscIdentity(readBack) != *romFile.DiscIdentity {
 		return fmt.Errorf("discs: the compressed CHD does not reproduce the tracks exactly; keeping them")
 	}
-	digest := service.hasher.NewDigest()
-	if _, err := io.Copy(digest, io.NewSectionReader(chd, 0, info.Size())); err != nil {
-		return err
-	}
-	hash, err := digest.Sum()
-	if err != nil {
-		return fault.Internal(err)
-	}
-	if existing, err := service.repository.FindROMFileBySHA256(ctx, hash.SHA256); err != nil {
-		return err
-	} else if existing != nil {
-		return fmt.Errorf("discs: the library already holds this CHD as %s", existing.ID)
-	}
-	key, err := service.storage.Adopt(ctx, output, hash.SHA256)
+	hash, key, err := service.adoptCHD(ctx, output, chd, info.Size())
 	if err != nil {
 		return err
 	}
@@ -382,20 +374,7 @@ func (service *Service) compressISO(ctx context.Context, romFile romdomain.ROMFi
 	if len(tracks) != 1 || tracks[0].Mode != want.Mode || tracks[0].Size != want.Size || !tracks[0].Hash.MatchesContent(want.Hash) {
 		return fmt.Errorf("discs: the compressed CHD does not reproduce the ISO exactly; keeping it")
 	}
-	digest := service.hasher.NewDigest()
-	if _, err := io.Copy(digest, io.NewSectionReader(chd, 0, info.Size())); err != nil {
-		return err
-	}
-	hash, err := digest.Sum()
-	if err != nil {
-		return fault.Internal(err)
-	}
-	if existing, err := service.repository.FindROMFileBySHA256(ctx, hash.SHA256); err != nil {
-		return err
-	} else if existing != nil {
-		return fmt.Errorf("discs: the library already holds this CHD as %s", existing.ID)
-	}
-	key, err := service.storage.Adopt(ctx, output, hash.SHA256)
+	hash, key, err := service.adoptCHD(ctx, output, chd, info.Size())
 	if err != nil {
 		return err
 	}
@@ -496,7 +475,7 @@ func (service *Service) RequestCompressionByID(ctx context.Context, romFileID st
 	if service.compressor == nil {
 		return ErrNoCompressor
 	}
-	if !service.CanCompressFile(ctx, *file) {
+	if !service.CanCompressFile(ctx, *file) && !service.CanRecompressFile(ctx, *file) {
 		return fault.NotCompressible("this file can no longer be compressed")
 	}
 	return service.repository.SetCompressRequested(ctx, romFileID, true)
@@ -506,13 +485,13 @@ func (service *Service) RequestCompressionByID(ctx context.Context, romFileID st
 var ErrNoCompressor = fault.Validation("this server cannot compress discs")
 
 // RequestCompression asks for a disc kept as tracks, or an ISO image, to be compressed to CHD in
-// the background.
+// the background, or for a CHD made with weaker settings to be compressed again.
 func (service *Service) RequestCompression(ctx context.Context, romFile romdomain.ROMFile) error {
 	if service.compressor == nil {
 		return ErrNoCompressor
 	}
-	if !service.CanCompressFile(ctx, romFile) {
-		return fault.Validation("only discs kept as CUE/BIN tracks and ISO images can be compressed")
+	if !service.CanCompressFile(ctx, romFile) && !service.CanRecompressFile(ctx, romFile) {
+		return fault.Validation("only discs kept as CUE/BIN tracks, ISO images, and CHDs made with weaker settings can be compressed")
 	}
 	return service.repository.SetCompressRequested(ctx, romFile.ID, true)
 }

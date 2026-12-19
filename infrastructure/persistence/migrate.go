@@ -207,6 +207,14 @@ ALTER TABLE rom_file ADD COLUMN headerless_crc32 TEXT NULL;
 CREATE INDEX idx_rom_file_dat_status ON rom_file (dat_status);`},
 	// 34: whether library covers show the verification badge; NULL is the default, on.
 	{34, "add_user_cover_badges", `ALTER TABLE user ADD COLUMN cover_badges INTEGER NULL;`},
+	// 35: the serials DATs list, and the one read from each disc. DATs imported before have
+	// reader 0 and are read again for their serials.
+	{35, "add_disc_serials", `CREATE TABLE dat_serial (dat_file_id INTEGER NOT NULL, serial TEXT NOT NULL, dat_game_id INTEGER NOT NULL, PRIMARY KEY (dat_file_id, serial, dat_game_id)) WITHOUT ROWID;
+CREATE INDEX idx_dat_serial_game ON dat_serial (dat_game_id);
+ALTER TABLE dat_file ADD COLUMN reader INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE rom_file ADD COLUMN disc_serial TEXT NULL;
+ALTER TABLE rom_file ADD COLUMN disc_serial_platform TEXT NULL;`},
+	{36, "add_chd_check", `ALTER TABLE rom_file ADD COLUMN chd_check TEXT NULL;`},
 }
 
 var mysqlMigrations = []migration{
@@ -339,6 +347,10 @@ CREATE TABLE dat_entry (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, dat_game_
 ALTER TABLE rom_file ADD COLUMN dat_status VARCHAR(16) NULL, ADD COLUMN dat_game VARCHAR(255) NULL, ADD COLUMN dat_flags VARCHAR(255) NULL, ADD COLUMN dat_file_id BIGINT UNSIGNED NULL, ADD COLUMN verified_at DATETIME NULL, ADD COLUMN headerless_sha1 CHAR(40) NULL, ADD COLUMN headerless_crc32 CHAR(8) NULL;
 CREATE INDEX idx_rom_file_dat_status ON rom_file (dat_status);`},
 	{34, "add_user_cover_badges", `ALTER TABLE user ADD COLUMN cover_badges TINYINT(1) NULL;`},
+	{35, "add_disc_serials", `CREATE TABLE dat_serial (dat_file_id BIGINT UNSIGNED NOT NULL, serial VARCHAR(32) NOT NULL, dat_game_id BIGINT UNSIGNED NOT NULL, PRIMARY KEY (dat_file_id, serial, dat_game_id), KEY idx_dat_serial_game (dat_game_id));
+ALTER TABLE dat_file ADD COLUMN reader INT NOT NULL DEFAULT 0;
+ALTER TABLE rom_file ADD COLUMN disc_serial VARCHAR(32) NULL, ADD COLUMN disc_serial_platform VARCHAR(64) NULL;`},
+	{36, "add_chd_check", `ALTER TABLE rom_file ADD COLUMN chd_check VARCHAR(16) NULL;`},
 }
 
 func RunMigrations(ctx context.Context, db *gorm.DB) error {

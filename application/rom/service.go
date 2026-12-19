@@ -31,6 +31,7 @@ type Service struct {
 	events         audit.Recorder
 	verifications  Verifications
 	datCheck       func(ctx context.Context, romFileID string) error
+	queueCHDCheck  func(ctx context.Context, romFileID string)
 }
 
 // Verifications reads the last checks of files against their platform's DAT.
@@ -41,6 +42,14 @@ type Verifications interface {
 // WithVerifications shows each ROM's check against its platform's DAT in its details.
 func (service *Service) WithVerifications(verifications Verifications) *Service {
 	service.verifications = verifications
+	return service
+}
+
+// WithCHDCheck queues a check of each CHD not checked against its own hashes yet, such as those
+// stored before such checks existed, when a ROM's metadata is fetched on request. The check reads
+// the whole file, so it runs as a job.
+func (service *Service) WithCHDCheck(queue func(ctx context.Context, romFileID string)) *Service {
+	service.queueCHDCheck = queue
 	return service
 }
 
@@ -516,6 +525,7 @@ func (service *Service) Scrape(ctx context.Context, requester identity.Requester
 	if err != nil {
 		return ROMDetailDTO{}, err
 	}
+	service.checkCHDs(ctx, *rom)
 	if rom, err = service.checkAgainstDAT(ctx, rom); err != nil {
 		return ROMDetailDTO{}, err
 	}
@@ -557,10 +567,32 @@ func (service *Service) ScrapeROM(ctx context.Context, romID string) error {
 	if err != nil || rom == nil {
 		return err
 	}
+	service.checkCHDs(ctx, *rom)
 	if rom, err = service.checkAgainstDAT(ctx, rom); err != nil || rom == nil {
 		return err
 	}
 	return service.scrapeInBackground(ctx, rom)
+}
+
+// checkCHDs queues the check of each of rom's CHDs that was not checked yet (see WithCHDCheck). It
+// is best-effort: the metadata is still worth fetching.
+func (service *Service) checkCHDs(ctx context.Context, rom romdomain.ROM) {
+	if service.queueCHDCheck == nil {
+		return
+	}
+	subjects, err := service.loadDiscs(ctx, rom)
+	if err != nil {
+		slog.WarnContext(ctx, "could not look for CHDs to check", "rom_id", rom.ID, "error", err)
+		return
+	}
+	for _, subject := range subjects {
+		// A CHD too damaged to be read as a disc is kept as a plain file.
+		isCHD := subject.file.Format == romdomain.FormatCHD || subject.file.Format == romdomain.FormatDVD ||
+			subject.file.Format == romdomain.FormatFile && strings.EqualFold(path.Ext(subject.filename), ".chd")
+		if isCHD && subject.file.CHDCheck == "" {
+			service.queueCHDCheck(ctx, subject.file.ID)
+		}
+	}
 }
 
 // checkAgainstDAT checks rom's file against its platform's DAT unless it is already verified, and
@@ -717,6 +749,8 @@ func (service *Service) detailFrom(ctx context.Context, requester identity.Reque
 		detail.Discs[index] = DiscEntryDTO{
 			Number: subject.disc.Number, ROMFileID: subject.file.ID, Filename: filename, Size: subject.file.Size,
 			Hash:      hashDTO(subject.file),
+			Serial:    subject.file.DiscSerial,
+			CHDCheck:  string(subject.file.CHDCheck),
 			Disc:      service.discDetail(ctx, subject),
 			Downloads: subject.options,
 		}
@@ -789,6 +823,7 @@ func (service *Service) discDetail(ctx context.Context, subject discSubject) *Di
 		Format: format, Tracks: make([]DiscTrackDTO, len(tracks)),
 		CanCompress: canCompress, CompressionRequested: romFile.CompressRequested,
 		CompressionFailed: romFile.CompressFailedReason,
+		CanRecompress:     service.discs != nil && service.discs.CanRecompressFile(ctx, romFile),
 	}
 	if romFile.CompressRequested && service.discs != nil {
 		if percent, running := service.discs.CompressionProgress(romFile.ID); running {

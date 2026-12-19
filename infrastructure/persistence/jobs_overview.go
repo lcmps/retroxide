@@ -233,8 +233,9 @@ func (repositories *Repositories) nameUploaders(ctx context.Context, items []job
 	return nil
 }
 
-// compressibleFormats are the formats a disc waiting to be compressed is kept in.
-var compressibleFormats = []string{string(romdomain.FormatTracks), string(romdomain.FormatFile)}
+// compressibleFormats are the formats a disc waiting to be compressed is kept in; a CHD waits to
+// be compressed again. A file still pending waits for its tracks to be read first.
+var compressibleFormats = []string{string(romdomain.FormatTracks), string(romdomain.FormatFile), string(romdomain.FormatCHD), string(romdomain.FormatDVD)}
 
 // ListCompressionItems lists discs waiting to be compressed (queued, oldest first), or whose
 // compression failed (failed, newest first). The disc being compressed is listed as queued:

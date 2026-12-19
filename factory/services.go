@@ -131,7 +131,7 @@ func NewServices(settings config.Config, repositories *persistence.Repositories,
 	// Authenticated requests read the user's role and token version from a short cache; the
 	// services that change users clear it, so a logout or role change still applies at once.
 	authenticator := auth.NewAuthenticator(tokens, repositories, repositories).WithUserCache(authenticatedUserCacheTTL)
-	sessions := auth.NewSessionService(repositories, hasher, tokens, repositories).WithUserChangeListener(authenticator).WithAudit(recorder)
+	sessions := auth.NewSessionService(repositories, hasher, tokens, repositories).WithUserChangeListener(authenticator).WithAudit(recorder).WithVersion(settings.Version)
 	scraperClient := NewScraper(settings)
 	datFiles := infradat.NewFiles(filepath.Join(settings.StorageRoot, ".cache", "dat-uploads"))
 	verifier := appdat.NewVerifier(repositories, pool, logger).WithAudit(recorder)
@@ -141,12 +141,14 @@ func NewServices(settings config.Config, repositories *persistence.Repositories,
 	}
 	importer := appdat.NewImporter(repositories, datFiles, remote, verifier, logger).WithAudit(recorder)
 	verifier.OnMissingDAT(importer.Missing)
+	queueFileCheck := func(ctx context.Context, romFileID string) {
+		if err := queue.Enqueue(ctx, jobsdomain.Payload{Kind: jobsdomain.KindVerifyROM, ROMFileID: romFileID}); err != nil {
+			logger.WarnContext(ctx, "could not queue a file's check", "rom_file_id", romFileID, "error", err)
+		}
+	}
 	discService := discs.NewService(repositories, pool, hashadapter.New(), discimage.NewImages(hashadapter.New()), discimage.NewCompressor()).WithAudit(recorder, repositories).
-		OnDiscChanged(func(ctx context.Context, romFileID string) {
-			if err := queue.Enqueue(ctx, jobsdomain.Payload{Kind: jobsdomain.KindVerifyROM, ROMFileID: romFileID}); err != nil {
-				logger.WarnContext(ctx, "could not queue a DAT check", "rom_file_id", romFileID, "error", err)
-			}
-		})
+		OnDiscChanged(queueFileCheck)
+	verifier.WithSerials(discService)
 	discsUploaded := make(chan struct{}, 1)
 	wakeCompressor := func() {
 		select {
@@ -181,7 +183,7 @@ func NewServices(settings config.Config, repositories *persistence.Repositories,
 				AllowedExtensions: settings.AllowedUploadExtensions,
 			},
 		).WithSessions(repositories, pool, hashadapter.New()).WithDiscAssembly(discService, wakeCompressor, settings.CompressDiscs),
-		ROMs:          rom.NewService(repositories, pool, uploadAudit, metrics.NewCountingScraper(scraperClient, registry)).WithThumbnails(imaging.NewThumbnailer()).WithDiscs(discService, wakeCompressor).WithImageLinks(imageLinks).WithAudit(recorder).WithVerifications(repositories).WithDATCheck(verifier.Verify),
+		ROMs:          rom.NewService(repositories, pool, uploadAudit, metrics.NewCountingScraper(scraperClient, registry)).WithThumbnails(imaging.NewThumbnailer()).WithDiscs(discService, wakeCompressor).WithImageLinks(imageLinks).WithAudit(recorder).WithVerifications(repositories).WithDATCheck(verifier.Verify).WithCHDCheck(queueFileCheck),
 		Libraries:     libraries.NewService(repositories, repositories),
 		Sessions:      sessions,
 		Metrics:       registry,

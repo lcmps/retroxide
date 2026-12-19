@@ -37,7 +37,7 @@ func TestRunSetupSwitchesToApplicationAfterCompletion(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
-	go func() { done <- runSetup(ctx, slog.New(slog.NewTextHandler(io.Discard, nil))) }()
+	go func() { done <- runSetup(ctx, slog.New(slog.NewTextHandler(io.Discard, nil)), "test") }()
 	baseURL := "http://" + net.JoinHostPort("127.0.0.1", fmt.Sprint(port))
 	client := &http.Client{Timeout: 10 * time.Second}
 

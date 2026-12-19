@@ -7,12 +7,13 @@ export function pickDisc(discs: RomDiscEntry[], selected: number | null): RomDis
 
 /**
  * How a round of compression went, given the discs (by rom_file_id) that were waiting before the
- * latest refresh: still running while any is waiting, compressed only if all became CHDs.
+ * latest refresh: still running while any is waiting, compressed only if all became CHDs. A CHD compressed again
+ * was one before, so a recorded failure counts too.
  */
 export function compressionOutcome(wasRequested: string[], discs: RomDiscEntry[]): 'running' | 'compressed' | 'failed' {
   const requested = discs.filter((entry) => wasRequested.includes(entry.rom_file_id));
   if (requested.some((entry) => entry.disc?.compression_requested)) return 'running';
-  const allCompressed = requested.length === wasRequested.length && requested.every((entry) => entry.disc?.format === 'chd');
+  const allCompressed = requested.length === wasRequested.length && requested.every((entry) => entry.disc?.format === 'chd' && !entry.disc.compression_failed);
   return allCompressed ? 'compressed' : 'failed';
 }
 

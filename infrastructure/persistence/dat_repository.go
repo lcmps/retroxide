@@ -28,7 +28,7 @@ func datFileModel(file appdat.File) DATFileModel {
 	model := DATFileModel{
 		ID: file.ID, Platform: file.Platform, Source: string(file.Source), Kind: string(file.Kind), Name: file.Name,
 		Version: file.Version, SHA256: file.SHA256, State: string(file.State), Games: file.Games, Entries: file.Entries,
-		Tracks: string(file.Tracks), UpdatedAt: file.UpdatedAt.UTC().Format(sqlTimestampLayout),
+		Tracks: string(file.Tracks), Reader: file.Reader, UpdatedAt: file.UpdatedAt.UTC().Format(sqlTimestampLayout),
 	}
 	if file.Error != "" {
 		model.Error = &file.Error
@@ -47,7 +47,7 @@ func datFileEntity(model DATFileModel) appdat.File {
 	file := appdat.File{
 		ID: model.ID, Platform: model.Platform, Source: datdomain.Source(model.Source), Kind: datdomain.Kind(model.Kind),
 		Name: model.Name, Version: model.Version, SHA256: model.SHA256, State: datdomain.State(model.State),
-		Games: model.Games, Entries: model.Entries, Tracks: datdomain.Tracks(model.Tracks), UpdatedAt: parseSQLTime(model.UpdatedAt),
+		Games: model.Games, Entries: model.Entries, Tracks: datdomain.Tracks(model.Tracks), Reader: model.Reader, UpdatedAt: parseSQLTime(model.UpdatedAt),
 	}
 	if model.Error != nil {
 		file.Error = *model.Error
@@ -136,12 +136,22 @@ func (repositories *Repositories) AppendDATGames(ctx context.Context, fileID int
 			}
 		}
 		var entries []DATEntryModel
+		var serials []DATSerialModel
 		for _, game := range games {
+			for _, serial := range game.Game.Serials {
+				serials = append(serials, DATSerialModel{DATFileID: fileID, Serial: serial, DATGameID: game.ID})
+			}
 			for _, entry := range game.Entries {
 				entries = append(entries, DATEntryModel{
 					DATGameID: game.ID, DATFileID: fileID, ROMName: entry.Name, Size: entry.Size,
 					CRC32: entry.CRC32, MD5: entry.MD5, SHA1: entry.SHA1, Bad: entry.Bad,
 				})
+			}
+		}
+		if len(serials) > 0 {
+			// A game listed again further on may repeat a serial.
+			if err := tx.Clauses(clause.OnConflict{DoNothing: true}).CreateInBatches(&serials, datInsertBatch).Error; err != nil {
+				return err
 			}
 		}
 		if len(entries) == 0 {
@@ -229,6 +239,9 @@ func (repositories *Repositories) DeleteRetiredDATRows(ctx context.Context, limi
 			entries := tx.Where("dat_game_id IN ?", gameIDs).Delete(&DATEntryModel{})
 			if entries.Error != nil {
 				return entries.Error
+			}
+			if err := tx.Where("dat_game_id IN ?", gameIDs).Delete(&DATSerialModel{}).Error; err != nil {
+				return err
 			}
 			games := tx.Where("id IN ?", gameIDs).Delete(&DATGameModel{})
 			deleted = entries.RowsAffected + games.RowsAffected
@@ -365,6 +378,25 @@ func (repositories *Repositories) FindEntriesByCRC(ctx context.Context, fileID i
 	return repositories.findMatches(ctx, repositories.DB.Where("dat_entry.dat_file_id = ? AND dat_entry.crc32 = ? AND dat_entry.size = ?", fileID, strings.ToLower(crc32), size))
 }
 
+func (repositories *Repositories) FindGamesBySerial(ctx context.Context, fileID int64, serial string) ([]appdat.Match, error) {
+	if serial == "" {
+		return nil, nil
+	}
+	var models []DATGameModel
+	games := repositories.DB.Model(&DATSerialModel{}).Select("dat_game_id").Where("dat_file_id = ? AND serial = ?", fileID, serial)
+	if err := repositories.DB.WithContext(ctx).Where("id IN (?)", games).Order("name").Limit(1000).Find(&models).Error; err != nil {
+		return nil, databaseError("finding DAT games by serial", err)
+	}
+	matches := make([]appdat.Match, len(models))
+	for index, model := range models {
+		matches[index] = appdat.Match{GameID: model.ID, GameName: model.Name, GameFlags: datdomain.SplitFlags(model.Flags), Regions: splitRegions(model.Regions)}
+		if model.Disc != nil {
+			matches[index].Disc = *model.Disc
+		}
+	}
+	return matches, nil
+}
+
 func (repositories *Repositories) GameEntries(ctx context.Context, gameID int64) ([]datdomain.Entry, error) {
 	var models []DATEntryModel
 	if err := repositories.DB.WithContext(ctx).Where("dat_game_id = ?", gameID).Order("id").Find(&models).Error; err != nil {
@@ -404,6 +436,9 @@ func (repositories *Repositories) VerifiableFile(ctx context.Context, romFileID 
 	}
 	if model.HeaderlessCRC32 != nil {
 		file.HeaderlessCRC32 = *model.HeaderlessCRC32
+	}
+	if model.DiscSerial != nil {
+		file.Serial = &romdomain.DiscSerial{Platform: textOrEmpty(model.DiscSerialPlatform), Serial: *model.DiscSerial}
 	}
 	if model.DATStatus != nil {
 		file.Status = datdomain.Status(*model.DATStatus)
@@ -453,6 +488,15 @@ func (repositories *Repositories) IdentifyROMFromDAT(ctx context.Context, romID 
 	return result.RowsAffected > 0, nil
 }
 
+func (repositories *Repositories) MoveGuessedROM(ctx context.Context, romID, platform string) (bool, error) {
+	result := repositories.DB.WithContext(ctx).Model(&ROMModel{}).
+		Where("id = ? AND identified_by = ? AND platform <> ?", romID, romdomain.IdentifiedByFilename, platform).Update("platform", platform)
+	if result.Error != nil {
+		return false, databaseError("moving a ROM to its disc's platform", result.Error)
+	}
+	return result.RowsAffected > 0, nil
+}
+
 func (repositories *Repositories) ROMFileIDs(ctx context.Context, romID string) ([]string, error) {
 	db := repositories.DB.WithContext(ctx)
 	var ids []string
@@ -484,6 +528,9 @@ func (repositories *Repositories) SaveVerification(ctx context.Context, verifica
 	if verification.HeaderlessSHA1 != "" {
 		updates["headerless_sha1"] = verification.HeaderlessSHA1
 		updates["headerless_crc32"] = verification.HeaderlessCRC32
+	}
+	if verification.Serial != nil {
+		updates["disc_serial"], updates["disc_serial_platform"] = verification.Serial.Serial, verification.Serial.Platform
 	}
 	if err := repositories.DB.WithContext(ctx).Model(&ROMFileModel{}).Where("id = ?", verification.ROMFileID).Updates(updates).Error; err != nil {
 		return databaseError("saving a verification", err)

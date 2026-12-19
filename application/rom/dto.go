@@ -88,6 +88,11 @@ type DiscEntryDTO struct {
 	Filename  string     `json:"filename"`
 	Size      uint64     `json:"size"`
 	Hash      ROMHashDTO `json:"hash"`
+	// Serial is the product code read from the disc itself, such as SLUS-20312.
+	Serial string `json:"serial,omitempty"`
+	// CHDCheck is how a CHD compares with the hashes stored in it: ok, mismatch, damaged, or
+	// unavailable when it stores none. It is absent for other files and until checked.
+	CHDCheck string `json:"chd_check,omitempty"`
 	// Verification is this disc's own check; absent until it was checked.
 	Verification *FileVerification `json:"verification,omitempty"`
 	// Disc describes a CD or GD-ROM image's tracks; absent for other files.
@@ -119,6 +124,9 @@ type DiscDTO struct {
 	// compressed.
 	CanCompress          bool `json:"can_compress"`
 	CompressionRequested bool `json:"compression_requested"`
+	// CanRecompress says the disc is a CHD made with weaker settings than this server's, which
+	// compressing again should make smaller.
+	CanRecompress bool `json:"can_recompress"`
 	// CompressionPercent is how far along the disc being compressed is, and 100 while the result
 	// is checked; it is absent while the disc waits its turn.
 	CompressionPercent *int `json:"compression_percent,omitempty"`

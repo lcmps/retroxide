@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"runtime"
+	"slices"
 
 	chdman "github.com/lcmps/chdman-go"
 
@@ -132,6 +133,81 @@ func (images Images) WriteDVD(ctx context.Context, content io.ReaderAt, size int
 		return errors.New("discimage: not a DVD image")
 	}
 	_, err = copyDVD(ctx, reader, downloadWorkers(), out)
+	return err
+}
+
+// Sectors reads single sectors of a CD or DVD CHD.
+func (images Images) Sectors(content io.ReaderAt, size int64) (discs.SectorReader, bool, error) {
+	reader, err := chd.Open(content, size)
+	switch {
+	case errors.Is(err, chd.ErrNotCHD), errors.Is(err, chd.ErrUnsupported), errors.Is(err, chd.ErrCorrupt):
+		return nil, false, nil
+	case err != nil:
+		return nil, false, err
+	}
+	if disc := reader.Info().Disc; disc != chdman.DiscCD && disc != chdman.DiscDVD {
+		return nil, false, nil
+	}
+	return userData{reader}, true, nil
+}
+
+// WeaklyCompressed reports a CD or DVD CHD made without LZMA: uncompressed, or with the faster
+// codecs some tools prefer, zstd or deflate.
+func (images Images) WeaklyCompressed(content io.ReaderAt, size int64) (bool, error) {
+	reader, err := chd.Open(content, size)
+	if errors.Is(err, chd.ErrNotCHD) || errors.Is(err, chd.ErrUnsupported) || errors.Is(err, chd.ErrCorrupt) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	info := reader.Info()
+	if info.Disc != chdman.DiscCD && info.Disc != chdman.DiscDVD {
+		return false, nil
+	}
+	return !slices.Contains(info.Codecs, "lzma") && !slices.Contains(info.Codecs, "cdlz"), nil
+}
+
+// Check compares a CHD's content with the hashes stored in it. A panic in the library, which a
+// damaged file might cause, is returned as an error.
+func (images Images) Check(ctx context.Context, content io.ReaderAt, size int64) (check romdomain.CHDCheck, err error) {
+	defer func() {
+		if value := recover(); value != nil {
+			check, err = "", fmt.Errorf("checking a chd panicked: %v", value)
+		}
+	}()
+	reader, err := chd.Open(content, size)
+	status := chdman.VerifyNotVerifiable
+	if err == nil {
+		status, err = reader.Verify(ctx, backgroundWorkers())
+	}
+	switch {
+	case errors.Is(err, chd.ErrNotCHD):
+		return "", nil
+	case errors.Is(err, chd.ErrUnsupported):
+		return romdomain.CHDCheckUnavailable, nil
+	case errors.Is(err, chd.ErrCorrupt):
+		return romdomain.CHDCheckDamaged, nil
+	case err != nil:
+		return "", err
+	case status == chdman.VerifyOK:
+		return romdomain.CHDCheckOK, nil
+	case status == chdman.VerifyMismatch:
+		return romdomain.CHDCheckMismatch, nil
+	}
+	return romdomain.CHDCheckUnavailable, nil
+}
+
+// userData gives sectors without user data, such as audio, and damaged ones no content instead
+// of an error: whoever looks for a file there finds none.
+type userData struct{ reader *chd.Reader }
+
+func (sectors userData) ReadUserData(lba uint32, sector []byte) error {
+	err := sectors.reader.ReadUserData(lba, sector)
+	if errors.Is(err, chdman.ErrNoUserData) || errors.Is(err, chd.ErrCorrupt) {
+		clear(sector)
+		return nil
+	}
 	return err
 }
 

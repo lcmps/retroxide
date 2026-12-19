@@ -30,6 +30,7 @@ type SessionService struct {
 	dummyOnce    sync.Once
 	dummyHash    string
 	dummyHashErr error
+	version      string
 }
 
 func NewSessionService(
@@ -39,6 +40,12 @@ func NewSessionService(
 	refreshes RefreshTokenRepository,
 ) *SessionService {
 	return &SessionService{users: users, hasher: hasher, tokens: tokens, refreshes: refreshes, audit: audit.Nop}
+}
+
+// WithVersion sets the release of the server, which profiles carry for the page footer.
+func (service *SessionService) WithVersion(version string) *SessionService {
+	service.version = version
+	return service
 }
 
 // WithAudit records sign-ins, sign-outs, and account changes with recorder.

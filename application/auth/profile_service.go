@@ -29,6 +29,9 @@ type ProfileResponse struct {
 	Theme *string `json:"theme"`
 	// CoverBadges is whether library covers show the verification badge.
 	CoverBadges bool `json:"cover_badges"`
+	// ServerVersion is the release the server is, such as v0.18.4, or "dev" for other builds.
+	// Only signed-in users are told it.
+	ServerVersion string `json:"server_version"`
 }
 
 // UpdateProfileRequest changes the email, password, language, font, and/or theme. Email and password
@@ -64,7 +67,7 @@ func (service *SessionService) Profile(ctx context.Context, requester identity.R
 	if err != nil {
 		return ProfileResponse{}, err
 	}
-	return profileOf(*user)
+	return service.profileOf(*user)
 }
 
 // UpdateProfile changes the signed-in user's email and/or password after re-checking the current
@@ -166,7 +169,7 @@ func (service *SessionService) UpdateProfile(ctx context.Context, requester iden
 	}
 	service.recordProfileChange(ctx, requester, before, *user, passwordChanged)
 
-	profile, err := profileOf(*user)
+	profile, err := service.profileOf(*user)
 	if err != nil {
 		return UpdateProfileResponse{}, err
 	}
@@ -269,12 +272,12 @@ func (service *SessionService) profileUser(ctx context.Context, requester identi
 	return user, nil
 }
 
-func profileOf(user authdomain.User) (ProfileResponse, error) {
+func (service *SessionService) profileOf(user authdomain.User) (ProfileResponse, error) {
 	role, err := roleString(user.Role)
 	if err != nil {
 		return ProfileResponse{}, err
 	}
-	return ProfileResponse{UserID: user.ID, Email: user.Email, Username: user.Username, Role: role, Locale: user.Locale, Font: user.Font, Theme: user.Theme, CoverBadges: coverBadges(user)}, nil
+	return ProfileResponse{UserID: user.ID, Email: user.Email, Username: user.Username, Role: role, Locale: user.Locale, Font: user.Font, Theme: user.Theme, CoverBadges: coverBadges(user), ServerVersion: service.version}, nil
 }
 
 // coverBadges is whether user's library covers show the verification badge: on unless turned off.

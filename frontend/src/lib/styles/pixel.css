@@ -354,6 +354,9 @@ input::placeholder {
 	   while that bar moves. svh is the height with the bar showing, and holds still during a scroll. */
 	min-height: 100vh;
 	min-height: 100svh;
+	/* A column, so the footer sits at the bottom of a short page. */
+	display: flex;
+	flex-direction: column;
 	padding: 1.25rem 1.5rem;
 }
 
@@ -595,7 +598,16 @@ input::placeholder {
 }
 
 .app-shell__content {
+	flex: 1 0 auto;
+	min-width: 0;
 	margin-top: 2.25rem;
+}
+
+.app-shell__footer {
+	margin-top: 1.5rem;
+	color: var(--pixel-muted);
+	font-size: 0.5rem;
+	text-align: center;
 }
 
 .app-shell__content > .page-shell {
@@ -782,6 +794,10 @@ input::placeholder {
 	.app-shell__content {
 		grid-column: 1 / -1;
 		margin-top: 1rem;
+	}
+
+	.app-shell__footer {
+		grid-column: 1 / -1;
 	}
 
 	.app-shell__content > .page-shell h1 {
