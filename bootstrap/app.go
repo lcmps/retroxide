@@ -161,18 +161,19 @@ func defaultGinMode() {
 	}
 }
 
-func RunFromEnvironment() error {
+func RunFromEnvironment(version string) error {
 	defaultGinMode()
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	settings, err := factory.NewConfig()
 	if errors.Is(err, config.ErrSetupRequired) {
-		return runSetup(ctx, logger)
+		return runSetup(ctx, logger, version)
 	}
 	if err != nil {
 		return err
 	}
+	settings.Version = version
 	app, err := Build(context.Background(), settings, logger)
 	if err != nil {
 		return err
@@ -181,7 +182,7 @@ func RunFromEnvironment() error {
 }
 
 // runSetup serves the setup wizard, then switches the same listener to the full application once it completes.
-func runSetup(ctx context.Context, logger *slog.Logger) error {
+func runSetup(ctx context.Context, logger *slog.Logger, version string) error {
 	process := config.Lookup(config.ProcessLookup)
 	configPath := config.FilePath(process)
 	fileValues, err := config.ReadFile(configPath)
@@ -198,7 +199,7 @@ func runSetup(ctx context.Context, logger *slog.Logger) error {
 	service := factory.NewSetupService(configPath, process, logger, func(application *factory.Application) {
 		handler.set(application.Router)
 		ready <- application
-	})
+	}).WithVersion(version)
 	setupRouter, err := factory.NewSetupRouter(service, logger)
 	if err != nil {
 		return err

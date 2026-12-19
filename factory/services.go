@@ -131,7 +131,7 @@ func NewServices(settings config.Config, repositories *persistence.Repositories,
 	// Authenticated requests read the user's role and token version from a short cache; the
 	// services that change users clear it, so a logout or role change still applies at once.
 	authenticator := auth.NewAuthenticator(tokens, repositories, repositories).WithUserCache(authenticatedUserCacheTTL)
-	sessions := auth.NewSessionService(repositories, hasher, tokens, repositories).WithUserChangeListener(authenticator).WithAudit(recorder)
+	sessions := auth.NewSessionService(repositories, hasher, tokens, repositories).WithUserChangeListener(authenticator).WithAudit(recorder).WithVersion(settings.Version)
 	scraperClient := NewScraper(settings)
 	datFiles := infradat.NewFiles(filepath.Join(settings.StorageRoot, ".cache", "dat-uploads"))
 	verifier := appdat.NewVerifier(repositories, pool, logger).WithAudit(recorder)

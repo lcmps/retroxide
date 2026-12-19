@@ -370,6 +370,8 @@ export type Profile = {
   theme: UITheme | null;
   /** Whether library covers show the verification badge; servers before it leave it out. */
   cover_badges?: boolean;
+  /** The release the server is, such as v0.18.4, or "dev"; servers before it leave it out. */
+  server_version?: string;
 };
 
 /**

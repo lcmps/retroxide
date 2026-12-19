@@ -31,7 +31,7 @@ func profileFixture() (*SessionService, profileTestUsers, *authTestRefreshReposi
 		usersByID:    map[string]authdomain.User{alice.ID: alice, bob.ID: bob},
 	}}
 	refreshes := &authTestRefreshRepository{records: map[string]authdomain.RefreshToken{}}
-	return NewSessionService(users, &authTestHasher{}, &authTestTokenService{}, refreshes), users, refreshes
+	return NewSessionService(users, &authTestHasher{}, &authTestTokenService{}, refreshes).WithVersion("v1.2.3"), users, refreshes
 }
 
 var alice = identity.Requester{UserID: "usr-alice", Role: identity.RoleUser}
@@ -39,7 +39,7 @@ var alice = identity.Requester{UserID: "usr-alice", Role: identity.RoleUser}
 func TestProfileReturnsTheSignedInUserAndRejectsAPIClients(t *testing.T) {
 	service, _, _ := profileFixture()
 	profile, err := service.Profile(context.Background(), alice)
-	if err != nil || profile != (ProfileResponse{UserID: "usr-alice", Email: "alice@example.com", Role: "user", CoverBadges: true}) {
+	if err != nil || profile != (ProfileResponse{UserID: "usr-alice", Email: "alice@example.com", Role: "user", CoverBadges: true, ServerVersion: "v1.2.3"}) {
 		t.Fatalf("Profile() = %+v, %v", profile, err)
 	}
 	if _, err := service.Profile(context.Background(), identity.Requester{UserID: "usr-alice", Role: identity.RoleClient}); !fault.IsCode(err, fault.CodeForbidden) {

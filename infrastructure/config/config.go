@@ -21,6 +21,9 @@ const insecureProductionJWTSecret = "change-me-in-production-use-a-long-random-s
 var ErrSetupRequired = errors.New("configuration setup required")
 
 type Config struct {
+	// Version is the release this build is, such as v0.18.4, or "dev"; the program sets it, not
+	// the environment.
+	Version                 string
 	RuntimeEnv              string
 	Host                    string
 	Port                    uint16

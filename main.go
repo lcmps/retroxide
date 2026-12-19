@@ -16,7 +16,7 @@ func main() {
 		fmt.Println(version)
 		return
 	}
-	if err := bootstrap.RunFromEnvironment(); err != nil {
+	if err := bootstrap.RunFromEnvironment(version); err != nil {
 		slog.Error("retroxide stopped", "error", err)
 		os.Exit(1)
 	}
