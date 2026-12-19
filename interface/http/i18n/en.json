@@ -441,6 +441,8 @@
   "rom.files.name": "Name",
   "rom.files.format": "Format",
   "rom.files.serial": "Serial",
+  "rom.files.chdDamaged": "This CHD is damaged and cannot be read whole. Replace it with a good copy.",
+  "rom.files.chdMismatch": "This CHD does not match the hash stored in it, so it may be damaged. Compare it with another copy.",
   "rom.files.total": "Total",
   "rom.media.title": "Screenshots",
   "rom.media.titleScreen": "Title screen",

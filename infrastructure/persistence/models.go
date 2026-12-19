@@ -72,6 +72,8 @@ type ROMFileModel struct {
 	// DiscSerial is the serial read from the disc itself: nil until looked for, "" for none.
 	DiscSerial         *string `gorm:"column:disc_serial;size:32"`
 	DiscSerialPlatform *string `gorm:"column:disc_serial_platform;size:64"`
+	// CHDCheck is how a CHD compares with the hashes stored in it; nil until checked.
+	CHDCheck *string `gorm:"column:chd_check;size:16"`
 }
 
 func (ROMFileModel) TableName() string { return "rom_file" }

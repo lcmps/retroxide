@@ -23,6 +23,7 @@ type Repository interface {
 	FindDiscTracks(context.Context, string) ([]romdomain.DiscTrack, error)
 	SaveDisc(ctx context.Context, romFileID string, format romdomain.FileFormat, identity *string, tracks []romdomain.DiscTrack) error
 	ListROMFilesByFormat(ctx context.Context, format romdomain.FileFormat, limit int) ([]romdomain.ROMFile, error)
+	SetCHDCheck(ctx context.Context, romFileID string, check romdomain.CHDCheck) error
 	ListCompressionRequests(ctx context.Context, limit int) ([]romdomain.ROMFile, error)
 	SetCompressRequested(ctx context.Context, romFileID string, requested bool) error
 	// SetCompressionFailed drops a disc's compression request and records why it failed.
@@ -77,6 +78,9 @@ type Images interface {
 	Sectors(content io.ReaderAt, size int64) (sectors SectorReader, ok bool, err error)
 	// WeaklyCompressed reports a CD or DVD CHD compressed without LZMA, the strongest codec.
 	WeaklyCompressed(content io.ReaderAt, size int64) (bool, error)
+	// Check compares the content of the CHD in content, of any kind, with the hashes stored in
+	// it; "" when the content is not a CHD.
+	Check(ctx context.Context, content io.ReaderAt, size int64) (romdomain.CHDCheck, error)
 }
 
 // AddFile adds a file of size bytes, written by write, to an archive.

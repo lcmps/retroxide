@@ -386,6 +386,7 @@ func romFileEntity(model ROMFileModel) (romdomain.ROMFile, error) {
 		Format: fileFormat(romdomain.FileFormat(model.Format)), DiscIdentity: model.DiscIdentity,
 		SheetPath: model.SheetPath, CompressRequested: model.CompressRequested,
 		CompressFailedReason: model.CompressFailedReason, DiscSerial: textOrEmpty(model.DiscSerial),
+		CHDCheck: romdomain.CHDCheck(textOrEmpty(model.CHDCheck)),
 	}
 	if model.CompressFailedAt != nil {
 		at, err := parseSQLTimestamp(*model.CompressFailedAt)

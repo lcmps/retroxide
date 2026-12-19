@@ -168,6 +168,36 @@ func (images Images) WeaklyCompressed(content io.ReaderAt, size int64) (bool, er
 	return !slices.Contains(info.Codecs, "lzma") && !slices.Contains(info.Codecs, "cdlz"), nil
 }
 
+// Check compares a CHD's content with the hashes stored in it. A panic in the library, which a
+// damaged file might cause, is returned as an error.
+func (images Images) Check(ctx context.Context, content io.ReaderAt, size int64) (check romdomain.CHDCheck, err error) {
+	defer func() {
+		if value := recover(); value != nil {
+			check, err = "", fmt.Errorf("checking a chd panicked: %v", value)
+		}
+	}()
+	reader, err := chd.Open(content, size)
+	status := chdman.VerifyNotVerifiable
+	if err == nil {
+		status, err = reader.Verify(ctx, backgroundWorkers())
+	}
+	switch {
+	case errors.Is(err, chd.ErrNotCHD):
+		return "", nil
+	case errors.Is(err, chd.ErrUnsupported):
+		return romdomain.CHDCheckUnavailable, nil
+	case errors.Is(err, chd.ErrCorrupt):
+		return romdomain.CHDCheckDamaged, nil
+	case err != nil:
+		return "", err
+	case status == chdman.VerifyOK:
+		return romdomain.CHDCheckOK, nil
+	case status == chdman.VerifyMismatch:
+		return romdomain.CHDCheckMismatch, nil
+	}
+	return romdomain.CHDCheckUnavailable, nil
+}
+
 // userData gives sectors without user data, such as audio, and damaged ones no content instead
 // of an error: whoever looks for a file there finds none.
 type userData struct{ reader *chd.Reader }

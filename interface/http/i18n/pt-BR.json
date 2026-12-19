@@ -498,6 +498,8 @@
   "rom.files.name": "Nome",
   "rom.files.format": "Formato",
   "rom.files.serial": "Serial",
+  "rom.files.chdDamaged": "Este CHD está danificado e não pode ser lido por inteiro. Substitua-o por uma cópia boa.",
+  "rom.files.chdMismatch": "Este CHD não corresponde ao hash guardado nele, então pode estar danificado. Compare-o com outra cópia.",
   "rom.files.total": "Total",
   "rom.media.title": "Capturas de tela",
   "rom.media.titleScreen": "Tela de título",

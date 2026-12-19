@@ -108,7 +108,24 @@ type ROMFile struct {
 	// DiscSerial is the serial read from the disc itself, such as SLUS-20312; "" when it has
 	// none or it was not looked for yet.
 	DiscSerial string
+	// CHDCheck is how checking a CHD against the hashes stored in it went.
+	CHDCheck CHDCheck
 }
+
+// CHDCheck is the outcome of checking a CHD against the hashes stored in it; "" for a file that
+// is no CHD, or was not checked yet.
+type CHDCheck string
+
+const (
+	CHDCheckOK CHDCheck = "ok"
+	// CHDCheckMismatch is a CHD whose content can be read but is not what it was made from.
+	CHDCheckMismatch CHDCheck = "mismatch"
+	// CHDCheckDamaged is a CHD that cannot be read whole.
+	CHDCheckDamaged CHDCheck = "damaged"
+	// CHDCheckUnavailable is a CHD without a hash, as uncompressed ones are, or of a kind that
+	// is not read, such as an older version.
+	CHDCheckUnavailable CHDCheck = "unavailable"
+)
 
 // ArchiveDisc is a disc to put in a zip of a whole title. Name is the disc's name there, without
 // an extension; Filename supplies the extension of a disc that is not kept as tracks. AsTracks

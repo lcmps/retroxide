@@ -214,6 +214,7 @@ CREATE INDEX idx_dat_serial_game ON dat_serial (dat_game_id);
 ALTER TABLE dat_file ADD COLUMN reader INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE rom_file ADD COLUMN disc_serial TEXT NULL;
 ALTER TABLE rom_file ADD COLUMN disc_serial_platform TEXT NULL;`},
+	{36, "add_chd_check", `ALTER TABLE rom_file ADD COLUMN chd_check TEXT NULL;`},
 }
 
 var mysqlMigrations = []migration{
@@ -349,6 +350,7 @@ CREATE INDEX idx_rom_file_dat_status ON rom_file (dat_status);`},
 	{35, "add_disc_serials", `CREATE TABLE dat_serial (dat_file_id BIGINT UNSIGNED NOT NULL, serial VARCHAR(32) NOT NULL, dat_game_id BIGINT UNSIGNED NOT NULL, PRIMARY KEY (dat_file_id, serial, dat_game_id), KEY idx_dat_serial_game (dat_game_id));
 ALTER TABLE dat_file ADD COLUMN reader INT NOT NULL DEFAULT 0;
 ALTER TABLE rom_file ADD COLUMN disc_serial VARCHAR(32) NULL, ADD COLUMN disc_serial_platform VARCHAR(64) NULL;`},
+	{36, "add_chd_check", `ALTER TABLE rom_file ADD COLUMN chd_check VARCHAR(16) NULL;`},
 }
 
 func RunMigrations(ctx context.Context, db *gorm.DB) error {
