@@ -533,3 +533,62 @@ func TestPoolCountsChanges(t *testing.T) {
 		t.Fatalf("changes after a delete = %d, want 2", changes)
 	}
 }
+
+// A share whose server is down can block whoever reads its folder. Its check must not hold up the
+// other volumes' checks, and must not be started again while the first one is still stuck.
+func TestStuckVolumeCountsAsUnresponsive(t *testing.T) {
+	fixture := newPoolFixture(t, 0, 0)
+	previous := healthCheckTimeout
+	healthCheckTimeout = 50 * time.Millisecond
+	t.Cleanup(func() { healthCheckTimeout = previous })
+
+	release := make(chan struct{})
+	var mu sync.Mutex
+	stuckChecks := 0
+	fixture.pool.checkVolume = func(folder, volumeID string, now time.Time) storagedomain.Health {
+		if volumeID == "vol_disk" {
+			mu.Lock()
+			stuckChecks++
+			mu.Unlock()
+			<-release
+		}
+		return CheckVolume(folder, volumeID, now)
+	}
+
+	health := func(id string) storagedomain.Health {
+		status, ok := fixture.pool.Volume(id)
+		if !ok {
+			t.Fatalf("volume %s is missing", id)
+		}
+		return status.Health
+	}
+	for round := range 2 {
+		started := time.Now()
+		fixture.pool.CheckHealth(context.Background())
+		if elapsed := time.Since(started); elapsed > time.Second {
+			t.Fatalf("round %d took %s; a stuck volume held it up", round, elapsed)
+		}
+		if got := health("vol_disk"); got.Online || got.Reason != storagedomain.ReasonUnresponsive {
+			t.Fatalf("round %d: stuck volume health = %+v, want unresponsive", round, got)
+		}
+		if got := health(storagedomain.MainVolumeID); !got.Online {
+			t.Fatalf("round %d: main volume health = %+v, want online", round, got)
+		}
+	}
+	mu.Lock()
+	if stuckChecks != 1 {
+		t.Fatalf("the stuck volume was checked %d times, want once until its check returns", stuckChecks)
+	}
+	mu.Unlock()
+
+	// Once the stuck check returns, the next round checks the volume again and finds it well.
+	close(release)
+	deadline := time.Now().Add(5 * time.Second)
+	for !health("vol_disk").Online {
+		if time.Now().After(deadline) {
+			t.Fatalf("volume did not come back: %+v", health("vol_disk"))
+		}
+		time.Sleep(10 * time.Millisecond)
+		fixture.pool.CheckHealth(context.Background())
+	}
+}

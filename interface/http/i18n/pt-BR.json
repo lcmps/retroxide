@@ -845,6 +845,7 @@
   "storage.offline.wrong_marker": "A pasta contém outro armazenamento.",
   "storage.offline.read_only": "Não é possível gravar nele.",
   "storage.offline.error": "Não é possível lê-lo.",
+  "storage.offline.unresponsive": "Ele parou de responder, como acontece com um compartilhamento cujo servidor está fora do ar.",
   "storage.drain.paused.no_room": "Aguardando: o outro armazenamento está sem espaço.",
   "storage.drain.paused.offline": "Aguardando: um armazenamento está offline.",
   "storage.drain.paused.error": "Aguardando após um erro: {error}",

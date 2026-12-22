@@ -22,6 +22,11 @@ import (
 // HealthCheckInterval is how often every volume's health is checked.
 const HealthCheckInterval = time.Minute
 
+// healthCheckTimeout bounds how long one volume's check is waited for. A volume whose check
+// takes longer counts as offline, so one stuck share holds up neither the other volumes' checks
+// nor whoever asked for them.
+var healthCheckTimeout = 15 * time.Second
+
 // Placements records which volume holds each stored file that is not on the main volume.
 type Placements interface {
 	ListVolumes(ctx context.Context) ([]storagedomain.Volume, error)
@@ -55,6 +60,13 @@ type Pool struct {
 	logger     *slog.Logger
 	onHealth   HealthChange
 	now        func() time.Time
+	// checkVolume is CheckVolume; tests replace it.
+	checkVolume func(folder, volumeID string, now time.Time) storagedomain.Health
+
+	// checking holds the volumes whose check is still running, so a stuck one is not checked
+	// again, adding a goroutine each round, until that check returns.
+	checksMu sync.Mutex
+	checking map[string]bool
 
 	mu      sync.RWMutex
 	members []*member // every volume that is not retired, in placement order
@@ -77,9 +89,12 @@ func NewPool(mainRoot string, placements Placements, logger *slog.Logger) *Pool 
 	if logger == nil {
 		logger = slog.Default()
 	}
-	pool := &Pool{mainRoot: filepath.Clean(mainRoot), placements: placements, logger: logger, now: time.Now, changes: map[string]uint64{}}
+	pool := &Pool{
+		mainRoot: filepath.Clean(mainRoot), placements: placements, logger: logger, now: time.Now,
+		checkVolume: CheckVolume, checking: map[string]bool{}, changes: map[string]uint64{},
+	}
 	main := pool.newMember(storagedomain.Volume{ID: storagedomain.MainVolumeID, Name: "Main", State: storagedomain.StateActive})
-	main.health = CheckVolume(main.root, main.volume.ID, pool.now())
+	main.health = pool.check(context.Background(), main)
 	pool.members, pool.byID = []*member{main}, map[string]*member{main.volume.ID: main}
 	return pool
 }
@@ -115,16 +130,17 @@ func (pool *Pool) Load(ctx context.Context) error {
 			continue
 		}
 		next := pool.newMember(volume)
-		next.health = CheckVolume(next.root, volume.ID, pool.now())
 		members = append(members, next)
 		byID[volume.ID] = next
 	}
 	if byID[storagedomain.MainVolumeID] == nil {
 		// The main volume always exists, even before the migration that records it.
 		main := pool.newMember(storagedomain.Volume{ID: storagedomain.MainVolumeID, Name: "Main", State: storagedomain.StateActive})
-		main.health = CheckVolume(main.root, main.volume.ID, pool.now())
 		members = append([]*member{main}, members...)
 		byID[main.volume.ID] = main
+	}
+	for index, health := range pool.checkAll(ctx, members) {
+		members[index].health = health
 	}
 	pool.mu.Lock()
 	previous := pool.byID
@@ -177,8 +193,8 @@ func (pool *Pool) CheckHealth(ctx context.Context) {
 	pool.mu.RLock()
 	members := append([]*member(nil), pool.members...)
 	pool.mu.RUnlock()
-	for _, current := range members {
-		health := CheckVolume(current.root, current.volume.ID, pool.now())
+	for index, health := range pool.checkAll(ctx, members) {
+		current := members[index]
 		pool.mu.Lock()
 		before := current.health
 		current.health = health
@@ -198,6 +214,49 @@ func (pool *Pool) reportChange(ctx context.Context, volume storagedomain.Volume,
 	}
 	if pool.onHealth != nil {
 		pool.onHealth(ctx, volume, after)
+	}
+}
+
+// checkAll checks members at the same time, so the round takes as long as the slowest check, at
+// most healthCheckTimeout, rather than all of them in turn.
+func (pool *Pool) checkAll(ctx context.Context, members []*member) []storagedomain.Health {
+	healths := make([]storagedomain.Health, len(members))
+	var checks sync.WaitGroup
+	for index, current := range members {
+		checks.Go(func() { healths[index] = pool.check(ctx, current) })
+	}
+	checks.Wait()
+	return healths
+}
+
+// check checks one volume, waiting at most healthCheckTimeout. A check that has not returned is
+// left running; until it does, the volume counts as unresponsive and is not checked again.
+func (pool *Pool) check(ctx context.Context, current *member) storagedomain.Health {
+	id := current.volume.ID
+	unresponsive := storagedomain.Health{CheckedAt: pool.now(), Reason: storagedomain.ReasonUnresponsive}
+	pool.checksMu.Lock()
+	if pool.checking[id] {
+		pool.checksMu.Unlock()
+		return unresponsive
+	}
+	pool.checking[id] = true
+	pool.checksMu.Unlock()
+	result := make(chan storagedomain.Health, 1)
+	go func() {
+		health := pool.checkVolume(current.root, id, pool.now())
+		pool.checksMu.Lock()
+		delete(pool.checking, id)
+		pool.checksMu.Unlock()
+		result <- health
+	}()
+	timer := time.NewTimer(healthCheckTimeout)
+	defer timer.Stop()
+	select {
+	case health := <-result:
+		return health
+	case <-timer.C:
+		pool.logger.WarnContext(ctx, "storage volume did not answer its check in time", "volume", id, "folder", current.root, "timeout", healthCheckTimeout)
+		return unresponsive
 	}
 }
 
@@ -221,7 +280,7 @@ func (pool *Pool) markFailed(ctx context.Context, current *member, err error) {
 	if err == nil || errors.Is(err, context.Canceled) || errors.Is(err, os.ErrNotExist) {
 		return
 	}
-	health := CheckVolume(current.root, current.volume.ID, pool.now())
+	health := pool.check(ctx, current)
 	pool.mu.Lock()
 	before := current.health
 	current.health = health

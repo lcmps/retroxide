@@ -782,6 +782,7 @@
   "storage.offline.wrong_marker": "Its folder holds another storage.",
   "storage.offline.read_only": "It cannot be written to.",
   "storage.offline.error": "It cannot be read.",
+  "storage.offline.unresponsive": "It stopped answering, as a share does when its server is down.",
   "storage.drain.paused.no_room": "Waiting: the other storage has no room left.",
   "storage.drain.paused.offline": "Waiting: a storage is offline.",
   "storage.drain.paused.error": "Waiting after an error: {error}",
