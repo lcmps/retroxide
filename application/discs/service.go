@@ -35,6 +35,11 @@ type Repository interface {
 	// AdoptDiscFile makes the uploaded file sourceID the content of targetID, the same disc
 	// stored before, and forgets sourceID; tracks, if given, replace targetID's, with identity.
 	AdoptDiscFile(ctx context.Context, targetID, sourceID string, format romdomain.FileFormat, identity *string, tracks []romdomain.DiscTrack) error
+	// ListDiscsHeldTwice finds discs stored in two files.
+	ListDiscsHeldTwice(ctx context.Context) ([]romdomain.HeldTwice, error)
+	// MergeDiscFiles moves everything using dropID onto keepID, the same disc, forgets dropID,
+	// and returns the storage paths it held.
+	MergeDiscFiles(ctx context.Context, keepID, dropID string) ([]string, error)
 	// ReferencedStoragePaths reports which of paths anything still refers to.
 	ReferencedStoragePaths(ctx context.Context, paths []string) (map[string]bool, error)
 	// FindROMFilePlatform returns the platform of a ROM using the file, or "" when none does.

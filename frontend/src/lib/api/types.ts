@@ -731,6 +731,35 @@ export type StorageHistoryPoint = {
   other_bytes: number;
 };
 
+/** One of the two files holding a disc stored twice. */
+export type DuplicateDiscCopy = {
+  rom_file_id: string;
+  /** chd, tracks (CUE/BIN) or iso. */
+  format: string;
+  size: number;
+  /** The titles of the ROMs using this copy. */
+  titles: string[];
+};
+
+/** A disc stored twice: the copy merging keeps and the one it deletes. */
+export type DuplicateDisc = {
+  keep: DuplicateDiscCopy;
+  drop: DuplicateDiscCopy;
+  /** False when a ROM uses both copies; such a disc is left as it is. */
+  mergeable: boolean;
+};
+
+export type DuplicateDiscs = {
+  items: DuplicateDisc[];
+  /** The space merging every mergeable disc frees. */
+  freeable_bytes: number;
+};
+
+export type MergedDuplicates = {
+  merged: number;
+  freed_bytes: number;
+};
+
 /** The fields to change; missing ones are kept. */
 export type StorageVolumeInput = {
   name?: string;

@@ -82,6 +82,8 @@ const (
 	ActionStorageVolumeRemoved = "storage.volume_removed"
 	ActionStorageDrainStarted  = "storage.drain_started"
 	ActionStorageDrainStopped  = "storage.drain_stopped"
+	// ActionStorageDuplicatesMerged is discs stored twice merged onto one copy each.
+	ActionStorageDuplicatesMerged = "storage.duplicates_merged"
 
 	// ActionDATImported, ActionDATImportFailed and ActionDATDeleted record DATs of known good
 	// dumps coming and going. ActionROMBadDump records a ROM file found to be a bad dump, or not

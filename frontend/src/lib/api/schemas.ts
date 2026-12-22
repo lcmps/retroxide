@@ -1,4 +1,4 @@
-import type { AuditEvent, BulkPreview, BulkResult, BulkSkipCode, AuditPage, CancelOutcome, JobItem, JobKind, JobsPage, JobState, JobsSummary, RomListResponse, SessionResponse, UploadAcceptedResponse, Webhook, WebhookDelivery, WebhookDeliveryPage, WebhookTestResult, StorageHistoryPoint, StorageSnapshot, StorageVolume, DatFile, DatFlag, DatListing, DatStatus, DatSummary, MissingPage, PlatformCompleteness, Library } from './types';
+import type { AuditEvent, BulkPreview, BulkResult, BulkSkipCode, AuditPage, CancelOutcome, JobItem, JobKind, JobsPage, JobState, JobsSummary, RomListResponse, SessionResponse, UploadAcceptedResponse, Webhook, WebhookDelivery, WebhookDeliveryPage, WebhookTestResult, StorageHistoryPoint, StorageSnapshot, StorageVolume, DuplicateDiscCopy, DuplicateDiscs, MergedDuplicates, DatFile, DatFlag, DatListing, DatStatus, DatSummary, MissingPage, PlatformCompleteness, Library } from './types';
 
 function asRecord(value: unknown): Record<string, unknown> | null {
 	return value && typeof value === 'object' && !Array.isArray(value)
@@ -330,6 +330,46 @@ export function parseStorageHistory(value: unknown): StorageHistoryPoint[] {
 		}
 		return item as StorageHistoryPoint;
 	});
+}
+
+function parseDuplicateCopy(value: unknown): DuplicateDiscCopy {
+	const copy = asRecord(value);
+	if (
+		!copy ||
+		typeof copy.rom_file_id !== 'string' ||
+		typeof copy.format !== 'string' ||
+		!isByteCount(copy.size) ||
+		!Array.isArray(copy.titles) ||
+		!copy.titles.every((title) => typeof title === 'string')
+	) {
+		throw new Error('Invalid duplicate discs response');
+	}
+	return { rom_file_id: copy.rom_file_id, format: copy.format, size: copy.size, titles: copy.titles as string[] };
+}
+
+export function parseDuplicateDiscs(value: unknown): DuplicateDiscs {
+	const payload = asRecord(value);
+	if (!payload || !Array.isArray(payload.items) || !isByteCount(payload.freeable_bytes)) {
+		throw new Error('Invalid duplicate discs response');
+	}
+	return {
+		freeable_bytes: payload.freeable_bytes,
+		items: payload.items.map((entry) => {
+			const item = asRecord(entry);
+			if (!item || typeof item.mergeable !== 'boolean') {
+				throw new Error('Invalid duplicate discs response');
+			}
+			return { keep: parseDuplicateCopy(item.keep), drop: parseDuplicateCopy(item.drop), mergeable: item.mergeable };
+		})
+	};
+}
+
+export function parseMergedDuplicates(value: unknown): MergedDuplicates {
+	const payload = asRecord(value);
+	if (!payload || typeof payload.merged !== 'number' || !isByteCount(payload.freed_bytes)) {
+		throw new Error('Invalid merge response');
+	}
+	return { merged: payload.merged, freed_bytes: payload.freed_bytes };
 }
 
 const DAT_STATUSES: readonly string[] = ['verified', 'mismatch', 'unknown', 'no_dat', 'unsupported', 'pending'];

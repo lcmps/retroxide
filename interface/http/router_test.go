@@ -235,7 +235,7 @@ func TestRouterRegistersEveryMountedRustRoute(t *testing.T) {
 		"POST /api/v1/webhooks/:id/rotate-secret", "POST /api/v1/webhooks/:id/test", "GET /api/v1/webhooks/:id/deliveries",
 		"POST /api/v1/webhooks/deliveries/:id/retry",
 		"GET /api/v1/storage", "GET /api/v1/storage/history", "POST /api/v1/storage/volumes", "PATCH /api/v1/storage/volumes/:id",
-		"DELETE /api/v1/storage/volumes/:id", "POST /api/v1/storage/volumes/:id/drain", "POST /api/v1/storage/volumes/:id/undrain",
+		"DELETE /api/v1/storage/volumes/:id", "POST /api/v1/storage/volumes/:id/drain", "POST /api/v1/storage/volumes/:id/undrain", "GET /api/v1/storage/duplicates", "POST /api/v1/storage/duplicates/merge",
 		"GET /api/v1/dat", "POST /api/v1/dat", "GET /api/v1/dat/completeness", "GET /api/v1/dat/missing", "GET /api/v1/dat/missing.csv", "POST /api/v1/dat/refresh", "DELETE /api/v1/dat/:id",
 		"GET /api/v1/me", "PATCH /api/v1/me", "GET /api/v1/settings", "PATCH /api/v1/settings", "GET /api/v1/appearance",
 	}
