@@ -164,7 +164,7 @@ export class UploadQueue {
 			item.reconnecting = false;
 			item.progress = 100;
 			item.phase = 'accepted';
-			item.tracker.track({ upload_id: accepted.upload_id, status: accepted.status, rom_id: null, error: null });
+			item.tracker.track({ upload_id: accepted.upload_id, status: accepted.status, rom_id: null, error: null, bios_id: null });
 		} catch (error) {
 			if (signal.aborted) {
 				return;

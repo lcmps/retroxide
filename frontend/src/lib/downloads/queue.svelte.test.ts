@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { RomSummary } from '#lib/api/types.js';
 import { DownloadQueue, DOWNLOAD_QUEUE_STORAGE_KEY } from './queue.svelte.js';
 
-const rom = (id: string): RomSummary => ({ rom_id: id, title: `Game ${id}`, platform: 'snes', platform_name: 'SNES', sha256: id, cover_art_url: null, disc_count: 1 });
+const rom = (id: string): RomSummary => ({ rom_id: id, title: `Game ${id}`, platform: 'snes', platform_name: 'SNES', sha256: id, cover_art_url: null, cover_thumb_url: null, disc_count: 1 });
 
 function memoryStorage() {
 	const values = new Map<string, string>();

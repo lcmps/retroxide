@@ -111,7 +111,7 @@ export function parseApiErrorPayload(payload: unknown): ApiError | null {
 	return {
 		code,
 		message,
-		request_id: typeof requestId === 'string' ? requestId : undefined
+		request_id: typeof requestId === 'string' ? requestId : ''
 	};
 }
 

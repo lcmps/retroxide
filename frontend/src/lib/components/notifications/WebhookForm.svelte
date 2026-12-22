@@ -2,7 +2,7 @@
 	import ActionButton from '#lib/components/ActionButton.svelte';
 	import { createWebhook, deleteWebhook, rotateWebhookSecret, testWebhook, updateWebhook } from '#lib/api/client.js';
 	import type { Webhook, WebhookFormat, WebhookTestResult } from '#lib/api/types.js';
-	import { WEBHOOK_FORMATS } from '#lib/api/schemas.js';
+	import { WebhookFormatValues } from '#lib/api/generated.js';
 	import { actionLabel } from '#lib/audit/labels.js';
 	import { getValidationAwareErrorMessage } from '#lib/helpers/error.js';
 	import {
@@ -144,7 +144,7 @@
 	<div class="field">
 		<label for={`${formId}-format`}>{t('notifications.form.format', 'Format')}</label>
 		<select id={`${formId}-format`} bind:value={values.format} aria-describedby={`${formId}-format-hint`}>
-			{#each WEBHOOK_FORMATS as format (format)}
+			{#each WebhookFormatValues as format (format)}
 				<option value={format}>{formatName(format as WebhookFormat, t)}</option>
 			{/each}
 		</select>

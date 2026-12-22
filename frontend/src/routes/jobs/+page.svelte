@@ -8,7 +8,7 @@
 	import LoadMoreSentinel from '#lib/components/LoadMoreSentinel.svelte';
 	import { cancelJob, clearFailedJobs, dismissJob, getJobsSummary, listJobs, retryFailedJobs, retryJob } from '#lib/api/client.js';
 	import { ApiClientError } from '#lib/api/errors.js';
-	import { JOB_KINDS, JOB_STATES } from '#lib/api/schemas.js';
+	import { JobKindValues, JobStateValues } from '#lib/api/generated.js';
 	import type { JobItem, JobKind, JobState, JobsSummary } from '#lib/api/types.js';
 	import { kindFromParam, kindLabel, pollWhileVisible, stateFromParam, stateLabel, stateTotal } from '#lib/jobs/jobs.js';
 	import { getErrorMessage } from '#lib/helpers/error.js';
@@ -212,7 +212,7 @@
 
 		{#if !forbidden}
 			<nav class="jobs-tabs" aria-label={t('jobs.statesLabel', 'Job states')}>
-				{#each JOB_STATES as entry (entry)}
+				{#each JobStateValues as entry (entry)}
 					<a
 						href={href(entry)}
 						aria-current={entry === current ? 'page' : undefined}
@@ -224,7 +224,7 @@
 				{/each}
 			</nav>
 			<div class="jobs-kinds" role="group" aria-label={t('jobs.kindsLabel', 'Kind of work')}>
-				{#each JOB_KINDS as entry (entry)}
+				{#each JobKindValues as entry (entry)}
 					{#if entry !== 'other' || (summary?.[current].other ?? 0) > 0}
 						<a href={href(current, entry)} aria-current={entry === kind ? 'true' : undefined}>
 							{kindLabel(entry, t)}

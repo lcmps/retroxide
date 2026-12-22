@@ -11,14 +11,9 @@ import type {
   RomDetail,
   RomListResponse,
   UpdateRomRequest,
-  DownloadFormat
+  DownloadFormat,
+  BulkDownloadTokenResponse
 } from './types';
-import {
-  parseBulkDownloadToken,
-  parseBulkPreview,
-  parseBulkResult,
-  parseRomListResponse
-} from './schemas';
 import { API_BASE_URL, createApiUrl, requestResponse, requestJson, requestNoContent, startDownload } from './http';
 
 /** Server-side ROM list filters: exact platform and case-insensitive search. */
@@ -60,7 +55,7 @@ export function listRoms(limit = 10, cursor?: string, filters: RomListFilters = 
     params.set('library', filters.library);
   }
 
-  return requestJson<unknown>(`/rom?${params.toString()}`, { withAuth: true }).then(parseRomListResponse);
+  return requestJson<RomListResponse>(`/rom?${params.toString()}`, { withAuth: true });
 }
 
 /**
@@ -68,22 +63,22 @@ export function listRoms(limit = 10, cursor?: string, filters: RomListFilters = 
  * names the library.
  */
 export function runBulkAction(action: BulkAction, selection: RomSelection, libraryId?: string): Promise<BulkResult> {
-  return requestJson<unknown>('/rom/bulk', {
+  return requestJson<BulkResult>('/rom/bulk', {
     method: 'POST',
     withAuth: true,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(libraryId ? { action, selection, library_id: libraryId } : { action, selection })
-  }).then(parseBulkResult);
+  });
 }
 
 /** Reports how many ROMs and discs a selection covers, and their size. */
 export function previewSelection(selection: RomSelection): Promise<BulkPreview> {
-  return requestJson<unknown>('/rom/bulk/preview', {
+  return requestJson<BulkPreview>('/rom/bulk/preview', {
     method: 'POST',
     withAuth: true,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ selection })
-  }).then(parseBulkPreview);
+  });
 }
 
 /**
@@ -92,7 +87,7 @@ export function previewSelection(selection: RomSelection): Promise<BulkPreview> 
  * and the selection in its body rather than in a URL. The page stays as it is.
  */
 export async function downloadSelection(selection: RomSelection): Promise<void> {
-  const token = await requestJson<unknown>('/rom/bulk/download-token', { method: 'POST', withAuth: true }).then(parseBulkDownloadToken);
+  const token = await requestJson<BulkDownloadTokenResponse>('/rom/bulk/download-token', { method: 'POST', withAuth: true }).then((response) => response.token);
   const form = document.createElement('form');
   form.method = 'POST';
   form.action = resolveApiLink(createApiUrl('/rom/bulk/download'));

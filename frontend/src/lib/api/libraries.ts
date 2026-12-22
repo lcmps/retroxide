@@ -1,34 +1,30 @@
 import type {
   Library
 } from './types';
-import {
-  parseLibrary,
-  parseLibraries
-} from './schemas';
 import { requestJson, requestNoContent } from './http';
 
 /** The signed-in user's libraries (everyone's, for administrators), by name. */
 export async function listLibraries(): Promise<Library[]> {
-  const libraries = await requestJson<unknown>('/library', { withAuth: true }).then(parseLibraries);
+  const libraries = await requestJson<Library[]>('/library', { withAuth: true });
   return libraries.sort((a, b) => a.name.localeCompare(b.name) || a.library_id.localeCompare(b.library_id));
 }
 
 export function createLibrary(name: string): Promise<Library> {
-  return requestJson<unknown>('/library', {
+  return requestJson<Library>('/library', {
     method: 'POST',
     withAuth: true,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ name })
-  }).then(parseLibrary);
+  });
 }
 
 export function renameLibrary(libraryId: string, name: string): Promise<Library> {
-  return requestJson<unknown>(`/library/${encodeURIComponent(libraryId)}`, {
+  return requestJson<Library>(`/library/${encodeURIComponent(libraryId)}`, {
     method: 'PATCH',
     withAuth: true,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ name })
-  }).then(parseLibrary);
+  });
 }
 
 /** Deletes a library; its ROMs stay in the catalog. */

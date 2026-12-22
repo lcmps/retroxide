@@ -93,6 +93,9 @@ const (
 	// StatusUnsupported: the file is stored in a form whose hash is not the dump's, such as a
 	// CSO or a zip.
 	StatusUnsupported Status = "unsupported"
+	// StatusPending: the file was not checked yet. It is never stored; the API gives it for
+	// files without a check.
+	StatusPending Status = "pending"
 )
 
 // Statuses lists every status, in the order they are shown.

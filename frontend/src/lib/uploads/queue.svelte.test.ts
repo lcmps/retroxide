@@ -24,7 +24,8 @@ const completed = (uploadId: string): UploadStatusResponse => ({
 	upload_id: uploadId,
 	status: 'completed',
 	rom_id: `rom_${uploadId}`,
-	error: null
+	error: null,
+	bios_id: null
 });
 
 describe('UploadQueue', () => {
@@ -126,7 +127,7 @@ describe('UploadQueue', () => {
 		vi.useFakeTimers();
 		try {
 			const { send, pending } = controllableSend();
-			const fetchStatus = vi.fn(async (id: string): Promise<UploadStatusResponse> => ({ upload_id: id, status: 'processing', rom_id: null, error: null }));
+			const fetchStatus = vi.fn(async (id: string): Promise<UploadStatusResponse> => ({ upload_id: id, status: 'processing', rom_id: null, error: null, bios_id: null }));
 			const queue = new UploadQueue(send, fetchStatus, { concurrency: 1 });
 			queue.add([rom('a.nes')]);
 			await vi.advanceTimersByTimeAsync(0);

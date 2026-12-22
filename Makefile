@@ -8,7 +8,7 @@ RELEASE_PLATFORMS ?= linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/a
 
 export CGO_ENABLED := 0
 
-.PHONY: build backend-build release run test race vet check check-all integration integration-mysql bench clean docker-build frontend-install frontend-dev frontend-test frontend-check frontend-build
+.PHONY: build backend-build release run test race vet check check-all integration integration-mysql bench clean docker-build frontend-install frontend-dev frontend-test frontend-check frontend-build types
 
 BENCH_COUNT ?= 5
 
@@ -42,6 +42,10 @@ vet:
 check: test race vet
 
 check-all: check frontend-test frontend-check frontend-build
+
+# The frontend's API types are generated from the Go types; a test fails while they are stale.
+types:
+	$(GO) run ./scripts/tsgen
 
 frontend/node_modules: frontend/package-lock.json
 	cd frontend && $(NPM) ci

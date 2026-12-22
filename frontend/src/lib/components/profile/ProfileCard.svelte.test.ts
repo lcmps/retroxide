@@ -8,7 +8,7 @@ vi.mock('#lib/api/client.js', async (importOriginal) => ({ ...(await importOrigi
 import { display } from '#lib/display.svelte.js';
 import ProfileCard from './ProfileCard.svelte';
 
-const profile: Profile = { user_id: 'usr_1', email: 'player@example.com', username: null, role: 'user', locale: null, font: null, theme: null, cover_badges: true };
+const profile: Profile = { user_id: 'usr_1', email: 'player@example.com', username: null, role: 'user', locale: null, font: null, theme: null, cover_badges: true, server_version: 'dev' };
 
 describe('ProfileCard cover badges', () => {
 	beforeEach(() => {

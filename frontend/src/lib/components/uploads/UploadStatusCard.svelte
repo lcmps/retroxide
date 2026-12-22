@@ -10,6 +10,8 @@
 
 	const t = useTranslate(i18n);
 	const STATE_LABELS: Record<UploadState, [key: string, fallback: string]> = {
+		// An upload is waiting only until its first job starts, which it shows as processing.
+		pending: ['uploads.status.processing', 'Processing upload...'],
 		processing: ['uploads.status.processing', 'Processing upload...'],
 		completed: ['uploads.status.completed', 'Completed'],
 		failed: ['uploads.status.failed', 'Failed']

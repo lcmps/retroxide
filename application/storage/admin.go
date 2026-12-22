@@ -72,7 +72,7 @@ type Admin struct {
 	events     audit.Recorder
 	now        func() time.Time
 	// protected are folders no volume may be in or contain, such as the database's.
-	protected []string
+	protected  []string
 	duplicates Duplicates
 }
 

@@ -9,9 +9,6 @@ import type {
   UploadOptions
 } from './types';
 import { ApiClientError } from './errors';
-import {
-  parseUploadAcceptedResponse
-} from './schemas';
 import { createApiUrl, readStoredSession, expireStoredSession, notifySessionExpired, refreshStoredSession, ensureFreshSession, requestJson, requestNoContent, parseJsonText, getXmlHttpRequestError, startDownload } from './http';
 import { resolveApiLink } from './roms';
 
@@ -94,7 +91,7 @@ export function uploadRom(
     }
     throw getXmlHttpRequestError(request);
   }
-  return parseUploadAcceptedResponse(parseJsonText<unknown>(request.responseText, request.status));
+  return parseJsonText<UploadAcceptedResponse>(request.responseText, request.status);
   })();
 }
 
@@ -161,12 +158,12 @@ export async function downloadBios(biosId: string): Promise<DownloadLink> {
 
 /** Stores a disc from its sheet and the uploaded parts holding its track files. */
 export function assembleDisc(sheetName: string, sheet: string, parts: string[], compress = false): Promise<UploadAcceptedResponse> {
-  return requestJson<unknown>('/upload/disc', {
+  return requestJson<UploadAcceptedResponse>('/upload/disc', {
     method: 'POST',
     withAuth: true,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ sheet_name: sheetName, sheet, parts, compress: compress || undefined })
-  }).then(parseUploadAcceptedResponse);
+  });
 }
 
 /** What the upload page can offer, such as compressing discs to CHD. */

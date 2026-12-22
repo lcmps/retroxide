@@ -20,15 +20,15 @@ type FileDTO struct {
 	ID           int64      `json:"id"`
 	Platform     string     `json:"platform"`
 	PlatformName string     `json:"platform_name"`
-	Source       string     `json:"source"`
-	Kind         string     `json:"kind"`
+	Source       string     `json:"source" ts:"DatSource"`
+	Kind         string     `json:"kind" ts:"DatKind"`
 	Name         string     `json:"name"`
 	Version      string     `json:"version"`
-	State        string     `json:"state"`
+	State        string     `json:"state" ts:"DatState"`
 	Error        string     `json:"error,omitempty"`
 	Games        int        `json:"games"`
 	Entries      int        `json:"entries"`
-	Tracks       string     `json:"tracks"`
+	Tracks       string     `json:"tracks" ts:"DatTracks"`
 	ImportedAt   *time.Time `json:"imported_at"`
 	UpdatedAt    time.Time  `json:"updated_at"`
 }
