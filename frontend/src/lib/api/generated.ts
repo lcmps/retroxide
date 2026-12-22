@@ -80,6 +80,9 @@ export const SetupLockedFieldValues: readonly SetupLockedField[] = ['db_driver',
 export type DiscFormat = 'chd' | 'tracks' | 'iso';
 export const DiscFormatValues: readonly DiscFormat[] = ['chd', 'tracks', 'iso'];
 
+export type CoverSource = 'hasheous' | 'libretro' | 'thegamesdb' | 'screenscraper' | 'wikipedia';
+export const CoverSourceValues: readonly CoverSource[] = ['hasheous', 'libretro', 'thegamesdb', 'screenscraper', 'wikipedia'];
+
 /** Kind is who maintains a DAT. */
 export type DatKind = 'no-intro' | 'redump' | 'other';
 export const DatKindValues: readonly DatKind[] = ['no-intro', 'redump', 'other'];
@@ -512,6 +515,30 @@ export type Platform = {
 	rom_count: number;
 	/** BIOSCount counts the platform's BIOS files; a platform may have BIOS files and no games. */
 	bios_count: number;
+};
+
+/** CoverOptionDTO is a cover a metadata source has of a ROM. */
+export type CoverOption = {
+	/** ID names the option when choosing it; it is the start of the image's SHA-256. */
+	id: string;
+	/** Source is the service the cover comes from (see CoverSourceHasheous and the others). */
+	source: CoverSource;
+	/** Region names the release the cover is of, when the source says. */
+	region?: string;
+	/** URL loads the image; it carries a signed token, so an <img> can show it. */
+	url: string;
+	/** Current marks the cover the ROM has now. */
+	current: boolean;
+};
+
+/** CoverOptionsResponseDTO lists the covers to choose from, the one a scrape would pick first. */
+export type CoverOptionsResponse = {
+	item: CoverOption[];
+};
+
+/** ChooseCoverRequest names the cover option to make the ROM's cover. */
+export type ChooseCoverRequest = {
+	option_id?: string;
 };
 
 /** BulkResultDTO reports how many ROMs an action was done for, and which it skipped and why. */

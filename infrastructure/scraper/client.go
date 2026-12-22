@@ -23,8 +23,11 @@ import (
 )
 
 const (
-	SourceHasheous = "hasheous"
-	SourceLibretro = "libretro"
+	SourceHasheous      = rom.CoverSourceHasheous
+	SourceLibretro      = rom.CoverSourceLibretro
+	SourceTheGamesDB    = rom.CoverSourceTheGamesDB
+	SourceScreenScraper = rom.CoverSourceScreenScraper
+	SourceWikipedia     = rom.CoverSourceWikipedia
 
 	maxJSONBytes  = 4 << 20
 	maxImageBytes = 10 << 20
@@ -36,6 +39,10 @@ type Endpoints struct {
 	Hasheous           string
 	LibretroDatabase   string
 	LibretroThumbnails string
+	// Wikipedia is the address of a Wikipedia edition, with {lang} for its language code.
+	Wikipedia string
+	// WikimediaUploads is where Wikipedia's images are kept; covers are taken only from there.
+	WikimediaUploads string
 }
 
 func DefaultEndpoints() Endpoints {
@@ -43,6 +50,8 @@ func DefaultEndpoints() Endpoints {
 		Hasheous:           "https://hasheous.org",
 		LibretroDatabase:   "https://raw.githubusercontent.com/libretro/libretro-database/master/metadat",
 		LibretroThumbnails: "https://raw.githubusercontent.com/libretro-thumbnails",
+		Wikipedia:          "https://{lang}.wikipedia.org",
+		WikimediaUploads:   "https://upload.wikimedia.org/",
 	}
 }
 
@@ -188,23 +197,10 @@ func (client *Client) Scrape(ctx context.Context, query rom.ScrapeQuery) (*rom.S
 		}
 	}
 
-	match, err := client.lookupHasheous(ctx, query)
-	// A disc no database has the hashes of, such as a translation, is looked up as the known
-	// dump its serial belongs to.
-	var entry *datEntry
-	if system, ok := libretroSystems[query.Platform]; ok && match == nil && err == nil && query.Serial != "" {
-		var known *datEntry
-		if known, err = client.lookupLibretro(ctx, system, query); err == nil && known == nil {
-			if known, err = client.lookupSerial(ctx, system, query.Serial); known != nil {
-				entry = known
-				match, err = client.lookupHasheous(ctx, rom.ScrapeQuery{SHA1: known.sha1})
-			}
-		}
-	}
+	found := client.identify(ctx, query, &failures)
+	match, entry, system := found.match, found.entry, found.system
 	hasheousCover := ""
-	if err != nil {
-		failures.add(err)
-	} else if match != nil {
+	if match != nil {
 		matched = true
 		result.Source = SourceHasheous
 		result.Title = match.Name
@@ -218,24 +214,9 @@ func (client *Client) Scrape(ctx context.Context, query rom.ScrapeQuery) (*rom.S
 		if match.Platform != nil {
 			result.Platform = romdomain.PlatformKeyForName(match.Platform.Name)
 		}
-		if imageID := match.attribute("Logo"); hasheousImageID.MatchString(imageID) {
-			hasheousCover = client.endpoints.Hasheous + "/api/v1/images/" + imageID
-		}
+		hasheousCover = client.hasheousCoverURL(match)
 	}
-
-	// A hash match names the actual system, which beats a platform guessed from the extension.
-	platform := query.Platform
-	if result.Platform != "" {
-		platform = result.Platform
-	}
-	system, known := libretroSystems[platform]
-	if known && entry == nil {
-		if entry, err = client.lookupLibretro(ctx, system, query); err != nil {
-			failures.add(err)
-		}
-	} else if platform != query.Platform {
-		entry = nil // the serial's game is of another system than the one to take images from
-	}
+	known := found.known
 	if entry != nil {
 		matched = true
 		if result.Source == "" {
@@ -283,6 +264,25 @@ func (client *Client) Scrape(ctx context.Context, query rom.ScrapeQuery) (*rom.S
 		fetches.Wait()
 	}
 
+	// Neither Hasheous nor libretro had a cover, or a description: the other databases Hasheous
+	// links the game to may.
+	if match != nil && (len(result.Cover) == 0 || result.Description == "") {
+		more := client.moreSources(ctx, match, &failures)
+		if result.Description == "" && more.wikipedia != nil {
+			result.Description = more.wikipedia.extract
+		}
+		for _, cover := range more.covers {
+			if len(result.Cover) > 0 {
+				break
+			}
+			if content, err := client.fetchImage(ctx, cover.url); err == nil {
+				result.Cover = content
+			} else if !errors.Is(err, errUpstreamNoHit) {
+				failures.add(err)
+			}
+		}
+	}
+
 	if !matched {
 		if errs := failures.all(); len(errs) > 0 {
 			return nil, fault.UpstreamUnavailable("metadata services are unavailable, try again later", errors.Join(errs...))
@@ -317,7 +317,11 @@ type hasheousMatch struct {
 	Name     string `json:"name"`
 	Platform *struct {
 		Name string `json:"name"`
+		// Metadata names the platform in the other databases, such as ScreenScraper's system.
+		Metadata []hasheousLink `json:"metadata"`
 	} `json:"platform"`
+	// Metadata names the game in the other databases Hasheous links it to.
+	Metadata  []hasheousLink `json:"metadata"`
 	Publisher *struct {
 		Name string `json:"name"`
 	} `json:"publisher"`
@@ -330,6 +334,23 @@ type hasheousMatch struct {
 		AttributeName string          `json:"attributeName"`
 		Value         json.RawMessage `json:"value"`
 	} `json:"attributes"`
+}
+
+// hasheousLink is a game's or platform's entry in another database, as Hasheous links them.
+type hasheousLink struct {
+	Source string `json:"source"`
+	ID     string `json:"id"`
+	Status string `json:"status"`
+}
+
+// linkedID is the ID source gives the game or platform in links, or "" when none is linked.
+func linkedID(links []hasheousLink, source string) string {
+	for _, link := range links {
+		if strings.EqualFold(link.Source, source) && link.Status == "Mapped" {
+			return strings.TrimSpace(link.ID)
+		}
+	}
+	return ""
 }
 
 func (match *hasheousMatch) attribute(name string) string {
@@ -381,6 +402,8 @@ type datIndex struct {
 	// bySerial finds a disc's game by rom.SerialKey of its serial. A serial of games with
 	// different titles has an entry without a name.
 	bySerial map[string]datEntry
+	// byTitle lists a game's releases (one per region or revision) by their canonical title.
+	byTitle map[string][]datEntry
 }
 
 // lookupSerial finds the game a disc's serial belongs to; nil when that is not one title.
@@ -500,7 +523,7 @@ func (client *Client) loadDAT(ctx context.Context, database string, optional boo
 }
 
 func emptyDATIndex() *datIndex {
-	return &datIndex{bySHA1: map[string]datEntry{}, byCRC: map[string]datEntry{}, bySerial: map[string]datEntry{}}
+	return &datIndex{bySHA1: map[string]datEntry{}, byCRC: map[string]datEntry{}, bySerial: map[string]datEntry{}, byTitle: map[string][]datEntry{}}
 }
 
 func (client *Client) downloadDAT(ctx context.Context, database string, optional bool) (*datIndex, error) {
@@ -544,6 +567,12 @@ func parseDAT(reader io.Reader) (*datIndex, error) {
 						index.bySerial[key] = current
 					} else if canonicalTitle(other.name) != canonicalTitle(current.name) {
 						index.bySerial[key] = datEntry{}
+					}
+				}
+				if _, listed := index.bySHA1[strings.ToUpper(match[1])]; !listed {
+					title := canonicalTitle(current.name)
+					if releases := index.byTitle[title]; len(releases) == 0 || releases[len(releases)-1].name != current.name {
+						index.byTitle[title] = append(releases, current)
 					}
 				}
 				index.bySHA1[strings.ToUpper(match[1])] = current

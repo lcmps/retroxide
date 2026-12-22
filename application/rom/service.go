@@ -33,6 +33,8 @@ type Service struct {
 	datCheck       func(ctx context.Context, romFileID string) error
 	queueCHDCheck  func(ctx context.Context, romFileID string)
 	queueCHDRepair func(ctx context.Context, romFileID string) error
+	// coverOptions keeps the covers last listed for a few ROMs, to show and choose from.
+	coverOptions coverOptionCache
 }
 
 // Verifications reads the last checks of files against their platform's DAT.
@@ -637,22 +639,31 @@ func (service *Service) scrapeInBackground(ctx context.Context, rom *romdomain.R
 	return err
 }
 
-func (service *Service) scrape(ctx context.Context, requester identity.Requester, rom *romdomain.ROM) (ROMDetailDTO, error) {
+// scrapeQuery is what the metadata sources are asked about rom: its file's hashes and serial.
+func (service *Service) scrapeQuery(ctx context.Context, rom *romdomain.ROM) (ScrapeQuery, error) {
 	romFile, err := service.repository.FindROMFileByID(ctx, rom.ROMFileID)
 	if err != nil {
-		return ROMDetailDTO{}, err
+		return ScrapeQuery{}, err
 	}
 	if romFile == nil {
-		return ROMDetailDTO{}, fault.Internal(fmt.Errorf("rom_file %s not found", rom.ROMFileID))
+		return ScrapeQuery{}, fault.Internal(fmt.Errorf("rom_file %s not found", rom.ROMFileID))
 	}
 	query := ScrapeQuery{Platform: rom.Identity.Platform, SHA1: romFile.Hash.SHA1, CRC32: romFile.Hash.CRC32, MD5: romFile.Hash.MD5, Serial: romFile.DiscSerial}
 	// Disc databases list track files, so a disc is looked up by its primary track.
 	tracks, err := service.repository.FindDiscTracks(ctx, romFile.ID)
 	if err != nil {
-		return ROMDetailDTO{}, err
+		return ScrapeQuery{}, err
 	}
 	if primary, ok := romdomain.PrimaryTrack(tracks); ok {
 		query.SHA1, query.CRC32, query.MD5 = primary.Hash.SHA1, primary.Hash.CRC32, primary.Hash.MD5
+	}
+	return query, nil
+}
+
+func (service *Service) scrape(ctx context.Context, requester identity.Requester, rom *romdomain.ROM) (ROMDetailDTO, error) {
+	query, err := service.scrapeQuery(ctx, rom)
+	if err != nil {
+		return ROMDetailDTO{}, err
 	}
 	result, err := service.scraper.Scrape(ctx, query)
 	if err != nil {

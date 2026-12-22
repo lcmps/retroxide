@@ -22,6 +22,7 @@ const ACTION_LABELS: Record<string, string> = {
 	'rom.updated': 'ROM edited',
 	'rom.deleted': 'ROM deleted',
 	'rom.cover_uploaded': 'Cover uploaded',
+	'rom.cover_chosen': 'Cover chosen',
 	'rom.merged': 'ROMs merged',
 	'rom.disc_split': 'Disc split off',
 	'rom.discs_reordered': 'Discs reordered',

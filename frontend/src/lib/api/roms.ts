@@ -11,7 +11,9 @@ import type {
   RomListResponse,
   UpdateRomRequest,
   DownloadFormat,
-  BulkDownloadTokenResponse
+  BulkDownloadTokenResponse,
+  ChooseCoverRequest,
+  CoverOptionsResponse
 } from './types';
 import { API_BASE_URL, createApiUrl, requestResponse, requestJson, requestNoContent, startDownload } from './http';
 
@@ -145,6 +147,22 @@ export function uploadRomCover(romId: string, file: File): Promise<RomDetail> {
     method: 'POST',
     withAuth: true,
     body: formData
+  });
+}
+
+/** Lists the covers the metadata sources have of a ROM; the server downloads them all first. */
+export function listCoverOptions(romId: string): Promise<CoverOptionsResponse> {
+  return requestJson<CoverOptionsResponse>(`/rom/${encodeURIComponent(romId)}/cover/option`, { withAuth: true });
+}
+
+/** Makes one of the listed covers the ROM's cover. */
+export function chooseCover(romId: string, optionId: string): Promise<RomDetail> {
+  const payload: ChooseCoverRequest = { option_id: optionId };
+  return requestJson<RomDetail>(`/rom/${encodeURIComponent(romId)}/cover/option`, {
+    method: 'PUT',
+    withAuth: true,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
   });
 }
 

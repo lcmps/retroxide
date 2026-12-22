@@ -29,6 +29,7 @@
   import VerificationBadge from '#lib/components/dat/VerificationBadge.svelte';
   import { plainTitle } from '#lib/dat/labels.js';
   import Markdown from '#lib/components/ui/Markdown.svelte';
+  import CoverPicker from '#lib/components/rom/CoverPicker.svelte';
 
   let { data }: PageProps = $props();
 
@@ -268,6 +269,15 @@
     }
   }
 
+  /** The cover picker is open; quietly when a metadata fetch opened it. */
+  let coverPickerOpen = $state(false);
+  let coverPickerQuiet = $state(false);
+
+  function openCoverPicker(quiet: boolean): void {
+    coverPickerQuiet = quiet;
+    coverPickerOpen = true;
+  }
+
   async function scrapeCurrentRom(): Promise<void> {
     if (!rom) {
       return;
@@ -281,6 +291,8 @@
       if (romId !== data.romId) return;
       rom = updated;
       message = t('rom.messages.scrapeSuccess', 'Scrape complete.');
+      // Offer the other covers the databases have; with no choice to make, it stays closed.
+      openCoverPicker(true);
     } catch (error) {
       if (romId !== data.romId) return;
       if (error instanceof ApiClientError && error.code === 'not_found') {
@@ -406,6 +418,18 @@
             </Hint>
           {/if}
         </div>
+        {#if editing}
+          <ActionButton
+            type="button"
+            variant="secondary"
+            hint={t('rom.cover.chooseHint', 'Pick one of the covers the game databases have of this ROM')}
+            disabled={uploadingCover || scraping || deleting || discBusy}
+            aria-haspopup="dialog"
+            onclick={() => openCoverPicker(false)}
+          >
+            {t('rom.cover.choose', 'Choose from databases')}
+          </ActionButton>
+        {/if}
         {#if coverMessage}
           <p class={['rom-cover-message', { 'rom-cover-message--error': coverFailed }]} role={coverFailed ? 'alert' : 'status'}>{coverMessage}</p>
         {/if}
@@ -543,6 +567,16 @@
         <ActionButton type="button" variant="danger" disabled={deleting || scraping || downloading || discBusy} aria-haspopup="dialog" hint={t('rom.actions.deleteHint', 'Permanently remove this ROM and its file')} onclick={() => { deleteOpen = true; }}>
           {t('rom.actions.delete', 'Delete ROM')}
         </ActionButton>
+        <CoverPicker
+          bind:open={coverPickerOpen}
+          quiet={coverPickerQuiet}
+          romId={rom.rom_id}
+          title={rom.title}
+          onchosen={(updated) => {
+            rom = updated;
+            message = t('rom.coverPicker.chosen', 'Cover changed.');
+          }}
+        />
         <ConfirmDialog
           bind:open={deleteOpen}
           title={t('rom.delete.title', 'Delete this ROM?')}

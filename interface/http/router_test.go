@@ -243,6 +243,7 @@ func TestRouterRegistersEveryRoute(t *testing.T) {
 		"GET /api/v1/platforms", "GET /api/v1/platforms/catalog",
 		"GET /api/v1/rom", "GET /api/v1/rom/:rom_id", "PATCH /api/v1/rom/:rom_id", "DELETE /api/v1/rom/:rom_id",
 		"GET /api/v1/rom/:rom_id/cover", "GET /api/v1/rom/:rom_id/cover/thumb", "POST /api/v1/rom/:rom_id/cover", "GET /api/v1/rom/:rom_id/download",
+		"GET /api/v1/rom/:rom_id/cover/option", "GET /api/v1/rom/:rom_id/cover/option/:option_id", "PUT /api/v1/rom/:rom_id/cover/option",
 		"POST /api/v1/rom/:rom_id/download-link", "GET /api/v1/download",
 		"POST /api/v1/rom/:rom_id/share", "GET /api/v1/share/:token", "GET /api/v1/share/:token/cover", "POST /api/v1/share/:token",
 		"GET /api/v1/bios", "GET /api/v1/bios/:bios_id", "PATCH /api/v1/bios/:bios_id", "DELETE /api/v1/bios/:bios_id", "GET /api/v1/bios/:bios_id/download", "POST /api/v1/bios/:bios_id/download-link",

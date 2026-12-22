@@ -29,6 +29,30 @@ type ROMListResponseDTO struct {
 	Total *uint64 `json:"total,omitempty"`
 }
 
+// CoverOptionDTO is a cover a metadata source has of a ROM.
+type CoverOptionDTO struct {
+	// ID names the option when choosing it; it is the start of the image's SHA-256.
+	ID string `json:"id"`
+	// Source is the service the cover comes from (see CoverSourceHasheous and the others).
+	Source string `json:"source" ts:"CoverSource"`
+	// Region names the release the cover is of, when the source says.
+	Region string `json:"region,omitempty"`
+	// URL loads the image; it carries a signed token, so an <img> can show it.
+	URL string `json:"url"`
+	// Current marks the cover the ROM has now.
+	Current bool `json:"current"`
+}
+
+// CoverOptionsResponseDTO lists the covers to choose from, the one a scrape would pick first.
+type CoverOptionsResponseDTO struct {
+	Item []CoverOptionDTO `json:"item"`
+}
+
+// ChooseCoverRequest names the cover option to make the ROM's cover.
+type ChooseCoverRequest struct {
+	OptionID string `json:"option_id"`
+}
+
 type ROMDetailDTO struct {
 	ROMID          string     `json:"rom_id"`
 	Title          string     `json:"title"`
