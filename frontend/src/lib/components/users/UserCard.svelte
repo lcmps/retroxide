@@ -82,7 +82,7 @@
 				<h2 id={`${id}-name`}>{user.username ?? user.email}</h2>
 				{#if user.username}<p class="muted">{user.email}</p>{/if}
 			</div>
-			<span class="role-badge" class:role-badge--admin={user.role === 'admin'}>{roleLabel}</span>
+			<span class={['role-badge', { 'role-badge--admin': user.role === 'admin' }]}>{roleLabel}</span>
 		</header>
 		{#if user.is_self}<p class="muted self">{t('users.labels.self', 'This is you.')}</p>{/if}
 

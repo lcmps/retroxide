@@ -33,13 +33,13 @@
 
 <ul class="webhooks">
 	{#each webhooks as webhook (webhook.id)}
-		<li class="webhook" class:webhook--selected={webhook.id === selectedId}>
+		<li class={['webhook', { 'webhook--selected': webhook.id === selectedId }]}>
 			<button type="button" class="webhook__main" onclick={() => onselect(webhook.id)} aria-pressed={webhook.id === selectedId}>
 				<span class="webhook__name">{webhook.name}</span>
 				<span class="webhook__meta">
 					{formatName(webhook.format, t)} · {webhook.host} · {t('notifications.list.events', '{count} events', { count: webhook.events.length })}
 				</span>
-				<span class="webhook__status" class:webhook__status--failed={webhook.last_delivery?.status === 'failed'}>{lastDelivery(webhook)}</span>
+				<span class={['webhook__status', { 'webhook__status--failed': webhook.last_delivery?.status === 'failed' }]}>{lastDelivery(webhook)}</span>
 			</button>
 			{#if !webhook.readable}
 				<span class="badge" title={t('notifications.list.unreadableHint', 'The server secret changed, so its address must be entered again.')}>

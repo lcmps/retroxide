@@ -205,7 +205,7 @@
 <section class="card stack" aria-labelledby="profile-card-title">
 	<header class="card__header">
 		<h2 id="profile-card-title">{t('profile.title', 'Profile')}</h2>
-		<span class="role-badge" class:role-badge--admin={profile.role === 'admin'}>{roleLabel}</span>
+		<span class={['role-badge', { 'role-badge--admin': profile.role === 'admin' }]}>{roleLabel}</span>
 	</header>
 
 	<div class="language stack">

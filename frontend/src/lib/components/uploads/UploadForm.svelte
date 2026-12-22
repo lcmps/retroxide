@@ -100,7 +100,7 @@
 </script>
 
 <form class="upload-form" onsubmit={submit}>
-	<label class="upload-picker" class:dragging ondragover={dragOver} ondragleave={() => (dragging = false)} ondrop={drop}>
+	<label class={['upload-picker', { dragging }]} ondragover={dragOver} ondragleave={() => (dragging = false)} ondrop={drop}>
 		<span>{t('uploads.pick_file', 'Choose ROM files')}</span>
 		<span class="upload-picker__drop">{t('uploads.form.drop', 'or drop them here')}</span>
 		<!-- BIOS files come in types beyond the game list; the server checks them against its list. -->

@@ -208,7 +208,7 @@
 			<label class="library-filter">
 				<span class="visually-hidden">{t('library.verification.label', 'Verification')}</span>
 				<select
-					class:active={Boolean(verification)}
+					class={{ active: Boolean(verification) }}
 					value={verification ?? ''}
 					title={t('library.verification.label', 'Verification')}
 					onchange={(event) => changeVerification(event.currentTarget.value)}
@@ -245,17 +245,17 @@
 	{:else}
 		<ul class="rom-gallery" aria-label={t('library.roms.title', 'ROM Catalog')} aria-busy={pager.loading}>
 			{#each pager.items as rom, index (rom.rom_id)}
-				{@const badge = platformBadge(rom.platform)}
-				{@const discs = rom.disc_count > 1 ? t('library.discCount', '{count} discs', { count: rom.disc_count }) : ''}
-				{@const mark = display.coverBadges ? coverMark(rom.verification, t) : null}
-				{@const label = [rom.title, rom.platform_name, discs, mark?.label].filter(Boolean).join(", ")}
+				{const badge = $derived(platformBadge(rom.platform))}
+				{const discs = $derived(rom.disc_count > 1 ? t('library.discCount', '{count} discs', { count: rom.disc_count }) : '')}
+				{const mark = $derived(display.coverBadges ? coverMark(rom.verification, t) : null)}
+				{const label = $derived([rom.title, rom.platform_name, discs, mark?.label].filter(Boolean).join(", "))}
 				{#snippet face()}
 					<div class="rom-cover" aria-hidden="true">
 						<RomCover romId={rom.rom_id} coverArtUrl={rom.cover_art_url} coverThumbUrl={rom.cover_thumb_url} />
 						{#if badge}<div class="rom-platform">{badge}</div>{/if}
 						{#if discs}<div class="rom-discs">{discs}</div>{/if}
 						{#if mark && !selection.active}<div class="rom-check-mark rom-check-mark--{mark.tone}">{mark.icon}</div>{/if}
-						{#if selection.active}<div class="rom-check" class:rom-check--on={selection.has(rom.rom_id)}></div>{/if}
+						{#if selection.active}<div class={['rom-check', { 'rom-check--on': selection.has(rom.rom_id) }]}></div>{/if}
 					</div>
 					<Tooltip.Root>
 						<Tooltip.Trigger>

@@ -261,7 +261,7 @@
 		{#each navLinks as link (link.path)}
 			<a
 				href={resolve(link.path)}
-				class:current={inSection(link.path)}
+				class={{ current: inSection(link.path) }}
 				aria-current={activePath === link.path ? "page" : undefined}
 				aria-label={link.path === "/uploads" && uploadQueue.transferring ? uploadsInProgress : undefined}
 				title={link.path === "/uploads" && uploadQueue.transferring ? uploadsInProgress : undefined}

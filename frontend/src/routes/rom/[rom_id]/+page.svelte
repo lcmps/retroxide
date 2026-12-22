@@ -412,7 +412,7 @@
           {/if}
         </div>
         {#if coverMessage}
-          <p class="rom-cover-message" class:rom-cover-message--error={coverFailed} role={coverFailed ? 'alert' : 'status'}>{coverMessage}</p>
+          <p class={['rom-cover-message', { 'rom-cover-message--error': coverFailed }]} role={coverFailed ? 'alert' : 'status'}>{coverMessage}</p>
         {/if}
       </div>
       <div class="rom-details" id="rom-details">
@@ -451,8 +451,8 @@
             {/each}
           </dl>
           {#if rom.verification}
-            {@const check = rom.verification}
-            {@const datName = check.dat_game ? plainTitle(check.dat_game) : ''}
+            {const check = $derived(rom.verification)}
+            {const datName = $derived(check.dat_game ? plainTitle(check.dat_game) : '')}
             <dl class="rom-fields rom-verification" aria-label={t('rom.verification.title', 'Verification')}>
               <div class="rom-field">
                 <dt>{t('rom.verification.title', 'Verification')}</dt>

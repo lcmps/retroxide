@@ -18,7 +18,7 @@
 
 <ul class="completeness">
 	{#each items as item (item.platform)}
-		{@const share = percent(item.owned, item.total)}
+		{const share = $derived(percent(item.owned, item.total))}
 		<li>
 			<button
 				type="button"

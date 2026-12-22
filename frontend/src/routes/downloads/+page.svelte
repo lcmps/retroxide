@@ -108,7 +108,7 @@
 						<div>
 							<strong>{item.title}</strong>
 							<span>{item.platform}</span>
-							<span class="download-status" class:download-status--failed={item.status === 'failed'}>
+							<span class={['download-status', { 'download-status--failed': item.status === 'failed' }]}>
 								{statusLabel(item.status)}{#if item.status === 'completed' && item.filename} · {item.filename}{/if}
 							</span>
 							{#if item.status === 'failed' && item.error}<span class="download-status download-status--failed" role="alert">{item.error}</span>{/if}
@@ -130,7 +130,7 @@
 		{:else}
 			<ul class="download-list">
 				{#each catalog.items as rom (rom.rom_id)}
-					{@const queued = queue.has(rom.rom_id)}
+					{const queued = $derived(queue.has(rom.rom_id))}
 					<li class="download-row">
 						<div><strong>{rom.title}</strong><span>{rom.platform_name}</span></div>
 						<ActionButton

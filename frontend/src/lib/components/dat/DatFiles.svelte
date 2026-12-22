@@ -124,7 +124,7 @@
 								</td>
 								<td>{file.games.toLocaleString()}</td>
 								<td>
-									<span class:failed={file.state === 'failed'}>{stateLabel(file)}</span>
+									<span class={{ failed: file.state === 'failed' }}>{stateLabel(file)}</span>
 									{#if file.error}<span class="reason">{file.error}</span>{/if}
 								</td>
 								<td>

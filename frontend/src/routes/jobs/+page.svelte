@@ -216,7 +216,7 @@
 					<a
 						href={href(entry)}
 						aria-current={entry === current ? 'page' : undefined}
-						class:failed={entry === 'failed' && stateTotal(summary, 'failed') > 0}
+						class={{ failed: entry === 'failed' && stateTotal(summary, 'failed') > 0 }}
 					>
 						{stateLabel(entry, t)}
 						<span class="jobs-count">{stateTotal(summary, entry)}</span>

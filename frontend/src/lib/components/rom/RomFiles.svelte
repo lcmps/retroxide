@@ -64,7 +64,7 @@
 	{#each files as file (file.rom_file_id || file.number)}
 		{#if file.chd_check === 'damaged' || file.chd_check === 'mismatch' || file.chd_check === 'repairing'}
 			<div class="check">
-				<p class="warning" class:warning--repairing={file.chd_check === 'repairing'} role="status">
+				<p class={['warning', { 'warning--repairing': file.chd_check === 'repairing' }]} role="status">
 					{#if multi}<strong>{t('rom.discs.item', 'Disc {number}', { number: file.number })}:</strong>{/if}
 					{#if file.chd_check === 'damaged'}
 						{t('rom.files.chdDamaged', 'This CHD is damaged and cannot be read whole. Replace it with a good copy.')}

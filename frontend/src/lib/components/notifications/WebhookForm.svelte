@@ -211,7 +211,7 @@
 	{#if error}<p class="message message--error" role="alert">{error}</p>{/if}
 	{#if message}<p class="message" role="status">{message}</p>{/if}
 	{#if testResult}
-		<p class="message" class:message--error={!testResult.ok} role="status" data-testid="test-result">
+		<p class={['message', { 'message--error': !testResult.ok }]} role="status" data-testid="test-result">
 			{testResult.ok
 				? t('notifications.form.testOk', 'The test was delivered (HTTP {status}).', { status: testResult.status ?? '' })
 				: t('notifications.form.testFailed', 'The test failed: {error}', { error: testResult.error ?? '' })}

@@ -48,7 +48,7 @@
 <SetupSection legend={t('setup.database.title', 'Database')}>
 	<div class="segmented" role="radiogroup" aria-label={t('setup.database.driver', 'Database driver')}>
 		{#each DRIVERS as [value, label] (value)}
-			<label class:selected={driver === value} class:disabled={lockedHints.driver}>
+			<label class={{ selected: driver === value, disabled: lockedHints.driver }}>
 				<input type="radio" name="driver" {value} bind:group={driver} disabled={!!lockedHints.driver} />
 				{label}
 			</label>
@@ -65,7 +65,7 @@
 			hint={lockedHints.sqlitePath}
 		/>
 	{:else}
-		{@const mysqlLocked = !!lockedHints.mysql}
+		{const mysqlLocked = $derived(!!lockedHints.mysql)}
 		<div class="field-row">
 			<div class="field-row__grow">
 				<SetupField label={t('setup.mysql.host', 'Host')} bind:value={mysql.host} oninput={resetTest} required disabled={mysqlLocked} />
@@ -100,7 +100,7 @@
 				{testing ? t('setup.mysql.testing', 'Testing...') : t('setup.mysql.test', 'Test connection')}
 			</ActionButton>
 			{#if testResult}
-				<p class="test-result" class:test-result--ok={testResult.ok} role="status">{testResult.message}</p>
+				<p class={['test-result', { 'test-result--ok': testResult.ok }]} role="status">{testResult.message}</p>
 			{/if}
 		</div>
 	{/if}

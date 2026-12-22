@@ -117,7 +117,7 @@
 			<fieldset class="stack">
 				<legend>{t(...(GROUP_LABELS[group] ?? [`settings.groups.${group}`, group]))}</legend>
 				{#each items as setting (setting.key)}
-					{@const id = `setting-${setting.key}`}
+					{const id = $derived(`setting-${setting.key}`)}
 					<div class="setting">
 						<div class="setting__heading">
 							<label for={id}>{label(setting)}</label>

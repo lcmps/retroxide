@@ -51,12 +51,11 @@
 
 <div class="library-sort" role="group" aria-label={t('library.sort.label', 'Sort the library')}>
 	{#each SORT_FIELDS as field (field)}
-		{@const Icon = icons[field]}
-		{@const active = sort?.field === field}
+		{const Icon = $derived(icons[field])}
+		{const active = $derived(sort?.field === field)}
 		<button
 			type="button"
-			class="library-sort__button"
-			class:library-sort__button--active={active}
+			class={['library-sort__button', { 'library-sort__button--active': active }]}
 			aria-label={label(field)}
 			title={label(field)}
 			onclick={() => select(field)}

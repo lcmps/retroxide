@@ -115,7 +115,7 @@
 					</thead>
 					<tbody>
 						{#each entries as entry (entry.bios_id)}
-							{@const file = rowFile(entry)}
+							{const file = $derived(rowFile(entry))}
 							<tr>
 								<td class="bios-unknown">
 									{file.name}
