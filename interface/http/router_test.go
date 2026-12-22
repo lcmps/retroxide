@@ -227,7 +227,7 @@ func TestCORSPreflightAllowsPatchAndRejectsUnsupportedMethod(t *testing.T) {
 	}
 }
 
-func TestRouterRegistersEveryMountedRustRoute(t *testing.T) {
+func TestRouterRegistersEveryRoute(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	router := NewRouter(Dependencies{}, Options{})
 	registered := make(map[string]bool)

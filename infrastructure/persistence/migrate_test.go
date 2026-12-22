@@ -78,7 +78,7 @@ func TestValidateMigrationHistoryRejectsUnknownVersionOrName(t *testing.T) {
 	}
 }
 
-func TestValidateMigrationHistoryAcceptsRustVersionNine(t *testing.T) {
+func TestValidateMigrationHistoryAcceptsEveryKnownMigration(t *testing.T) {
 	records := make([]SchemaMigrationModel, 0, len(sqliteMigrations))
 	for _, item := range sqliteMigrations {
 		records = append(records, SchemaMigrationModel{Version: item.version, Name: item.name})
