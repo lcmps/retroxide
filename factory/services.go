@@ -218,7 +218,7 @@ func NewServices(settings config.Config, repositories *persistence.Repositories,
 	services.DATImporter = importer
 	services.DATAdmin = appdat.NewAdmin(repositories, datFiles, importer).WithAudit(recorder)
 	services.DATCollection = appdat.NewCollection(repositories, repositories)
-	services.StorageAdmin = appstorage.NewAdmin(repositories, pool, services.StorageUsage, services.Drainer).WithAudit(recorder)
+	services.StorageAdmin = appstorage.NewAdmin(repositories, pool, services.StorageUsage, services.Drainer).WithAudit(recorder).WithDuplicates(services.Discs)
 	if settings.DBDriver == "sqlite" {
 		// No volume may hold, or be held in, the database's folder.
 		services.StorageAdmin.Protecting(filepath.Dir(settings.SQLitePath))

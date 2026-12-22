@@ -1,4 +1,6 @@
 import type {
+  DuplicateDiscs,
+  MergedDuplicates,
   Webhook,
   WebhookDeliveryPage,
   WebhookInput,
@@ -30,6 +32,8 @@ import {
   parseWebhookList,
   parseWebhookTestResult,
   parseStorageHistory,
+  parseDuplicateDiscs,
+  parseMergedDuplicates,
   parseStorageSnapshot
 } from './schemas';
 import { requestResponse, requestJson, requestNoContent } from './http';
@@ -217,6 +221,16 @@ export function getStorage(): Promise<StorageSnapshot> {
 /** Each volume's space on each of the last days, oldest first. */
 export function getStorageHistory(days = 90): Promise<StorageHistoryPoint[]> {
   return requestJson<unknown>(`/storage/history?days=${days}`, { withAuth: true }).then(parseStorageHistory);
+}
+
+/** The discs stored twice, and the space merging them frees; administrators only. */
+export function getDuplicateDiscs(): Promise<DuplicateDiscs> {
+  return requestJson<unknown>('/storage/duplicates', { withAuth: true }).then(parseDuplicateDiscs);
+}
+
+/** Keeps one copy of each disc stored twice, and deletes the other. */
+export function mergeDuplicateDiscs(): Promise<MergedDuplicates> {
+  return requestJson<unknown>('/storage/duplicates/merge', { method: 'POST', withAuth: true }).then(parseMergedDuplicates);
 }
 
 function sendStorage(path: string, method: string, input?: StorageVolumeInput): Promise<StorageSnapshot> {

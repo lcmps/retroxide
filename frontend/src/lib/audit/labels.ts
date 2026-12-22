@@ -50,6 +50,7 @@ const ACTION_LABELS: Record<string, string> = {
 	'storage.volume_removed': 'Storage removed',
 	'storage.drain_started': 'Storage emptying started',
 	'storage.drain_stopped': 'Storage emptying stopped',
+	'storage.duplicates_merged': 'Discs stored twice merged',
 	'storage.drain_finished': 'Storage emptied',
 	'dat.imported': 'DAT imported',
 	'dat.import_failed': 'DAT import failed',

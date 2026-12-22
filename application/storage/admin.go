@@ -49,6 +49,9 @@ type API interface {
 	DrainVolume(ctx context.Context, requester identity.Requester, id string) (SnapshotDTO, error)
 	UndrainVolume(ctx context.Context, requester identity.Requester, id string) (SnapshotDTO, error)
 	RemoveVolume(ctx context.Context, requester identity.Requester, id string) (SnapshotDTO, error)
+	// Duplicates lists the discs stored twice; MergeDuplicates keeps one copy of each.
+	Duplicates(ctx context.Context, requester identity.Requester) (DuplicatesDTO, error)
+	MergeDuplicates(ctx context.Context, requester identity.Requester) (MergedDTO, error)
 }
 
 // VolumeInput is a volume as an administrator writes it. In an update, a field left out keeps
@@ -70,6 +73,7 @@ type Admin struct {
 	now        func() time.Time
 	// protected are folders no volume may be in or contain, such as the database's.
 	protected []string
+	duplicates Duplicates
 }
 
 // NewAdmin administers pool's volumes, kept in repository.

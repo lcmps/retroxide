@@ -13,6 +13,7 @@
 	import { formatBytes } from '#lib/helpers/format.js';
 	import { useTranslate } from '#lib/i18n/helpers.js';
 	import { i18n } from '#lib/i18n/store.svelte.js';
+	import DuplicateDiscs from './DuplicateDiscs.svelte';
 	import { storageError } from './errors.js';
 	import PlatformUsage from './PlatformUsage.svelte';
 	import UsageTrend from './UsageTrend.svelte';
@@ -123,6 +124,8 @@
 					<ActionButton disabled={busy || volumes.length >= MAX_VOLUMES} onclick={() => (open = 'new')}>{t('storage.add', 'Add storage')}</ActionButton>
 				</div>
 			{/if}
+
+			<DuplicateDiscs onmerged={() => void load()} />
 
 			<div class="charts">
 				<UsageTrend points={history} />
