@@ -4,26 +4,48 @@ vi.mock('$app/env', () => ({ browser: true }));
 
 import { everyWhileVisible } from './live';
 
-/** A server side of the event stream the test writes to. */
+/**
+ * A server side of the event stream the test writes to. Its body reads like a fetch response's;
+ * a plain object, since the test's window has no ReadableStream.
+ */
 class FakeStream {
 	readonly url: string;
-	#controller!: ReadableStreamDefaultController<Uint8Array>;
-	readonly body = new ReadableStream<Uint8Array>({ start: (controller) => void (this.#controller = controller) });
+	#chunks: Uint8Array[] = [];
+	#ended: Error | 'done' | null = null;
+	#waiting: (() => void) | null = null;
+	readonly body = {
+		getReader: () => ({
+			read: async (): Promise<{ value?: Uint8Array; done: boolean }> => {
+				while (!this.#chunks.length && !this.#ended) await new Promise<void>((wake) => (this.#waiting = wake));
+				const value = this.#chunks.shift();
+				if (value) return { value, done: false };
+				if (this.#ended === 'done') return { done: true };
+				throw this.#ended;
+			},
+			releaseLock: () => {}
+		})
+	};
 	constructor(url: string, signal?: AbortSignal | null) {
 		this.url = url;
-		signal?.addEventListener('abort', () => {
-			try {
-				this.#controller.error(new DOMException('aborted', 'AbortError'));
-			} catch {
-				// Already ended.
-			}
-		});
+		signal?.addEventListener('abort', () => this.#finish(new DOMException('aborted', 'AbortError')));
+	}
+	#wake() {
+		this.#waiting?.();
+		this.#waiting = null;
+	}
+	#finish(end: Error | 'done') {
+		this.#ended ??= end;
+		this.#wake();
 	}
 	send(text: string) {
-		this.#controller.enqueue(new TextEncoder().encode(text));
+		this.#chunks.push(new TextEncoder().encode(text));
+		this.#wake();
 	}
 	end() {
-		this.#controller.close();
+		this.#finish('done');
+	}
+	get response(): Response {
+		return { ok: true, status: 200, headers: new Headers({ 'Content-Type': 'text/event-stream' }), body: this.body } as unknown as Response;
 	}
 }
 
@@ -49,7 +71,7 @@ describe('live updates', () => {
 			vi.fn<typeof fetch>(async (input, init) => {
 				const stream = new FakeStream(String(input), init?.signal);
 				streams.push(stream);
-				return new Response(stream.body, { headers: { 'Content-Type': 'text/event-stream' } });
+				return stream.response;
 			})
 		);
 	});
