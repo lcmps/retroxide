@@ -341,7 +341,7 @@ func (handler romHandler) createDownloadLink(c *gin.Context) {
 func (handler romHandler) downloadWithLink(c *gin.Context) {
 	requester, romID, err := handler.links.Verify(c.Query("token"))
 	if err != nil {
-		writeSpecificError(c, http.StatusForbidden, "invalid_download_link", "download link is invalid or expired")
+		writeSpecificError(c, http.StatusForbidden, fault.CodeInvalidDownloadLink, "download link is invalid or expired")
 		return
 	}
 	// Access is checked again at download time, against the requester the link was issued to.

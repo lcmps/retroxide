@@ -42,10 +42,10 @@ func writeErrorResponse(c *gin.Context, status int, response ErrorResponse) {
 	c.AbortWithStatusJSON(status, response)
 }
 
-// writeSpecificError writes an error whose code is more specific than the generic fault codes.
-func writeSpecificError(c *gin.Context, status int, code, message string) {
+// writeSpecificError writes an error whose status is not the one its code usually has.
+func writeSpecificError(c *gin.Context, status int, code fault.Code, message string) {
 	c.AbortWithStatusJSON(status, ErrorResponse{
-		Code: code, Message: message, RequestID: requestIDFromContext(c),
+		Code: string(code), Message: message, RequestID: requestIDFromContext(c),
 	})
 }
 

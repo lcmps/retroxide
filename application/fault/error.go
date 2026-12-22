@@ -28,6 +28,10 @@ const (
 	CodeStorageOffline       Code = "storage_offline"
 	CodePlatformRequired     Code = "platform_required"
 	CodeInternal             Code = "internal_error"
+	CodeInvalidCredentials   Code = "invalid_credentials"
+	CodeInvalidRefreshToken  Code = "invalid_refresh_token"
+	CodeInvalidDownloadLink  Code = "invalid_download_link"
+	CodeSetupRequired        Code = "setup_required"
 )
 
 type Error struct {

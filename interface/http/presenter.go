@@ -30,7 +30,7 @@ func PresentError(err error, requestID string) (int, ErrorResponse) {
 	var appError *fault.Error
 	if !errors.As(err, &appError) {
 		return http.StatusInternalServerError, ErrorResponse{
-			Code: "internal_error", Message: "internal error", RequestID: requestID,
+			Code: string(fault.CodeInternal), Message: "internal error", RequestID: requestID,
 		}
 	}
 	message := appError.Message
