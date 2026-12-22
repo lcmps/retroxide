@@ -188,6 +188,8 @@ type Drainer struct {
 	pool     *Pool
 	finished DrainFinished
 	wake     chan struct{}
+	// changed, when set, is told each time a drain's progress changes.
+	changed func()
 
 	mu       sync.Mutex
 	progress map[string]*DrainProgress
@@ -263,9 +265,14 @@ func (drainer *Drainer) Round(ctx context.Context) {
 	drainer.mu.Unlock()
 }
 
+// OnChange calls changed each time a drain's progress changes, so open pages can show it.
+func (drainer *Drainer) OnChange(changed func()) *Drainer {
+	drainer.changed = changed
+	return drainer
+}
+
 func (drainer *Drainer) update(volumeID string, change func(*DrainProgress)) {
 	drainer.mu.Lock()
-	defer drainer.mu.Unlock()
 	progress, ok := drainer.progress[volumeID]
 	if !ok {
 		progress = &DrainProgress{}
@@ -273,6 +280,10 @@ func (drainer *Drainer) update(volumeID string, change func(*DrainProgress)) {
 	}
 	change(progress)
 	progress.UpdatedAt = time.Now()
+	drainer.mu.Unlock()
+	if drainer.changed != nil {
+		drainer.changed()
+	}
 }
 
 type pendingMove struct {

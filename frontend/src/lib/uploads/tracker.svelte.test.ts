@@ -1,6 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { UploadState, UploadStatusResponse } from '#lib/api/types.js';
+import type { Watch } from '#lib/live/live.js';
 import { UploadTracker } from './tracker.svelte.js';
+
+/** A stand-in for the event stream: the test says when the upload changed. */
+function fakeWatch() {
+	const watching = new Map<string, () => void>();
+	const watch: Watch = (topics, onchange) => {
+		for (const topic of topics) watching.set(topic, onchange);
+		return () => {
+			for (const topic of topics) watching.delete(topic);
+		};
+	};
+	return { watch, watching, changed: (topic: string) => watching.get(topic)?.() };
+}
 
 const status = (state: UploadState, rom_id: string | null = null): UploadStatusResponse => ({
 	upload_id: 'upl_1',
@@ -19,29 +32,33 @@ describe('UploadTracker', () => {
 		vi.useRealTimers();
 	});
 
-	it('polls until the upload reaches a terminal state', async () => {
+	it('checks again whenever the upload changes, until it is final', async () => {
 		const fetchStatus = vi
 			.fn<(id: string) => Promise<UploadStatusResponse>>()
 			.mockResolvedValueOnce(status('processing'))
 			.mockResolvedValueOnce(status('completed', 'rom_1'));
-		const tracker = new UploadTracker(fetchStatus, { intervalMs: 1_000 });
+		const live = fakeWatch();
+		const tracker = new UploadTracker(fetchStatus, { intervalMs: 1_000, watch: live.watch });
 
 		tracker.track(status('processing'));
 		await vi.advanceTimersByTimeAsync(0);
 		expect(fetchStatus).toHaveBeenCalledTimes(1);
-
-		await vi.advanceTimersByTimeAsync(1_000);
-		expect(tracker.status).toEqual(status('completed', 'rom_1'));
-
 		await vi.advanceTimersByTimeAsync(10_000);
-		expect(fetchStatus).toHaveBeenCalledTimes(2);
+		expect(fetchStatus).toHaveBeenCalledTimes(1);
+
+		live.changed('upload:upl_1');
+		await vi.advanceTimersByTimeAsync(0);
+		expect(tracker.status).toEqual(status('completed', 'rom_1'));
+		expect(live.watching.size).toBe(0);
 	});
 
 	it('does not poll an upload that is already final', async () => {
 		const fetchStatus = vi.fn<(id: string) => Promise<UploadStatusResponse>>();
-		new UploadTracker(fetchStatus).track(status('failed'));
+		const live = fakeWatch();
+		new UploadTracker(fetchStatus, { watch: live.watch }).track(status('failed'));
 		await vi.advanceTimersByTimeAsync(60_000);
 		expect(fetchStatus).not.toHaveBeenCalled();
+		expect(live.watching.size).toBe(0);
 	});
 
 	it('backs off exponentially after failures and recovers', async () => {
@@ -50,7 +67,7 @@ describe('UploadTracker', () => {
 			.mockRejectedValueOnce(new Error('offline'))
 			.mockRejectedValueOnce(new Error('offline'))
 			.mockResolvedValueOnce(status('completed'));
-		const tracker = new UploadTracker(fetchStatus, { intervalMs: 1_000, maxDelayMs: 1_500 });
+		const tracker = new UploadTracker(fetchStatus, { intervalMs: 1_000, maxDelayMs: 1_500, watch: fakeWatch().watch });
 
 		tracker.track(status('processing'));
 		await vi.advanceTimersByTimeAsync(0);
@@ -71,11 +88,13 @@ describe('UploadTracker', () => {
 	it('ignores responses that arrive after tracking stopped', async () => {
 		let resolve: (value: UploadStatusResponse) => void = () => undefined;
 		const fetchStatus = vi.fn(() => new Promise<UploadStatusResponse>((done) => (resolve = done)));
-		const tracker = new UploadTracker(fetchStatus);
+		const live = fakeWatch();
+		const tracker = new UploadTracker(fetchStatus, { watch: live.watch });
 
 		tracker.track(status('processing'));
 		await vi.advanceTimersByTimeAsync(0);
 		tracker.reset();
+		expect(live.watching.size).toBe(0);
 		resolve(status('completed'));
 		await vi.advanceTimersByTimeAsync(0);
 

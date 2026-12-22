@@ -16,6 +16,7 @@ import (
 	"github.com/lcmps/retroxide/application/fault"
 	"github.com/lcmps/retroxide/application/id"
 	"github.com/lcmps/retroxide/application/jobs"
+	"github.com/lcmps/retroxide/application/live"
 	authdomain "github.com/lcmps/retroxide/domain/auth"
 	"github.com/lcmps/retroxide/domain/identity"
 	jobsdomain "github.com/lcmps/retroxide/domain/jobs"
@@ -31,6 +32,8 @@ type Application struct {
 	Router   http.Handler
 	Logger   *slog.Logger
 	JobQueue jobs.Queue
+	// Live ends the open event streams when the server stops, so it need not wait for them.
+	Live *live.Hub
 	// JobPools are the background workers that process JobQueue.
 	JobPools   []jobs.Pool
 	Identifier jobs.Identifier
@@ -67,8 +70,9 @@ func assembleApplication(ctx context.Context, settings config.Config, logger *sl
 		return fail(err)
 	}
 	identifyNotifier, scrapeNotifier, checkNotifier := jobs.NewNotifier(), jobs.NewNotifier(), jobs.NewNotifier()
-	queue := jobs.NewNotifyingQueue(repositories, identifyNotifier, scrapeNotifier, checkNotifier)
-	services := NewServices(settings, repositories, queue, storage, hasher, tokens, logger)
+	hub := live.NewHub()
+	queue := jobs.NewAnnouncingQueue(jobs.NewNotifyingQueue(repositories, identifyNotifier, scrapeNotifier, checkNotifier), hub)
+	services := NewServices(settings, repositories, queue, hub, storage, hasher, tokens, logger)
 	// Volumes going offline or coming back are recorded from now on; those already offline are
 	// recorded once, so a webhook hears of a share that was not mounted at startup.
 	storage.OnHealthChange(appstorage.RecordHealth(services.Audit))
@@ -84,7 +88,7 @@ func assembleApplication(ctx context.Context, settings config.Config, logger *sl
 	}
 	return &Application{
 		Config: settings, Database: database, Router: router, Logger: logger,
-		JobQueue: queue, JobPools: pools, Identifier: services.Identifier,
+		JobQueue: queue, JobPools: pools, Identifier: services.Identifier, Live: hub,
 		Maintenance: func(ctx context.Context) {
 			var chores sync.WaitGroup
 			chores.Go(func() { runDiscCompression(ctx, logger, services.Discs, services.DiscsUploaded) })

@@ -11,6 +11,7 @@
 	} from '#lib/api/client.js';
 	import type { StorageHistoryPoint, StorageSnapshot, StorageVolume } from '#lib/api/types.js';
 	import { formatBytes } from '#lib/helpers/format.js';
+	import { topics, watch } from '#lib/live/live.js';
 	import { useTranslate } from '#lib/i18n/helpers.js';
 	import { i18n } from '#lib/i18n/store.svelte.js';
 	import DuplicateDiscs from './DuplicateDiscs.svelte';
@@ -22,8 +23,10 @@
 
 	const t = useTranslate(i18n);
 	const MAX_VOLUMES = 16;
-	/** While a volume is being emptied, its progress is read again this often. */
+	/** While a volume is being emptied and the server cannot say how it moves, its progress is read again this often. */
 	const DRAIN_REFRESH_MS = 10_000;
+	/** A drain moves many files a second: its progress is read again at most this often. */
+	const DRAIN_GAP_MS = 1_000;
 
 	let snapshot = $state<StorageSnapshot | null>(null);
 	let history = $state<StorageHistoryPoint[]>([]);
@@ -41,16 +44,20 @@
 		void load();
 	});
 
+	// While a volume drains, its progress is read again as the server reports it moving.
 	$effect(() => {
 		if (!anyDraining) return;
-		const timer = setInterval(() => {
-			getStorage()
-				.then((loaded) => (snapshot = loaded))
-				.catch(() => {
-					// The last progress stays shown; the next refresh tries again.
-				});
-		}, DRAIN_REFRESH_MS);
-		return () => clearInterval(timer);
+		return watch(
+			[topics.storage],
+			() => {
+				getStorage()
+					.then((loaded) => (snapshot = loaded))
+					.catch(() => {
+						// The last progress stays shown; the next change tries again.
+					});
+			},
+			{ fallbackMs: DRAIN_REFRESH_MS, gapMs: DRAIN_GAP_MS }
+		);
 	});
 
 	async function load(): Promise<void> {

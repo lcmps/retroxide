@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/lcmps/retroxide/application/audit"
+	"github.com/lcmps/retroxide/application/live"
 	auditdomain "github.com/lcmps/retroxide/domain/audit"
 	datdomain "github.com/lcmps/retroxide/domain/dat"
 )
@@ -75,6 +76,8 @@ type Importer struct {
 	events   audit.Recorder
 	logger   *slog.Logger
 	wake     chan struct{}
+	// publisher tells open pages when a DAT starts or finishes importing.
+	publisher live.Publisher
 
 	mu       sync.Mutex
 	requests map[string]refreshRequest
@@ -96,6 +99,18 @@ func NewImporter(repository Repository, files DATFiles, remote Remote, verifier 
 func (importer *Importer) WithAudit(recorder audit.Recorder) *Importer {
 	importer.events = recorder
 	return importer
+}
+
+// WithLive tells publisher when a DAT starts or finishes importing.
+func (importer *Importer) WithLive(publisher live.Publisher) *Importer {
+	importer.publisher = publisher
+	return importer
+}
+
+func (importer *Importer) announce() {
+	if importer.publisher != nil {
+		importer.publisher.Publish(live.TopicDATs)
+	}
 }
 
 // Downloads reports whether DATs are downloaded from libretro.
@@ -294,6 +309,8 @@ func (importer *Importer) importFile(ctx context.Context, file File, path string
 	if err == nil {
 		err = importer.repository.ActivateDATFile(ctx, file)
 	}
+	// Imported or failed, the DAT's page can show it now, before its platform is checked.
+	importer.announce()
 	if err != nil {
 		if ctx.Err() != nil {
 			// The server is stopping: the next start marks the import failed.
@@ -325,6 +342,7 @@ func (importer *Importer) load(ctx context.Context, file *File, path string) err
 	if err := importer.repository.StartDATImport(ctx, file.ID); err != nil {
 		return err
 	}
+	importer.announce()
 	stored := map[string]int64{}
 	var batch []ImportGame
 	inBatch := map[string]int{}

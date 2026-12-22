@@ -10,7 +10,8 @@
 	import { ApiClientError } from '#lib/api/errors.js';
 	import { JobKindValues, JobStateValues } from '#lib/api/generated.js';
 	import type { JobItem, JobKind, JobState, JobsSummary } from '#lib/api/types.js';
-	import { kindFromParam, kindLabel, pollWhileVisible, stateFromParam, stateLabel, stateTotal } from '#lib/jobs/jobs.js';
+	import { kindFromParam, kindLabel, stateFromParam, stateLabel, stateTotal } from '#lib/jobs/jobs.js';
+	import { everyWhileVisible, topics, watch } from '#lib/live/live.js';
 	import { getErrorMessage } from '#lib/helpers/error.js';
 	import { useTranslate } from '#lib/i18n/helpers.js';
 	import { i18n } from '#lib/i18n/store.svelte.js';
@@ -91,15 +92,25 @@
 		});
 	});
 
-	// The running tab follows progress closely; the others only keep their counts fresh.
+	// The running tab follows progress closely; the others only keep their counts fresh. The
+	// server says when the work changes; the clock only moves the ages shown.
 	$effect(() => {
 		if (!ready) return;
 		const running = current === 'running';
-		return pollWhileVisible(() => {
-			now = Date.now();
-			void refreshSummary();
-			if (running) void loadPage(true, true);
-		}, running ? 2000 : 30_000);
+		const stopClock = everyWhileVisible(() => (now = Date.now()), running ? 2000 : 30_000);
+		const stopWatching = watch(
+			[topics.jobs],
+			() => {
+				now = Date.now();
+				void refreshSummary();
+				if (running) void loadPage(true, true);
+			},
+			{ fallbackMs: running ? 2000 : 30_000, gapMs: running ? 500 : 5000 }
+		);
+		return () => {
+			stopClock();
+			stopWatching();
+		};
 	});
 
 	function drop(item: JobItem): void {

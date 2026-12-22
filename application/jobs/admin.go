@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/lcmps/retroxide/application/audit"
+	"github.com/lcmps/retroxide/application/live"
 	"github.com/lcmps/retroxide/application/fault"
 	auditdomain "github.com/lcmps/retroxide/domain/audit"
 	"github.com/lcmps/retroxide/domain/identity"
@@ -45,6 +46,7 @@ type Admin struct {
 	compressions Compressions
 	wake         func()
 	events       audit.Recorder
+	publisher    live.Publisher
 	now          func() time.Time
 }
 
@@ -63,7 +65,17 @@ func (admin *Admin) WithAudit(recorder audit.Recorder) *Admin {
 	return admin
 }
 
+// WithLive tells publisher of each retry, cancel and clear, so other open jobs pages follow.
+func (admin *Admin) WithLive(publisher live.Publisher) *Admin {
+	admin.publisher = publisher
+	return admin
+}
+
+// record notes a change an administrator made, for the audit log and the open jobs pages.
 func (admin *Admin) record(ctx context.Context, requester identity.Requester, action, target string, details map[string]any) {
+	if admin.publisher != nil {
+		admin.publisher.Publish(live.TopicJobs)
+	}
 	admin.events.Record(ctx, audit.By(requester, auditdomain.Event{
 		Action: action, TargetType: auditdomain.TargetJob, TargetID: target, Details: details,
 	}))

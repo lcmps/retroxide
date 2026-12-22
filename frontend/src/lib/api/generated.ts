@@ -213,6 +213,11 @@ export type WebhookListResponse = {
 	items: Webhook[];
 };
 
+/** liveNotice is the data of a "change" event: the topics that changed since the last one. */
+export type LiveNotice = {
+	topics: string[];
+};
+
 /** Option is one allowed value of a setting with a fixed set of choices. */
 export type SettingOption = {
 	value: string;

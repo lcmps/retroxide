@@ -6,6 +6,7 @@ import (
 	"github.com/lcmps/retroxide/application/audit"
 	appdat "github.com/lcmps/retroxide/application/dat"
 	"github.com/lcmps/retroxide/application/jobs"
+	"github.com/lcmps/retroxide/application/live"
 	"github.com/lcmps/retroxide/application/notifications"
 	appstorage "github.com/lcmps/retroxide/application/storage"
 	"log/slog"
@@ -65,6 +66,8 @@ type Dependencies struct {
 	DATCollection appdat.CollectionAPI
 	BulkDownloads BulkDownloads
 	Authenticator Authenticator
+	// Live tells open pages what changed, through the event stream.
+	Live          *live.Hub
 	DownloadLinks DownloadLinks
 	ImageLinks    ImageLinks
 	Locales       map[string][]byte

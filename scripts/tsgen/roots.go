@@ -47,6 +47,7 @@ var roots = []Root{
 	{"interface/http", "storageHistoryResponse", "StorageHistoryResponse", false},
 	{"interface/http", "completenessResponse", "CompletenessResponse", false},
 	{"interface/http", "webhookListResponse", "WebhookListResponse", false},
+	{"interface/http", "liveNotice", "LiveNotice", false},
 	{"application/settings", "Option", "SettingOption", false},
 	{"application/settings", "SettingDTO", "AppSetting", false},
 	{"application/settings", "ListResponse", "SettingsResponse", false},
