@@ -1,7 +1,6 @@
 <script lang="ts">
 	import Hint from '#lib/components/ui/Hint.svelte';
 	import { tick } from 'svelte';
-	import ActionButton from '#lib/components/ActionButton.svelte';
 	import ConfirmDialog from '#lib/components/ui/ConfirmDialog.svelte';
 	import UserForm from '#lib/components/users/UserForm.svelte';
 	import { deleteUser, endUserSessions } from '#lib/api/client.js';
@@ -128,7 +127,7 @@
 				<ConfirmDialog
 					bind:open={deleteOpen}
 					title={t('users.delete.title', 'Delete {name}?', { name: user.username ?? user.email })}
-					description={t('users.delete.description', 'The account, its API clients, and its sessions are deleted. Its {roms} ROMs, libraries, and uploads move to your account, so nothing is lost. This cannot be undone.', { roms: number(user.rom_count) })}
+					description={t('users.delete.description', 'The account, its API clients, and its sessions are deleted. Its {roms} ROMs, shelves, and uploads move to your account, so nothing is lost. This cannot be undone.', { roms: number(user.rom_count) })}
 					confirmLabel={t('users.delete.confirm', 'Delete user')}
 					busyLabel={t('users.delete.deleting', 'Deleting...')}
 					busy={busy === 'delete'}

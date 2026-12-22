@@ -15,6 +15,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/lcmps/retroxide/application/jobs"
+	"github.com/lcmps/retroxide/application/live"
 	"github.com/lcmps/retroxide/factory"
 	"github.com/lcmps/retroxide/infrastructure/config"
 	"gorm.io/gorm"
@@ -29,6 +30,8 @@ type App struct {
 	logger   *slog.Logger
 	jobQueue jobs.Queue
 	jobPools []jobs.Pool
+	// live ends the open event streams as the server stops, so shutting down need not wait.
+	live *live.Hub
 	// maintenance runs periodic chores beside the workers; it may be nil.
 	maintenance func(context.Context)
 }
@@ -45,11 +48,8 @@ func newApp(application *factory.Application) *App {
 	return &App{
 		config: application.Config, database: application.Database, router: application.Router, logger: application.Logger,
 		jobQueue: application.JobQueue, jobPools: application.JobPools, maintenance: application.Maintenance,
+		live: application.Live,
 	}
-}
-
-func (app *App) Router() http.Handler {
-	return app.router
 }
 
 func (app *App) Run(ctx context.Context) error {
@@ -58,6 +58,9 @@ func (app *App) Run(ctx context.Context) error {
 		return err
 	}
 	server := newServer(app.router)
+	if app.live != nil {
+		server.RegisterOnShutdown(app.live.Close)
+	}
 	return app.supervise(ctx, server, serve(server, listener))
 }
 

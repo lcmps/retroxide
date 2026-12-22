@@ -72,11 +72,6 @@ func (sheet Sheet) Files() []string {
 	return files
 }
 
-// OneTrackPerFile reports whether every file holds exactly one track, as Redump sets do.
-func (sheet Sheet) OneTrackPerFile() bool {
-	return len(sheet.Files()) == len(sheet.Tracks)
-}
-
 func invalidSheet(format string, args ...any) error {
 	return fault.Validation("invalid disc sheet: " + fmt.Sprintf(format, args...))
 }

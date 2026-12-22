@@ -29,7 +29,7 @@ describe('NotificationsCard', () => {
 
 	// Saving a new webhook swaps the add form for the edit form; the secret must survive it.
 	it('shows a new webhook its signing secret once, after the form changes over', async () => {
-		client.listWebhooks.mockResolvedValue([]);
+		client.listWebhooks.mockResolvedValue({ items: [], events: [{ action: 'job.failed', by_default: true }] });
 		client.createWebhook.mockResolvedValue({ ...created, signing_secret: 'whsec_once' });
 		render(NotificationsCard);
 		await fireEvent.click(await screen.findByRole('button', { name: 'Add webhook' }));

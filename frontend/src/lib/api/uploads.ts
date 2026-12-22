@@ -185,10 +185,6 @@ export function checkUploadSessionDuplicate(sessionId: string, sha256: string): 
   });
 }
 
-export function cancelUploadSession(sessionId: string): Promise<void> {
-  return requestNoContent(`/upload/session/${encodeURIComponent(sessionId)}`, { method: 'DELETE', withAuth: true });
-}
-
 /**
  * Sends one part of a session upload, starting at offset. Progress reports the part's bytes.
  * Network failures reject with an ApiClientError without a status.

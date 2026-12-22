@@ -55,6 +55,8 @@ export default defineConfig(({ mode }) => {
 					test: {
 						name: 'client',
 						environment: 'jsdom',
+						// One jsdom per worker, each test file still in its own context.
+						pool: 'vmThreads',
 						include: ['src/**/*.svelte.{test,spec}.ts'],
 						// Unmounts every rendered component after each test.
 						setupFiles: ['@testing-library/svelte/vitest', './src/lib/test/setup.ts']

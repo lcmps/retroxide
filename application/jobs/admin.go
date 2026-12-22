@@ -8,6 +8,7 @@ import (
 
 	"github.com/lcmps/retroxide/application/audit"
 	"github.com/lcmps/retroxide/application/fault"
+	"github.com/lcmps/retroxide/application/live"
 	auditdomain "github.com/lcmps/retroxide/domain/audit"
 	"github.com/lcmps/retroxide/domain/identity"
 	jobsdomain "github.com/lcmps/retroxide/domain/jobs"
@@ -45,11 +46,12 @@ type Admin struct {
 	compressions Compressions
 	wake         func()
 	events       audit.Recorder
+	publisher    live.Publisher
 	now          func() time.Time
 }
 
-// NewAdmin returns the jobs overview. wake starts the compressor after a compression is asked
-// again; nil when nothing needs waking.
+// NewAdmin returns the jobs overview. wake starts the workers and the compressor after work is
+// queued again; nil when nothing needs waking.
 func NewAdmin(store OverviewStore, compressions Compressions, wake func()) *Admin {
 	if wake == nil {
 		wake = func() {}
@@ -63,7 +65,17 @@ func (admin *Admin) WithAudit(recorder audit.Recorder) *Admin {
 	return admin
 }
 
+// WithLive tells publisher of each retry, cancel and clear, so other open jobs pages follow.
+func (admin *Admin) WithLive(publisher live.Publisher) *Admin {
+	admin.publisher = publisher
+	return admin
+}
+
+// record notes a change an administrator made, for the audit log and the open jobs pages.
 func (admin *Admin) record(ctx context.Context, requester identity.Requester, action, target string, details map[string]any) {
+	if admin.publisher != nil {
+		admin.publisher.Publish(live.TopicJobs)
+	}
 	admin.events.Record(ctx, audit.By(requester, auditdomain.Event{
 		Action: action, TargetType: auditdomain.TargetJob, TargetID: target, Details: details,
 	}))
@@ -152,7 +164,7 @@ func (admin *Admin) List(ctx context.Context, requester identity.Requester, stat
 
 func (admin *Admin) list(ctx context.Context, state jobsdomain.State, kind jobsdomain.Kind, limit int, cursor *string) (jobsdomain.Page, error) {
 	if kind != jobsdomain.KindCompress {
-		filter, _ := jobsdomain.QueueFilter(kind)
+		filter := jobsdomain.QueueFilter(kind)
 		if state == jobsdomain.StateFailed {
 			return admin.store.ListDeadLetterItems(ctx, filter, limit, cursor)
 		}
@@ -206,6 +218,7 @@ func (admin *Admin) Retry(ctx context.Context, requester identity.Requester, id 
 		if !retried {
 			return fault.NotFound()
 		}
+		admin.wake()
 	case "cmp":
 		if err := admin.retryCompression(ctx, parsed.id); err != nil {
 			return err
@@ -339,10 +352,13 @@ func (admin *Admin) RetryFailed(ctx context.Context, requester identity.Requeste
 			admin.wake()
 		}
 	} else {
-		filter, _ := jobsdomain.QueueFilter(kind)
+		filter := jobsdomain.QueueFilter(kind)
 		var err error
 		if count, err = admin.store.RetryDeadLetters(ctx, filter, maxBulk); err != nil {
 			return count, err
+		}
+		if count > 0 {
+			admin.wake()
 		}
 	}
 	admin.record(ctx, requester, auditdomain.ActionJobRetried, string(kind), map[string]any{"kind": string(kind), "count": count})
@@ -379,7 +395,7 @@ func (admin *Admin) ClearFailed(ctx context.Context, requester identity.Requeste
 	if kind == jobsdomain.KindCompress {
 		removed, err = admin.store.ClearCompressionFailures(ctx, nil)
 	} else {
-		filter, _ := jobsdomain.QueueFilter(kind)
+		filter := jobsdomain.QueueFilter(kind)
 		removed, err = admin.store.DeleteDeadLetters(ctx, filter, nil)
 	}
 	if err != nil {

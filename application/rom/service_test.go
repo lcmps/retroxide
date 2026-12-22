@@ -188,14 +188,6 @@ func (repository *romTestRepository) FindROMFileBySHA256(_ context.Context, sha2
 	return nil, nil
 }
 
-func (repository *romTestRepository) FindROMFileByROMID(_ context.Context, romID string) (*romdomain.ROMFile, error) {
-	rom, ok := repository.roms[romID]
-	if !ok {
-		return nil, nil
-	}
-	return repository.FindROMFileByID(context.Background(), rom.ROMFileID)
-}
-
 func (repository *romTestRepository) CountROMsByROMFileID(_ context.Context, romFileID string) (uint64, error) {
 	var count uint64
 	for _, rom := range repository.roms {
@@ -206,22 +198,13 @@ func (repository *romTestRepository) CountROMsByROMFileID(_ context.Context, rom
 	return count, nil
 }
 
-func (repository *romTestRepository) DeleteROM(_ context.Context, romID string) error {
-	delete(repository.roms, romID)
-	return nil
-}
-
-func (repository *romTestRepository) DeleteROMFile(_ context.Context, romFileID string) error {
-	delete(repository.romFiles, romFileID)
-	return nil
-}
-
 func (repository *romTestRepository) HardDeleteROM(ctx context.Context, romID string, deletePath func(string) error) error {
 	rom := repository.roms[romID]
 	if err := deletePath(repository.romFiles[rom.ROMFileID].StoragePath); err != nil {
 		return err
 	}
-	return repository.DeleteROM(ctx, romID)
+	delete(repository.roms, romID)
+	return nil
 }
 
 type romTestStorage struct {

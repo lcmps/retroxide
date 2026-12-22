@@ -38,7 +38,7 @@ func NewSetupRouter(service setup.Service, locales map[string][]byte, logger *sl
 	router.POST(setupPath+"/mysql/test", handler.testMySQL)
 	router.POST(setupPath, handler.complete)
 	router.NoRoute(frontendFallback(frontend, func(c *gin.Context) {
-		writeSpecificError(c, http.StatusServiceUnavailable, "setup_required", "server configuration is required")
+		writeSpecificError(c, http.StatusServiceUnavailable, fault.CodeSetupRequired, "server configuration is required")
 	}))
 	return router
 }

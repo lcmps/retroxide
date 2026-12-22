@@ -76,6 +76,22 @@ var notifiable = []struct {
 	{auditdomain.ActionLoginFailed, false},
 }
 
+// Event is an action an endpoint can subscribe to.
+type Event struct {
+	Action string `json:"action"`
+	// ByDefault says whether a new endpoint is subscribed to it.
+	ByDefault bool `json:"by_default"`
+}
+
+// Events lists the actions an endpoint can subscribe to, in the order they are offered.
+func Events() []Event {
+	events := make([]Event, len(notifiable))
+	for index, entry := range notifiable {
+		events[index] = Event{Action: entry.action, ByDefault: entry.byDefault}
+	}
+	return events
+}
+
 // Notifiable lists the actions an endpoint can subscribe to.
 func Notifiable() []string {
 	actions := make([]string, 0, len(notifiable))

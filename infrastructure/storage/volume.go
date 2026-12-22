@@ -112,12 +112,6 @@ func CheckVolume(folder, volumeID string, now time.Time) storagedomain.Health {
 	return health
 }
 
-// DiskSpace returns the size of the disk holding path and the bytes available on it to this
-// process, or false when they cannot be measured.
-func DiskSpace(path string) (total, free int64, ok bool) {
-	return diskSpace(path)
-}
-
 // SameDevice reports whether two folders are on the same filesystem, and false when that cannot
 // be told.
 func SameDevice(first, second string) bool {

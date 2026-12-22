@@ -10,21 +10,22 @@
   import RomEditForm from '#lib/components/rom/RomEditForm.svelte';
   import { platforms } from '#lib/platforms/catalog.svelte.js';
   import { tick, untrack } from 'svelte';
-  import { deleteRom, downloadRom, getRom, i18n, scrapeRom } from '#lib';
+  import { deleteRom, downloadRom, getRom, requestChdRepair, requestCompression, scrapeRom, uploadRomCover } from '#lib/api/client.js';
+  import { i18n } from '#lib/i18n/store.svelte.js';
   import CompressionProgress from '#lib/components/rom/CompressionProgress.svelte';
   import DiscTracks from '#lib/components/rom/DiscTracks.svelte';
   import RomFiles from '#lib/components/rom/RomFiles.svelte';
   import RomMedia from '#lib/components/rom/RomMedia.svelte';
   import SignedImage from '#lib/components/SignedImage.svelte';
-  import { requestChdRepair, requestCompression, uploadRomCover } from '#lib/api/client.js';
   import DiscSwitcher from '#lib/components/rom/DiscSwitcher.svelte';
   import DiscManager from '#lib/components/rom/DiscManager.svelte';
   import { compressionOutcome, pickDisc, rememberRequested } from '#lib/rom/discs.js';
+  import { topics, watch } from '#lib/live/live.js';
   import type { DownloadFormat, DownloadOption, RomDiscEntry } from '#lib/api/types.js';
   import { ApiClientError } from '#lib/api/errors.js';
   import { getErrorMessage, getValidationAwareErrorMessage } from '#lib/helpers/error.js';
   import { useTranslate } from '#lib/i18n/helpers.js';
-  import type { RomDetail } from '#lib';
+  import type { RomDetail } from '#lib/api/types.js';
   import VerificationBadge from '#lib/components/dat/VerificationBadge.svelte';
   import { plainTitle } from '#lib/dat/labels.js';
 
@@ -145,7 +146,10 @@
   let compressing = $state(false);
   /** Every disc seen waiting this round, kept until the round's result is shown. */
   let roundRequested: string[] = [];
-  let compressionPoll: ReturnType<typeof setTimeout> | undefined;
+  /** While the server cannot say how a disc's work moves along, the ROM is read again this often. */
+  const DISC_REFRESH_MS = 2_000;
+  /** Compression reports every percent, and a batch of checks many files: the ROM is read again at most this often. */
+  const DISC_GAP_MS = 500;
 
   // Start on the first format whenever the ROM, and so its formats, change.
   $effect(() => {
@@ -164,37 +168,6 @@
         return t('rom.download.file', 'Original ({extension})', { extension: option.extension });
     }
   }
-
-  /** While a disc is being compressed, refresh until it is done, so the page shows the result. */
-  function watchCompression(): void {
-    clearTimeout(compressionPoll);
-    if (!anyRequested) return;
-    compressionPoll = setTimeout(async () => {
-      if (!rom) return;
-      try {
-        roundRequested = rememberRequested(roundRequested, discs);
-        const polled = rom.rom_id;
-        const updated = await getRom(polled);
-        if (rom?.rom_id !== polled) return;
-        const outcome = compressionOutcome(roundRequested, discEntries(updated));
-        rom = updated;
-        if (outcome !== 'running') {
-          roundRequested = [];
-          message = outcome === 'compressed'
-            ? t('rom.messages.compressed', 'Compressed to CHD.')
-            : t('rom.messages.compressFailed', 'The disc could not be compressed; it is kept as it was.');
-        }
-      } catch {
-        // Try again on the next round.
-      }
-      watchCompression();
-    }, 2000);
-  }
-
-  $effect(() => {
-    if (anyRequested) watchCompression();
-    return () => clearTimeout(compressionPoll);
-  });
 
   async function compressCurrentRom(): Promise<void> {
     if (!rom) return;
@@ -234,27 +207,47 @@
     }
   }
 
-  // While a CHD is being corrected, refresh until it is done, so the page shows the result.
-  $effect(() => {
-    if (!repairing.length) return;
-    const romId = data.romId;
-    const timer = setInterval(async () => {
-      const waiting = repairing;
-      try {
-        const updated = await getRom(romId);
-        if (romId !== data.romId || !waiting.length) return;
-        const finished = discEntries(updated).filter((entry) => waiting.includes(entry.rom_file_id) && entry.chd_check !== 'repairing');
-        rom = updated;
-        if (finished.length) {
-          message = finished.every((entry) => entry.chd_check === 'ok')
-            ? t('rom.messages.repaired', 'The hash stored in the CHD was corrected.')
-            : t('rom.messages.repairFailed', 'The CHD could not be corrected; it is kept as it was. The jobs page says why.');
+  /**
+   * Reads the ROM again when the server says it or one of its files changed: its metadata
+   * arrived, a file was checked, or a compression or CHD correction moved along. Says how the
+   * discs' work ended once it has.
+   */
+  async function refreshRom(): Promise<void> {
+    if (!rom) return;
+    const romId = rom.rom_id;
+    roundRequested = rememberRequested(roundRequested, discs);
+    const waitingRepair = repairing;
+    try {
+      const updated = await getRom(romId);
+      if (rom?.rom_id !== romId) return;
+      const entries = discEntries(updated);
+      rom = updated;
+      if (roundRequested.length) {
+        const outcome = compressionOutcome(roundRequested, entries);
+        if (outcome !== 'running') {
+          roundRequested = [];
+          message = outcome === 'compressed'
+            ? t('rom.messages.compressed', 'Compressed to CHD.')
+            : t('rom.messages.compressFailed', 'The disc could not be compressed; it is kept as it was.');
         }
-      } catch {
-        // Try again on the next round.
       }
-    }, 2000);
-    return () => clearInterval(timer);
+      const repaired = entries.filter((entry) => waitingRepair.includes(entry.rom_file_id) && entry.chd_check !== 'repairing');
+      if (repaired.length) {
+        message = repaired.every((entry) => entry.chd_check === 'ok')
+          ? t('rom.messages.repaired', 'The hash stored in the CHD was corrected.')
+          : t('rom.messages.repairFailed', 'The CHD could not be corrected; it is kept as it was. The jobs page says why.');
+      }
+    } catch {
+      // Tried again on the next change.
+    }
+  }
+
+  const watched = $derived(rom ? [topics.rom(rom.rom_id), ...discs.map((entry) => topics.file(entry.rom_file_id))].join(',') : '');
+  /** Whether a disc is being compressed or corrected: then, with the server unreachable, the page asks on its own. */
+  const discWorking = $derived(anyRequested || repairing.length > 0);
+  $effect(() => {
+    if (!watched) return;
+    return watch(watched.split(','), () => void refreshRom(), { fallbackMs: discWorking ? DISC_REFRESH_MS : undefined, gapMs: DISC_GAP_MS });
   });
 
   async function downloadCurrentRom(format?: DownloadFormat, disc?: number): Promise<void> {
@@ -370,7 +363,6 @@
       uploadingCover = false;
       discBusy = false;
       roundRequested = [];
-      clearTimeout(compressionPoll);
       coverMessage = '';
       coverFailed = false;
       loading = true;

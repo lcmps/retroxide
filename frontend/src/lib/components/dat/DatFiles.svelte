@@ -6,6 +6,7 @@
 	import type { DatFile, DatListing } from '#lib/api/types.js';
 	import { storageError } from '#lib/components/storage/errors.js';
 	import { useTranslate } from '#lib/i18n/helpers.js';
+	import { topics, watch } from '#lib/live/live.js';
 	import { i18n } from '#lib/i18n/store.svelte.js';
 	import DatUpload from './DatUpload.svelte';
 
@@ -17,7 +18,7 @@
 	let { onchanged }: Props = $props();
 
 	const t = useTranslate(i18n);
-	/** While a DAT imports, the list is read again this often. */
+	/** While a DAT imports and the server cannot say when it is done, the list is read again this often. */
 	const REFRESH_MS = 5_000;
 
 	let listing = $state<DatListing | null>(null);
@@ -35,8 +36,7 @@
 
 	$effect(() => {
 		if (!working) return;
-		const timer = setInterval(() => void load(true), REFRESH_MS);
-		return () => clearInterval(timer);
+		return watch([topics.dats], () => void load(true), { fallbackMs: REFRESH_MS });
 	});
 
 	async function load(quiet = false): Promise<void> {

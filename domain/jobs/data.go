@@ -14,22 +14,6 @@ type Job struct {
 	Payload Payload
 }
 
-type DeadLetterJob struct {
-	Payload Payload
-	Reason  string
-}
-
-type DeadLetterJobRecord struct {
-	ID      string
-	Payload Payload
-	Reason  string
-}
-
-type DeadLetterPage struct {
-	Item       []DeadLetterJobRecord
-	NextCursor *string
-}
-
 const (
 	// KindIdentifyROM turns a stored upload into a ROM.
 	KindIdentifyROM = "identify_rom"

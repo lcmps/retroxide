@@ -96,7 +96,7 @@ describe('BulkConfirm', () => {
 		await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 	});
 
-	it('adds the selection to the library picked', async () => {
+	it('puts the selection on the shelf picked', async () => {
 		const libraries = [
 			{ library_id: 'lib_rpg', name: 'RPGs', rom_count: 4 },
 			{ library_id: 'lib_fav', name: 'Favourites', rom_count: 2 }
@@ -105,9 +105,9 @@ describe('BulkConfirm', () => {
 		client.runBulkAction.mockResolvedValue({ done: 3, skipped: [] });
 		const onfinished = vi.fn();
 		render(BulkConfirm, { props: { open: true, action: 'library_add', count: 3, selection, libraries, currentLibrary: libraries[0], onfinished } });
-		expect(await screen.findByRole('heading', { name: 'Add 3 ROMs to a library?' })).toBeTruthy();
-		// The library being viewed is not offered; the only other one is picked already.
-		const picker = screen.getByRole('combobox', { name: 'Library' });
+		expect(await screen.findByRole('heading', { name: 'Add 3 ROMs to a shelf?' })).toBeTruthy();
+		// The shelf being viewed is not offered; the only other one is picked already.
+		const picker = screen.getByRole('combobox', { name: 'Shelf' });
 		expect(shown(picker)).toBe('Favourites');
 		picker.focus();
 		await fireEvent.keyDown(picker, { key: 'ArrowDown' });
@@ -119,7 +119,7 @@ describe('BulkConfirm', () => {
 		expect(onfinished).toHaveBeenCalledWith('library_add', { done: 3, skipped: [] });
 	});
 
-	it('waits for a library to be picked among several, and says when there is none', async () => {
+	it('waits for a shelf to be picked among several, and says when there is none', async () => {
 		const libraries = [
 			{ library_id: 'lib_rpg', name: 'RPGs', rom_count: 4 },
 			{ library_id: 'lib_fav', name: 'Favourites', rom_count: 2 }
@@ -127,26 +127,26 @@ describe('BulkConfirm', () => {
 		client.previewSelection.mockResolvedValue(preview());
 		const { unmount } = render(BulkConfirm, { props: { open: true, action: 'library_add', count: 3, selection, libraries } });
 		const add = (await screen.findByRole('button', { name: 'Add' })) as HTMLButtonElement;
-		await screen.findByText(/added to the library you pick/);
+		await screen.findByText(/put on the shelf you pick/);
 		expect(add.disabled).toBe(true);
-		await choose(screen.getByRole('combobox', { name: 'Library' }), 'RPGs');
+		await choose(screen.getByRole('combobox', { name: 'Shelf' }), 'RPGs');
 		expect(add.disabled).toBe(false);
 		unmount();
 
 		render(BulkConfirm, { props: { open: true, action: 'library_add', count: 3, selection, libraries: [] } });
-		expect(await screen.findByText(/There is no library to add them to yet/)).toBeTruthy();
+		expect(await screen.findByText(/There is no shelf to put them on yet/)).toBeTruthy();
 		expect((screen.getByRole('button', { name: 'Add' }) as HTMLButtonElement).disabled).toBe(true);
 	});
 
-	it('takes the selection out of the library being viewed', async () => {
+	it('takes the selection off the shelf being viewed', async () => {
 		const library = { library_id: 'lib_fav', name: 'Favourites', rom_count: 3 };
 		client.previewSelection.mockResolvedValue(preview());
 		client.runBulkAction.mockResolvedValue({ done: 2, skipped: [{ id: 'c', code: 'not_in_library' }] });
 		render(BulkConfirm, { props: { open: true, action: 'library_remove', count: 3, selection, libraries: [library], currentLibrary: library } });
 		expect(await screen.findByRole('heading', { name: 'Remove 3 ROMs from Favourites?' })).toBeTruthy();
-		await screen.findByText(/They stay in your catalog/);
+		await screen.findByText(/They stay in your library/);
 		await fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
-		expect(await screen.findByText('Skipped 1: not in the library')).toBeTruthy();
+		expect(await screen.findByText('Skipped 1: not on the shelf')).toBeTruthy();
 		expect(client.runBulkAction).toHaveBeenCalledWith('library_remove', selection, 'lib_fav');
 	});
 });

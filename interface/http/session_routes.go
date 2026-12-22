@@ -34,7 +34,7 @@ func (handler sessionHandler) login(c *gin.Context) {
 	}
 	response, err := handler.sessions.Login(c.Request.Context(), input)
 	if fault.IsCode(err, fault.CodeUnauthorized) {
-		writeSpecificError(c, http.StatusUnauthorized, "invalid_credentials", "invalid credentials")
+		writeSpecificError(c, http.StatusUnauthorized, fault.CodeInvalidCredentials, "invalid credentials")
 		return
 	}
 	respondJSON(c, http.StatusOK, response, err)
@@ -47,7 +47,7 @@ func (handler sessionHandler) refresh(c *gin.Context) {
 	}
 	response, err := handler.sessions.Refresh(c.Request.Context(), input.RefreshToken)
 	if fault.IsCode(err, fault.CodeUnauthorized) {
-		writeSpecificError(c, http.StatusUnauthorized, "invalid_refresh_token", "refresh token is invalid or expired")
+		writeSpecificError(c, http.StatusUnauthorized, fault.CodeInvalidRefreshToken, "refresh token is invalid or expired")
 		return
 	}
 	respondJSON(c, http.StatusOK, response, err)

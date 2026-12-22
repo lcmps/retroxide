@@ -32,7 +32,7 @@ func TestParseSheetReadsRedumpAndSingleFileCUEs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !sheet.OneTrackPerFile() || len(sheet.Tracks) != 2 {
+	if len(sheet.Files()) != 2 || len(sheet.Tracks) != 2 {
 		t.Fatalf("redump sheet = %+v", sheet)
 	}
 	if track := sheet.Tracks[1]; track.Mode != "AUDIO" || track.Start != 0 || track.Pregap != 150 || !track.PregapStored {
@@ -47,7 +47,7 @@ func TestParseSheetReadsRedumpAndSingleFileCUEs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if single.OneTrackPerFile() || len(single.Files()) != 1 {
+	if len(single.Tracks) < 2 || len(single.Files()) != 1 {
 		t.Fatalf("single-file sheet = %+v", single)
 	}
 	if track := single.Tracks[1]; track.Pregap != 150 || track.PregapStored || track.Start != 750 {

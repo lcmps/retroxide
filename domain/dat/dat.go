@@ -98,11 +98,6 @@ const (
 	StatusPending Status = "pending"
 )
 
-// Statuses lists every status, in the order they are shown.
-func Statuses() []Status {
-	return []Status{StatusVerified, StatusMismatch, StatusUnknown, StatusNoDAT, StatusUnsupported}
-}
-
 // Flag marks something a DAT's names say about a game besides how good the dump is.
 type Flag string
 

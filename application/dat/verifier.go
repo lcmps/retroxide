@@ -2,8 +2,6 @@ package dat
 
 import (
 	"context"
-	"fmt"
-	"io"
 	"log/slog"
 	"path"
 	"slices"
@@ -73,12 +71,18 @@ func (verifier *Verifier) WithSerials(serials SerialReader) *Verifier {
 
 // Verify checks one ROM file. A file without a ROM, such as a BIOS, is left alone.
 func (verifier *Verifier) Verify(ctx context.Context, romFileID string) error {
+	return verifier.verify(ctx, romFileID, nil)
+}
+
+// verify is Verify, taking what it reads of the file's content from ahead when that was read
+// from the file as it is now.
+func (verifier *Verifier) verify(ctx context.Context, romFileID string, ahead *readAhead) error {
 	file, err := verifier.repository.VerifiableFile(ctx, romFileID)
 	if err != nil || file == nil {
 		return err
 	}
 	result := Verification{ROMFileID: file.ID, At: verifier.now()}
-	verifier.readSerial(ctx, file, &result)
+	verifier.readSerial(ctx, file, &result, ahead)
 	active, err := verifier.repository.ActiveDAT(ctx, file.Platform)
 	if err != nil {
 		return err
@@ -93,7 +97,7 @@ func (verifier *Verifier) Verify(ctx context.Context, romFileID string) error {
 		result.Status, result.DATFileID = datdomain.StatusUnsupported, active.ID
 	default:
 		result.DATFileID = active.ID
-		if err := verifier.headerless(ctx, file, &result); err != nil {
+		if err := verifier.headerless(ctx, file, &result, ahead); err != nil {
 			return err
 		}
 		if len(file.Tracks) > 0 {
@@ -131,7 +135,9 @@ func (verifier *Verifier) VerifyPlatform(ctx context.Context, platform string) (
 }
 
 // verifyPages checks the files page returns, a page at a time, each page after the last ID of
-// the one before.
+// the one before. The files' content is read ahead, several at a time, while the checks go one
+// at a time in order: one check can rename a game, or move it to another platform, and check its
+// other discs again.
 func (verifier *Verifier) verifyPages(ctx context.Context, page func(after string) ([]string, error)) (int, error) {
 	verified, after := 0, ""
 	for {
@@ -139,21 +145,35 @@ func (verifier *Verifier) verifyPages(ctx context.Context, page func(after strin
 		if err != nil || len(ids) == 0 {
 			return verified, err
 		}
-		for _, id := range ids {
-			if err := ctx.Err(); err != nil {
-				return verified, err
-			}
-			if err := verifier.Verify(ctx, id); err != nil {
-				if ctx.Err() != nil {
-					return verified, ctx.Err()
-				}
-				verifier.logger.WarnContext(ctx, "could not verify a ROM file", "rom_file_id", id, "error", err)
-				continue
-			}
-			verified++
+		count, err := verifier.verifyPage(ctx, ids)
+		verified += count
+		if err != nil {
+			return verified, err
 		}
 		after = ids[len(ids)-1]
 	}
+}
+
+// verifyPage checks the files ids names, in order, and returns how many it checked.
+func (verifier *Verifier) verifyPage(ctx context.Context, ids []string) (int, error) {
+	readings, stop := verifier.readAheadOf(ctx, ids)
+	defer stop()
+	verified := 0
+	for index, id := range ids {
+		ahead := <-readings[index]
+		if err := ctx.Err(); err != nil {
+			return verified, err
+		}
+		if err := verifier.verify(ctx, id, ahead); err != nil {
+			if ctx.Err() != nil {
+				return verified, ctx.Err()
+			}
+			verifier.logger.WarnContext(ctx, "could not verify a ROM file", "rom_file_id", id, "error", err)
+			continue
+		}
+		verified++
+	}
+	return verified, nil
 }
 
 // firstDataTrack is a disc's first track that is not audio, or its first track.
@@ -179,11 +199,17 @@ var imageExtensions = map[string]bool{".iso": true, ".img": true, ".bin": true}
 
 // readSerial reads a disc's serial, once. One that cannot be read now, such as on storage that is
 // offline, is read at the next check.
-func (verifier *Verifier) readSerial(ctx context.Context, file *VerifiableFile, result *Verification) {
-	if verifier.serials == nil || file.Serial != nil || len(file.Tracks) == 0 && !imageExtensions[strings.ToLower(path.Ext(file.Filename))] {
+func (verifier *Verifier) readSerial(ctx context.Context, file *VerifiableFile, result *Verification, ahead *readAhead) {
+	if !verifier.needsSerial(file) {
 		return
 	}
-	serial, err := verifier.serials.DiscSerial(ctx, file.ID)
+	var serial romdomain.DiscSerial
+	var err error
+	if ahead.fits(file) && ahead.serialRead {
+		serial, err = ahead.serial, ahead.serialErr
+	} else {
+		serial, err = verifier.serials.DiscSerial(ctx, file.ID)
+	}
 	if err != nil {
 		verifier.logger.WarnContext(ctx, "could not read a disc's serial", "rom_file_id", file.ID, "error", err)
 		return
@@ -193,16 +219,17 @@ func (verifier *Verifier) readSerial(ctx context.Context, file *VerifiableFile, 
 
 // headerless hashes a file of a header platform without its header, once. A file without a
 // header stores its own hashes, so it is not read again.
-func (verifier *Verifier) headerless(ctx context.Context, file *VerifiableFile, result *Verification) error {
-	if !romdomain.HasHeaderRules(file.Platform) || len(file.Tracks) > 0 || file.HeaderlessSHA1 != "" || verifier.storage == nil {
+func (verifier *Verifier) headerless(ctx context.Context, file *VerifiableFile, result *Verification, ahead *readAhead) error {
+	if !verifier.needsHeaderless(file) {
 		return nil
 	}
-	content, err := verifier.storage.Open(ctx, file.StoragePath)
-	if err != nil {
-		return fmt.Errorf("opening the file to hash it without its header: %w", err)
+	var hash romdomain.HeaderlessHash
+	var err error
+	if ahead.fits(file) && ahead.hashed {
+		hash, err = ahead.hash, ahead.hashErr
+	} else {
+		hash, err = verifier.hashHeaderless(ctx, file)
 	}
-	defer content.Close()
-	hash, err := romdomain.HeaderlessDigest(file.Platform, io.Reader(content), content.Size)
 	if err != nil {
 		return err
 	}

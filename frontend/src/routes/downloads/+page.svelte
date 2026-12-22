@@ -3,12 +3,13 @@
 	import ActionButton from '#lib/components/ActionButton.svelte';
 	import IconButton from '#lib/components/IconButton.svelte';
 	import LoadMoreSentinel from '#lib/components/LoadMoreSentinel.svelte';
-	import { downloadRom, i18n } from '#lib';
+	import { downloadRom } from '#lib/api/client.js';
+	import { i18n } from '#lib/i18n/store.svelte.js';
 	import { DownloadQueue, type DownloadStatus } from '#lib/downloads/queue.svelte.js';
 	import { RomPager } from '#lib/roms/pager.svelte.js';
 	import { useTranslate } from '#lib/i18n/helpers.js';
 	import { getErrorMessage } from '#lib/helpers/error.js';
-	import type { RomSummary } from '#lib';
+	import type { RomSummary } from '#lib/api/types.js';
 
 	const t = useTranslate(i18n);
 

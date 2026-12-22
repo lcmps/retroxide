@@ -1,6 +1,11 @@
 import { listRoms, type RomListFilters } from '#lib/api/client.js';
 import type { RomListResponse, RomSummary } from '#lib/api/types.js';
 
+/** The most ROMs the server lists in one page. */
+const MAX_PAGE = 100;
+/** refresh() reads at most this many ROMs again; those loaded past it stay as they were. */
+const MAX_REFRESH = 300;
+
 export type FetchRomPage = (limit: number, cursor: string | undefined, filters: RomListFilters) => Promise<RomListResponse>;
 
 /**
@@ -46,6 +51,46 @@ export class RomPager {
 		const kept = this.items.filter((rom) => !gone.has(rom.rom_id));
 		if (this.total !== null) this.total = Math.max(this.total - (this.items.length - kept.length), 0);
 		this.items = kept;
+	}
+
+	/**
+	 * Reads the loaded ROMs again in place, so ROMs added or changed since show without losing
+	 * the reader's place. Loading more meanwhile waits for it.
+	 */
+	async refresh(): Promise<void> {
+		if (this.error || this.total === null) {
+			return;
+		}
+		const generation = ++this.#generation;
+		const loaded = this.items;
+		const want = Math.min(Math.max(loaded.length, this.#pageSize), MAX_REFRESH);
+		const fresh: RomSummary[] = [];
+		let cursor: string | undefined;
+		let total = this.total;
+		try {
+			do {
+				const page = await this.#fetchPage(Math.min(want - fresh.length, MAX_PAGE), cursor, this.#filters);
+				if (generation !== this.#generation) return;
+				if (cursor === undefined && typeof page.total === 'number') total = page.total;
+				fresh.push(...page.item);
+				cursor = page.next_cursor ?? undefined;
+			} while (cursor && fresh.length < want);
+		} catch {
+			// The list stays as it was; the next change tries again.
+			if (generation === this.#generation) this.loading = false;
+			return;
+		}
+		this.total = total;
+		if (loaded.length > fresh.length && cursor) {
+			// Past what was read again, the rest stays, less any ROM now listed earlier.
+			const seen = new Set(fresh.map((rom) => rom.rom_id));
+			this.items = [...fresh, ...loaded.slice(fresh.length).filter((rom) => !seen.has(rom.rom_id))];
+		} else {
+			this.items = fresh;
+			this.#cursor = cursor;
+			this.exhausted = !cursor;
+		}
+		this.loading = false;
 	}
 
 	/** Appends the next page; no-op while loading, after an error, or once exhausted. */

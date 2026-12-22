@@ -1,7 +1,7 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { interpolateTranslation } from '#lib/i18n/catalog.js';
 import type { JobItem, JobsSummary } from '#lib/api/types.js';
-import { actionsFor, formatAge, kindFromParam, pollWhileVisible, stateFromParam, stateTotal } from './jobs';
+import { actionsFor, formatAge, kindFromParam, stateFromParam, stateTotal } from './jobs';
 
 const english = (_key: string, fallback: string, values?: Record<string, string | number>) => interpolateTranslation(fallback, values);
 
@@ -47,36 +47,5 @@ describe('formatAge', () => {
 		expect(formatAge('2026-12-15T09:00:00Z', now, 'en')).toBe('3 hours ago');
 		expect(formatAge('2026-12-13T12:00:00Z', now, 'en')).toBe('2 days ago');
 		expect(formatAge('2026-12-15T11:59:58Z', now, 'en')).toBe('2 seconds ago');
-	});
-});
-
-describe('pollWhileVisible', () => {
-	afterEach(() => {
-		vi.useRealTimers();
-		vi.restoreAllMocks();
-	});
-
-	function setVisibility(state: DocumentVisibilityState) {
-		vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state);
-		document.dispatchEvent(new Event('visibilitychange'));
-	}
-
-	it('stops while hidden, catches up when shown, and stops for good when told', () => {
-		vi.useFakeTimers();
-		const tick = vi.fn();
-		const stop = pollWhileVisible(tick, 2000);
-		vi.advanceTimersByTime(4000);
-		expect(tick).toHaveBeenCalledTimes(2);
-		setVisibility('hidden');
-		vi.advanceTimersByTime(10_000);
-		expect(tick).toHaveBeenCalledTimes(2);
-		setVisibility('visible');
-		expect(tick).toHaveBeenCalledTimes(3);
-		vi.advanceTimersByTime(2000);
-		expect(tick).toHaveBeenCalledTimes(4);
-		stop();
-		vi.advanceTimersByTime(10_000);
-		setVisibility('visible');
-		expect(tick).toHaveBeenCalledTimes(4);
 	});
 });

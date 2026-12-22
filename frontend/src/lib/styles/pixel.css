@@ -438,10 +438,6 @@ input::placeholder {
 	width: 9rem;
 }
 
-.app-shell__control-group--locale {
-	display: none;
-}
-
 .app-shell__nav {
 	position: absolute;
 	top: 1.25rem;
@@ -452,8 +448,7 @@ input::placeholder {
 }
 
 .app-shell__nav a,
-.app-shell__nav button,
-.pixel-button {
+.app-shell__nav button {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
@@ -474,8 +469,6 @@ input::placeholder {
 	text-decoration: none;
 	border-radius: 0;
 }
-
-
 
 /* The profile menu's button: the pixel-art user icon, always the rightmost header item. */
 .app-shell__nav a {
@@ -521,6 +514,26 @@ input::placeholder {
 	border-radius: 0.4rem;
 	opacity: 0.85;
 	transition: opacity 120ms ease, background-color 120ms ease;
+}
+
+/* The phones' page menu; wider screens show the links themselves. */
+.app-shell__nav .app-shell__pages {
+	display: none;
+	position: relative;
+	width: 2.25rem;
+	min-width: 2.25rem;
+	height: 2.25rem;
+	border-radius: 0.4rem;
+}
+
+.app-shell__nav .app-shell__pages:hover,
+.app-shell__nav .app-shell__pages[data-state='open'] {
+	background: var(--pixel-panel);
+}
+
+.app-shell__menu-count--busy {
+	background: var(--pixel-accent);
+	color: var(--pixel-on-accent);
 }
 
 .app-shell__profile img {
@@ -583,8 +596,7 @@ input::placeholder {
 }
 
 .app-shell__nav a:hover,
-.app-shell__nav button:hover,
-.pixel-button:hover:not(:disabled) {
+.app-shell__nav button:hover {
 	color: var(--pixel-focus);
 }
 
@@ -623,8 +635,7 @@ input::placeholder {
 	max-width: 60rem;
 }
 
-.app-shell__content > .page-shell .panel,
-.app-shell__content > .page-shell .accordion-shell {
+.app-shell__content > .page-shell .panel {
 	border: 0;
 	background: transparent;
 	border-radius: 0;
@@ -660,15 +671,34 @@ input::placeholder {
 	}
 
 	.app-shell__nav a,
-	.app-shell__nav button,
-	.pixel-button {
+	.app-shell__nav button {
 		font-size: 0.65rem;
 	}
 }
 
 @media (max-width: 640px) {
 	.app-shell {
+		/* Places the profile icon in the corner. */
+		position: relative;
 		padding: 1rem;
+	}
+
+	/* The page menu and the profile icon flank the logo; the links fold into the page menu. */
+	.app-shell__nav .app-shell__profile,
+	.app-shell__nav .app-shell__pages {
+		position: absolute;
+		top: 1rem;
+		right: 1rem;
+	}
+
+	.app-shell__nav .app-shell__pages {
+		display: inline-flex;
+		right: auto;
+		left: 1rem;
+	}
+
+	.app-shell__nav .app-shell__link {
+		display: none;
 	}
 
 	.app-shell__header {
@@ -708,24 +738,10 @@ input::placeholder {
 		margin-top: 1.25rem;
 	}
 
+	/* Holds only the two corner buttons, so it takes no room of its own. */
 	.app-shell__nav {
-		/* The links and the profile icon share one row on every phone, the icon at its end. */
-		justify-content: space-between;
-		flex-wrap: wrap;
-		gap: 0.5rem 0.6rem;
-		margin-top: 0.85rem;
+		margin: 0;
 	}
-
-	.app-shell__nav a,
-	.app-shell__nav button,
-	.pixel-button {
-		/* Keep a comfortable touch target while the label shrinks. */
-		min-height: 2.25rem;
-		font-size: 0.5rem;
-		letter-spacing: 0.05em;
-	}
-
-
 
 	.app-shell__content > .page-shell h1 {
 		margin-inline: auto;
@@ -782,14 +798,11 @@ input::placeholder {
 	}
 
 	.app-shell__nav a,
-	.app-shell__nav button,
-	.pixel-button {
+	.app-shell__nav button {
 		min-height: 1.9rem;
 		font-size: 0.5rem;
 		letter-spacing: 0.05em;
 	}
-
-
 
 	.app-shell__content {
 		grid-column: 1 / -1;
@@ -988,8 +1001,7 @@ input::placeholder {
 	color: var(--pixel-muted);
 }
 
-.pixel-checkbox,
-.pixel-radio {
+.pixel-checkbox {
 	display: inline-grid;
 	place-items: center;
 	flex: none;
@@ -1005,16 +1017,6 @@ input::placeholder {
 
 .pixel-checkbox[data-state='checked'] {
 	border-color: var(--pixel-accent);
-	background: var(--pixel-accent);
-}
-
-.pixel-radio {
-	border-radius: 50%;
-}
-
-.pixel-radio[data-state='checked'] {
-	border-color: var(--pixel-accent);
-	box-shadow: inset 0 0 0 0.2rem var(--pixel-field);
 	background: var(--pixel-accent);
 }
 

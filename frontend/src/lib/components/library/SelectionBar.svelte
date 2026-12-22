@@ -32,9 +32,9 @@
 	type Entry = { action: SelectionBarAction; label: () => string; variant: 'secondary' | 'danger' };
 	const actions: Entry[] = $derived([
 		{ action: 'download', label: () => t('library.bulk.actions.download', 'Download zip'), variant: 'secondary' },
-		{ action: 'library_add', label: () => t('library.bulk.actions.libraryAdd', 'Add to library…'), variant: 'secondary' },
+		{ action: 'library_add', label: () => t('library.bulk.actions.shelfAdd', 'Add to shelf…'), variant: 'secondary' },
 		...(inLibrary
-			? [{ action: 'library_remove', label: () => t('library.bulk.actions.libraryRemove', 'Remove from this library'), variant: 'secondary' } satisfies Entry]
+			? [{ action: 'library_remove', label: () => t('library.bulk.actions.shelfRemove', 'Remove from this shelf'), variant: 'secondary' } satisfies Entry]
 			: []),
 		{ action: 'rescrape', label: () => t('library.bulk.actions.rescrape', 'Fetch metadata'), variant: 'secondary' },
 		{ action: 'dat_name', label: () => t('library.bulk.actions.datName', 'Use DAT names'), variant: 'secondary' },

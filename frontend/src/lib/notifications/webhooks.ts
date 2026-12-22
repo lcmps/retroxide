@@ -1,27 +1,12 @@
 import type { TranslateFunction } from '#lib/i18n/helpers.js';
-import type { Webhook, WebhookFormat, WebhookInput } from '#lib/api/types.js';
+import type { Webhook, WebhookEvent, WebhookFormat, WebhookInput } from '#lib/api/types.js';
 
-/** The events a webhook can subscribe to, in the order they are offered, and whether a new one is. */
-export const NOTIFIABLE_EVENTS: readonly { action: string; byDefault: boolean; description: string }[] = [
-	{ action: 'upload.identified', byDefault: true, description: 'An upload became a ROM in the library.' },
-	{ action: 'upload.duplicate', byDefault: true, description: 'An upload was already in the library.' },
-	{ action: 'job.failed', byDefault: true, description: 'Identifying a file or fetching its metadata failed for good.' },
-	{ action: 'rom.scrape_no_match', byDefault: false, description: 'No metadata was found for a ROM.' },
-	{ action: 'disc.compressed', byDefault: true, description: 'A disc was compressed to CHD, with the space saved.' },
-	{ action: 'disc.compression_failed', byDefault: true, description: 'A disc could not be compressed.' },
-	{ action: 'storage.low_space', byDefault: true, description: 'Space left for new files fell below the warning.' },
-	{ action: 'storage.volume_offline', byDefault: true, description: 'A storage went offline, such as an unmounted network share.' },
-	{ action: 'storage.volume_online', byDefault: true, description: 'A storage came back online.' },
-	{ action: 'rom.bad_dump', byDefault: true, description: 'A ROM file was found to be a bad dump, or not to match its DAT.' },
-	{ action: 'storage.drain_finished', byDefault: false, description: 'Every file was moved off a storage being emptied.' },
-	{ action: 'auth.login_failed', byDefault: false, description: 'Someone failed to sign in.' }
-];
-
-export function defaultEvents(): string[] {
-	return NOTIFIABLE_EVENTS.filter((event) => event.byDefault).map((event) => event.action);
+/** The events a new webhook is sent: those the server subscribes a new one to. */
+export function defaultEvents(events: readonly WebhookEvent[]): string[] {
+	return events.filter((event) => event.by_default).map((event) => event.action);
 }
 
-export const FORMAT_NAMES: Record<WebhookFormat, string> = {
+const FORMAT_NAMES: Record<WebhookFormat, string> = {
 	generic: 'JSON (signed)',
 	discord: 'Discord',
 	ntfy: 'ntfy',
@@ -29,7 +14,7 @@ export const FORMAT_NAMES: Record<WebhookFormat, string> = {
 };
 
 /** Where to find each format's address. */
-export const FORMAT_HINTS: Record<WebhookFormat, string> = {
+const FORMAT_HINTS: Record<WebhookFormat, string> = {
 	generic: 'Any address that accepts a JSON POST. Each request is signed so the receiver can check it came from here.',
 	discord: 'In Discord: Server Settings → Integrations → Webhooks → Copy Webhook URL.',
 	ntfy: 'The topic address, such as https://ntfy.sh/my-topic. Add an access token if the topic is protected.',
@@ -60,8 +45,8 @@ export type WebhookFormValues = {
 	enabled: boolean;
 };
 
-export function emptyForm(): WebhookFormValues {
-	return { name: '', format: 'generic', url: '', token: '', removeToken: false, events: defaultEvents(), enabled: true };
+export function emptyForm(events: readonly WebhookEvent[]): WebhookFormValues {
+	return { name: '', format: 'generic', url: '', token: '', removeToken: false, events: defaultEvents(events), enabled: true };
 }
 
 export function formFor(webhook: Webhook): WebhookFormValues {

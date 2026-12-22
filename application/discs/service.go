@@ -10,6 +10,7 @@ import (
 	jobsdomain "github.com/lcmps/retroxide/domain/jobs"
 
 	"github.com/lcmps/retroxide/application/audit"
+	"github.com/lcmps/retroxide/application/live"
 	"github.com/lcmps/retroxide/application/rom"
 	romdomain "github.com/lcmps/retroxide/domain/rom"
 )
@@ -153,6 +154,20 @@ type Service struct {
 	names  CompressionNames
 	// changed is told of each disc whose tracks were read or rewritten.
 	changed func(ctx context.Context, romFileID string)
+	// publisher tells open pages how a compression moves along.
+	publisher live.Publisher
+}
+
+// WithLive tells publisher how each compression moves along, for the jobs page and the disc's.
+func (service *Service) WithLive(publisher live.Publisher) *Service {
+	service.publisher = publisher
+	return service
+}
+
+func (service *Service) announce(romFileID string, extra ...string) {
+	if service.publisher != nil && romFileID != "" {
+		service.publisher.Publish(append([]string{live.TopicJobs, live.File(romFileID)}, extra...)...)
+	}
 }
 
 // OnDiscChanged calls changed for each disc indexed after its upload, or compressed, so it can

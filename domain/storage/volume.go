@@ -53,6 +53,9 @@ const (
 	ReasonWrongMarker = "wrong_marker"
 	ReasonReadOnly    = "read_only"
 	ReasonError       = "error"
+	// ReasonUnresponsive is a check that did not finish in time, as on a share whose server is
+	// down: such a folder can block whoever reads it instead of failing.
+	ReasonUnresponsive = "unresponsive"
 )
 
 // Health is what the last check of a volume found.

@@ -9,7 +9,8 @@
 	import ActionButton from '#lib/components/ActionButton.svelte';
 	import FormField from '#lib/components/FormField.svelte';
 	import TextInput from '#lib/components/TextInput.svelte';
-  import { createSession, hasStoredSession, i18n, persistStoredSession } from '#lib';
+  import { createSession, hasStoredSession, persistStoredSession } from '#lib/api/client.js';
+  import { i18n } from '#lib/i18n/store.svelte.js';
 	import { useTranslate } from '#lib/i18n/helpers.js';
 	import { getErrorMessage } from '#lib/helpers/error.js';
 

@@ -10,12 +10,12 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
-	"unicode/utf8"
-
-	auditdomain "github.com/lcmps/retroxide/domain/audit"
-	jobsdomain "github.com/lcmps/retroxide/domain/jobs"
 
 	"github.com/lcmps/retroxide/application/fault"
+	"github.com/lcmps/retroxide/application/live"
+	"github.com/lcmps/retroxide/application/utf8cut"
+	auditdomain "github.com/lcmps/retroxide/domain/audit"
+	jobsdomain "github.com/lcmps/retroxide/domain/jobs"
 	romdomain "github.com/lcmps/retroxide/domain/rom"
 )
 
@@ -33,7 +33,7 @@ func (service *Service) recordCompression(ctx context.Context, before romdomain.
 	details := map[string]any{"rom_file_id": before.ID}
 	if err != nil {
 		event.Action = auditdomain.ActionDiscCompressionFailed
-		details["reason"] = truncateReason(err.Error(), 300)
+		details["reason"] = utf8cut.Bytes(err.Error(), 300)
 	} else {
 		event.Action = auditdomain.ActionDiscCompressed
 		details["bytes_before"] = before.Size
@@ -88,24 +88,33 @@ type compression struct {
 // setCompressionProgress records how far along romFileID is, or with "", that none is running.
 func (service *Service) setCompressionProgress(romFileID string, percent int) {
 	service.progressLock.Lock()
-	defer service.progressLock.Unlock()
+	changed := ""
 	switch {
 	case romFileID == "":
+		if service.running != nil {
+			changed = service.running.romFileID
+		}
 		service.running = nil
 	case service.running == nil || service.running.romFileID != romFileID:
 		service.running = &compression{romFileID: romFileID, percent: percent}
-	default:
+		changed = romFileID
+	case service.running.percent != percent:
 		service.running.percent = percent
+		changed = romFileID
 	}
+	service.progressLock.Unlock()
+	service.announce(changed)
 }
 
 // startCompression registers the disc CompressPending is about to compress, so it can be
 // cancelled from the moment it is picked.
 func (service *Service) startCompression(romFileID string, cancel context.CancelFunc) *compression {
 	service.progressLock.Lock()
-	defer service.progressLock.Unlock()
-	service.running = &compression{romFileID: romFileID, cancel: cancel}
-	return service.running
+	running := &compression{romFileID: romFileID, cancel: cancel}
+	service.running = running
+	service.progressLock.Unlock()
+	service.announce(romFileID)
+	return running
 }
 
 // wasCancelled reports whether an administrator cancelled job.
@@ -451,6 +460,8 @@ func (service *Service) CompressPending(ctx context.Context) (int, error) {
 			}
 			service.recordCompression(ctx, files[0], err)
 		}
+		// The outcome is saved: the disc's page, and the library, can show it.
+		service.announce(id, live.TopicROMs)
 	}
 	return compressed, ctx.Err()
 }
@@ -460,19 +471,7 @@ const maxFailureReason = 1000
 
 // failureReason is err's message, cut to maxFailureReason bytes without splitting a character.
 func failureReason(err error) string {
-	return truncateReason(err.Error(), maxFailureReason)
-}
-
-// truncateReason cuts reason to limit bytes without splitting a character.
-func truncateReason(reason string, limit int) string {
-	if len(reason) <= limit {
-		return reason
-	}
-	cut := limit
-	for cut > 0 && !utf8.RuneStart(reason[cut]) {
-		cut--
-	}
-	return reason[:cut]
+	return utf8cut.Bytes(err.Error(), maxFailureReason)
 }
 
 // RequestCompressionByID asks for the file romFileID to be compressed, as RequestCompression.

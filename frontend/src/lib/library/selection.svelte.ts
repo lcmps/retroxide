@@ -3,9 +3,6 @@ import type { BulkResult, BulkSkipCode, RomSelection } from '#lib/api/types.js';
 /** The library's search, platform and library, which "select all matching" stands for. */
 export type LibraryFilter = { search?: string; platform?: string; library?: string };
 
-/** The most ROMs one bulk action may cover; the server refuses more. */
-export const MAX_BULK_ROMS = 5000;
-
 /** Deleting more ROMs than this asks for the number to be typed. */
 export const TYPED_DELETE_THRESHOLD = 20;
 

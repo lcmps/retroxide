@@ -10,7 +10,7 @@ import (
 	"github.com/lcmps/retroxide/application/fault"
 )
 
-func TestNewRequestIDUsesRustFormat(t *testing.T) {
+func TestNewRequestIDFormat(t *testing.T) {
 	requestID := NewRequestID()
 	if !regexp.MustCompile(`^req_[0-9]+_[0-9]+$`).MatchString(requestID) {
 		t.Fatalf("request id = %q, want req_<micros>_<counter>", requestID)

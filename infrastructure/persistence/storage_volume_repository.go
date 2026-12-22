@@ -123,21 +123,6 @@ func (repositories *Repositories) PendingDeletes(ctx context.Context, volumeID s
 	return keys, nil
 }
 
-// ObjectsOnVolume returns up to limit files recorded on volumeID with keys after afterKey, in
-// key order, leaving out those waiting to be deleted.
-func (repositories *Repositories) ObjectsOnVolume(ctx context.Context, volumeID, afterKey string, limit int) ([]storagedomain.Object, error) {
-	var models []StorageObjectModel
-	if err := repositories.DB.WithContext(ctx).Where("volume_id = ? AND storage_key > ? AND pending_delete = ?", volumeID, afterKey, false).
-		Order("storage_key ASC").Limit(limit).Find(&models).Error; err != nil {
-		return nil, databaseError("listing stored files", err)
-	}
-	objects := make([]storagedomain.Object, len(models))
-	for index, model := range models {
-		objects[index] = storagedomain.Object{Key: model.Key, Size: model.Size}
-	}
-	return objects, nil
-}
-
 // CountObjectsOnVolume returns how many files, and bytes, are recorded on volumeID, those
 // waiting to be deleted included.
 func (repositories *Repositories) CountObjectsOnVolume(ctx context.Context, volumeID string) (files, bytes int64, err error) {

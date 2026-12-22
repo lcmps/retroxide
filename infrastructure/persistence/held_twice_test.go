@@ -87,8 +87,12 @@ func TestDiscsStoredTwiceInTheDatabase(t *testing.T) {
 	if _, err := d.repositories.UpsertROMFile(d.ctx, smaller); err != nil {
 		t.Fatal(err)
 	}
-	if held, err := d.repositories.FindROMFileByID(d.ctx, smaller.ID); held == nil || err != nil { t.Fatalf("smaller = %v, %v", held, err) }
-	if held, err := d.repositories.FindROMFileByID(d.ctx, chd.ID); held == nil || err != nil { t.Fatalf("chd = %v, %v", held, err) }
+	if held, err := d.repositories.FindROMFileByID(d.ctx, smaller.ID); held == nil || err != nil {
+		t.Fatalf("smaller = %v, %v", held, err)
+	}
+	if held, err := d.repositories.FindROMFileByID(d.ctx, chd.ID); held == nil || err != nil {
+		t.Fatalf("chd = %v, %v", held, err)
+	}
 	if err := d.repositories.AdoptDiscFile(d.ctx, chd.ID, smaller.ID, romdomain.FormatDVD, nil, nil); err != nil {
 		t.Fatal(err)
 	}

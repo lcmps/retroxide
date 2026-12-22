@@ -33,17 +33,13 @@ export function volumeSegments(volume: StorageVolume): Segment[] {
 	];
 }
 
-/** Used space: everything that is not free. */
-export function usedBytes(volume: StorageVolume): number {
-	return Math.max(0, volume.total_bytes - volume.free_bytes);
-}
-
 const OFFLINE_REASONS: Record<string, string> = {
 	missing: 'Its folder is missing.',
 	no_marker: 'It is not mounted: its folder does not hold this storage.',
 	wrong_marker: 'Its folder holds another storage.',
 	read_only: 'It cannot be written to.',
-	error: 'It cannot be read.'
+	error: 'It cannot be read.',
+	unresponsive: 'It stopped answering, as a share does when its server is down.'
 };
 
 export function offlineReason(reason: string | undefined, t: TranslateFunction): string {

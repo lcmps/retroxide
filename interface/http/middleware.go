@@ -144,7 +144,7 @@ func corsHeadersAllowed(header string) bool {
 // publicRoutes are API endpoints reachable without a bearer token.
 var publicRoutes = map[string]map[string]struct{}{
 	http.MethodGet: {
-		"/health": {}, "/api/openapi.json": {}, setupPath: {},
+		"/health": {}, setupPath: {},
 		// Authorized by the signed token in the query string instead of a bearer token.
 		downloadLinkPath: {},
 		// Presentation settings the sign-in page needs.
@@ -224,10 +224,7 @@ func isPublicPath(method, path string) bool {
 	if !isAPIPath(path) {
 		return true
 	}
-	if method == http.MethodGet && (path == "/api/v1/i18n" || strings.HasPrefix(path, "/api/v1/i18n/")) {
-		return true
-	}
-	return path == "/api/docs" || strings.HasPrefix(path, "/api/docs/")
+	return method == http.MethodGet && (path == "/api/v1/i18n" || strings.HasPrefix(path, "/api/v1/i18n/"))
 }
 
 // responseCountingMiddleware reports each response's status once the handler is done.

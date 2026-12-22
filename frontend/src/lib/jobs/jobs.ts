@@ -66,32 +66,3 @@ export function formatAge(iso: string, now: number, locale: string): string {
 	}
 	return format.format(seconds, 'second');
 }
-
-/**
- * Calls tick every interval while the page is visible, and once more as soon as it becomes
- * visible again. Returns a function that stops it.
- */
-export function pollWhileVisible(tick: () => void, interval: number): () => void {
-	let timer: ReturnType<typeof setInterval> | null = null;
-	const start = () => {
-		if (timer === null) timer = setInterval(tick, interval);
-	};
-	const stop = () => {
-		if (timer !== null) clearInterval(timer);
-		timer = null;
-	};
-	const onVisibility = () => {
-		if (document.visibilityState === 'visible') {
-			tick();
-			start();
-		} else {
-			stop();
-		}
-	};
-	if (document.visibilityState === 'visible') start();
-	document.addEventListener('visibilitychange', onVisibility);
-	return () => {
-		stop();
-		document.removeEventListener('visibilitychange', onVisibility);
-	};
-}

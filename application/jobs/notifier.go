@@ -64,11 +64,3 @@ func (queue *NotifyingQueue) Enqueue(ctx context.Context, payload jobsdomain.Pay
 	queue.notify()
 	return nil
 }
-
-func (queue *NotifyingQueue) RetryDeadLetter(ctx context.Context, deadLetterID string) (bool, error) {
-	retried, err := queue.Queue.RetryDeadLetter(ctx, deadLetterID)
-	if retried {
-		queue.notify()
-	}
-	return retried, err
-}

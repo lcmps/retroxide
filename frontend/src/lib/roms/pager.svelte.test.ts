@@ -83,3 +83,41 @@ describe('RomPager remove', () => {
 		expect(pager.total).toBe(29);
 	});
 });
+
+describe('RomPager refresh', () => {
+	it('reads the loaded ROMs again in place, new ones included', async () => {
+		const fetchPage = vi
+			.fn<(limit: number, cursor: string | undefined) => Promise<RomListResponse>>()
+			.mockResolvedValueOnce({ item: [rom('b'), rom('c')], next_cursor: 'c', total: 4 })
+			.mockResolvedValueOnce({ item: [rom('d')], next_cursor: null })
+			.mockResolvedValueOnce({ item: [rom('a'), rom('b'), rom('c')], next_cursor: 'c', total: 5 })
+			.mockResolvedValueOnce({ item: [rom('d'), rom('e')], next_cursor: null });
+		// As many as were loaded are read again; scrolling loads the rest.
+		const pager = new RomPager(fetchPage, 2);
+		await pager.reset();
+		await pager.loadMore();
+
+		await pager.refresh();
+
+		expect(pager.items.map((item) => item.rom_id)).toEqual(['a', 'b', 'c']);
+		expect(pager.total).toBe(5);
+		expect(pager.exhausted).toBe(false);
+		expect(fetchPage).toHaveBeenNthCalledWith(3, 3, undefined, {});
+		await pager.loadMore();
+		expect(pager.items.map((item) => item.rom_id)).toEqual(['a', 'b', 'c', 'd', 'e']);
+		expect(fetchPage).toHaveBeenNthCalledWith(4, 2, 'c', {});
+	});
+
+	it('keeps the list when reading it again fails', async () => {
+		const fetchPage = vi
+			.fn<(limit: number, cursor: string | undefined) => Promise<RomListResponse>>()
+			.mockResolvedValueOnce({ item: [rom('a')], next_cursor: null, total: 1 })
+			.mockRejectedValueOnce(new Error('offline'));
+		const pager = new RomPager(fetchPage, 2);
+		await pager.reset();
+		await pager.refresh();
+		expect(pager.items.map((item) => item.rom_id)).toEqual(['a']);
+		expect(pager.error).toBeNull();
+		expect(pager.loading).toBe(false);
+	});
+});

@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
-	import ActionButton from '#lib/components/ActionButton.svelte';
 	import UserCard from '#lib/components/users/UserCard.svelte';
 	import UserForm from '#lib/components/users/UserForm.svelte';
 	import { listUsers } from '#lib/api/client.js';

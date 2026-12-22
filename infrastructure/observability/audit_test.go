@@ -11,7 +11,7 @@ import (
 	auditdomain "github.com/lcmps/retroxide/domain/audit"
 )
 
-func TestAuditLoggerWritesRustCompatibleFields(t *testing.T) {
+func TestAuditLoggerWritesTheDocumentedFields(t *testing.T) {
 	var output bytes.Buffer
 	logger := NewAuditLogger(slog.New(slog.NewJSONHandler(&output, nil)))
 	sha256 := strings.Repeat("a", 64)

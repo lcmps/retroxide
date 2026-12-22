@@ -9,27 +9,27 @@ const client = vi.hoisted(() => ({
 }));
 vi.mock('#lib/api/client.js', () => client);
 
-import LibrariesManager from './LibrariesManager.svelte';
+import ShelvesManager from './ShelvesManager.svelte';
 
 const favourites = { library_id: 'lib_fav', name: 'Favourites', rom_count: 1 };
 const rpgs = { library_id: 'lib_rpg', name: 'RPGs', rom_count: 12 };
 
 function names(): string[] {
-	return within(screen.getByRole('list', { name: 'Libraries' }))
+	return within(screen.getByRole('list', { name: 'Shelves' }))
 		.getAllByRole('link')
 		.map((link) => link.textContent ?? '');
 }
 
-describe('LibrariesManager', () => {
+describe('ShelvesManager', () => {
 	beforeEach(() => {
 		vi.resetAllMocks();
 	});
 
 	it('lists libraries with their counts, each opening its view', async () => {
 		client.listLibraries.mockResolvedValue([favourites, rpgs]);
-		render(LibrariesManager);
+		render(ShelvesManager);
 		const link = await screen.findByRole('link', { name: 'Favourites' });
-		expect(link.getAttribute('href')).toContain('/library?library=lib_fav');
+		expect(link.getAttribute('href')).toContain('/library?shelf=lib_fav');
 		expect(screen.getByText('1 ROM')).toBeTruthy();
 		expect(screen.getByText('12 ROMs')).toBeTruthy();
 	});
@@ -37,21 +37,21 @@ describe('LibrariesManager', () => {
 	it('says how to start when there are none, and creates one in name order', async () => {
 		client.listLibraries.mockResolvedValue([]);
 		client.createLibrary.mockResolvedValue({ library_id: 'lib_new', name: 'Arcade', rom_count: 0 });
-		render(LibrariesManager);
-		expect(await screen.findByText(/No libraries yet/)).toBeTruthy();
+		render(ShelvesManager);
+		expect(await screen.findByText(/No shelves yet/)).toBeTruthy();
 		const create = screen.getByRole('button', { name: 'Create' }) as HTMLButtonElement;
 		expect(create.disabled).toBe(true);
-		await fireEvent.input(screen.getByLabelText('New library'), { target: { value: '  Arcade ' } });
+		await fireEvent.input(screen.getByLabelText('New shelf'), { target: { value: '  Arcade ' } });
 		await fireEvent.click(create);
 		await waitFor(() => expect(client.createLibrary).toHaveBeenCalledWith('Arcade'));
 		expect(await screen.findByRole('link', { name: 'Arcade' })).toBeTruthy();
-		expect((screen.getByLabelText('New library') as HTMLInputElement).value).toBe('');
+		expect((screen.getByLabelText('New shelf') as HTMLInputElement).value).toBe('');
 	});
 
-	it('renames a library and keeps the list in name order', async () => {
+	it('renames a shelf and keeps the list in name order', async () => {
 		client.listLibraries.mockResolvedValue([favourites, rpgs]);
 		client.renameLibrary.mockResolvedValue({ ...favourites, name: 'Zelda-likes' });
-		render(LibrariesManager);
+		render(ShelvesManager);
 		await fireEvent.click(await screen.findByRole('button', { name: 'Rename Favourites' }));
 		const input = screen.getByLabelText('Name') as HTMLInputElement;
 		expect(input.value).toBe('Favourites');
@@ -61,13 +61,13 @@ describe('LibrariesManager', () => {
 		expect(client.renameLibrary).toHaveBeenCalledWith('lib_fav', 'Zelda-likes');
 	});
 
-	it('asks before deleting, and keeps the library when deleting fails', async () => {
+	it('asks before deleting, and keeps the shelf when deleting fails', async () => {
 		client.listLibraries.mockResolvedValue([favourites, rpgs]);
 		client.deleteLibrary.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(undefined);
-		render(LibrariesManager);
+		render(ShelvesManager);
 		const ask = async () => {
 			await fireEvent.click(await screen.findByRole('button', { name: 'Delete RPGs' }));
-			return screen.getByRole('alertdialog', { name: 'Delete RPGs? Its ROMs stay in your catalog.' });
+			return screen.getByRole('alertdialog', { name: 'Delete RPGs? Its ROMs stay in your library.' });
 		};
 		await fireEvent.click(within(await ask()).getByRole('button', { name: 'Delete' }));
 		expect(await screen.findByRole('alert')).toBeTruthy();

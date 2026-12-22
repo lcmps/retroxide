@@ -3,7 +3,7 @@ package appearance
 import "testing"
 
 func TestIsFontAcceptsExactlyTheListedFonts(t *testing.T) {
-	for _, font := range Fonts() {
+	for _, font := range []string{FontPixel, FontUbuntu, FontSystem} {
 		if !IsFont(font) {
 			t.Errorf("IsFont(%q) = false", font)
 		}

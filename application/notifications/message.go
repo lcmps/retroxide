@@ -42,6 +42,7 @@ var offlineReasons = map[string]string{
 	"wrong_marker": "its folder holds another storage",
 	"read_only":    "it cannot be written to",
 	"error":        "it cannot be read",
+	"unresponsive": "it stopped answering",
 }
 
 // storageName is the name of the storage volume an event is about.

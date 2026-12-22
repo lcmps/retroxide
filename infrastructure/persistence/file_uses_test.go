@@ -56,17 +56,3 @@ func TestDeleteUnusedROMFileKeepsAFileABIOSUses(t *testing.T) {
 	}
 	assertDeleteCount(t, repositories, &ROMFileModel{}, 1)
 }
-
-func TestCountBIOSByROMFileID(t *testing.T) {
-	repositories, ctx := openTestRepositories(t)
-	file := storedROMFile(t, repositories, storage.New(t.TempDir()), "rf-count", "count me")
-	if count, err := repositories.CountBIOSByROMFileID(ctx, file.ID); err != nil || count != 0 {
-		t.Fatalf("count before = %d, %v", count, err)
-	}
-	if err := repositories.DB.Create(&BIOSModel{ID: "bio_count", ROMFileID: file.ID, UploaderID: "owner", Platform: "ps2", Filename: "bios.bin"}).Error; err != nil {
-		t.Fatal(err)
-	}
-	if count, err := repositories.CountBIOSByROMFileID(ctx, file.ID); err != nil || count != 1 {
-		t.Fatalf("count after = %d, %v", count, err)
-	}
-}

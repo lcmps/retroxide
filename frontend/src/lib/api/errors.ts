@@ -1,4 +1,4 @@
-import type { ApiError } from './types';
+import type { ApiError, ErrorCode } from './types';
 
 type Translate = (key: string, fallback: string, values?: Record<string, string | number>) => string;
 
@@ -9,7 +9,8 @@ type ApiClientErrorInit = {
 	requestId?: string;
 };
 
-const ERROR_TRANSLATIONS: Record<string, { key: string; fallback: string }> = {
+// Codes not listed show the server's own message, which says more, such as which field is wrong.
+const ERROR_TRANSLATIONS: Partial<Record<ErrorCode, { key: string; fallback: string }>> = {
 	unauthorized: {
 		key: 'common.errors.unauthorized',
 		fallback: 'You need to sign in to continue'
@@ -115,7 +116,7 @@ export function parseApiErrorPayload(payload: unknown): ApiError | null {
 	};
 }
 
-export function isLocaleNeutralMessage(message: string): boolean {
+function isLocaleNeutralMessage(message: string): boolean {
 	const normalizedMessage = message.trim();
 	if (!normalizedMessage) {
 		return false;
@@ -138,7 +139,7 @@ export function getLocalizedErrorMessage(
 			const message = translate('common.errors.generic', 'Something went wrong');
 			return `${message} (${translate('common.errors.requestId', 'Request ID')}: ${error.requestId})`;
 		}
-		const translation = error.code ? ERROR_TRANSLATIONS[error.code] : undefined;
+		const translation = error.code ? ERROR_TRANSLATIONS[error.code as ErrorCode] : undefined;
 		if (translation) {
 			return translate(translation.key, translation.fallback);
 		}

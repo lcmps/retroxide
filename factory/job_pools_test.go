@@ -22,7 +22,7 @@ func TestScrapePoolTakesEveryMetadataFetch(t *testing.T) {
 			t.Errorf("the identify pool takes %s: %+v", kind, identify)
 		}
 	}
-	if metadata, _ := jobsdomain.QueueFilter(jobsdomain.KindScrape); !slices.Equal(scrape.Kinds, metadata.Kinds) {
+	if metadata := jobsdomain.QueueFilter(jobsdomain.KindScrape); !slices.Equal(scrape.Kinds, metadata.Kinds) {
 		t.Errorf("scrape pool kinds %v differ from the jobs page's metadata kinds", scrape.Kinds)
 	}
 }

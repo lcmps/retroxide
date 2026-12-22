@@ -82,13 +82,6 @@ func exerciseStorageVolumes(t *testing.T, ctx context.Context, repositories *Rep
 	if files, bytes, err := repositories.CountObjectsOnVolume(ctx, disk.ID); err != nil || files != 2 || bytes != 150 {
 		t.Fatalf("CountObjectsOnVolume = %d, %d, %v; want 2, 150", files, bytes, err)
 	}
-	objects, err := repositories.ObjectsOnVolume(ctx, disk.ID, "", 1)
-	if err != nil || len(objects) != 1 || objects[0].Key != first || objects[0].Size != 100 {
-		t.Fatalf("ObjectsOnVolume page 1 = %+v, %v", objects, err)
-	}
-	if objects, err = repositories.ObjectsOnVolume(ctx, disk.ID, first, 10); err != nil || len(objects) != 1 || objects[0].Key != second {
-		t.Fatalf("ObjectsOnVolume page 2 = %+v, %v", objects, err)
-	}
 
 	// Moving to another volume rewrites the row; moving to main removes it.
 	if err := repositories.PlaceObject(ctx, first, share.ID, 100); err != nil {
@@ -113,9 +106,6 @@ func exerciseStorageVolumes(t *testing.T, ctx context.Context, repositories *Rep
 	}
 	if pending, err := repositories.PendingDeletes(ctx, disk.ID, 10); err != nil || len(pending) != 1 || pending[0] != second {
 		t.Fatalf("PendingDeletes = %v, %v", pending, err)
-	}
-	if objects, _ := repositories.ObjectsOnVolume(ctx, disk.ID, "", 10); len(objects) != 0 {
-		t.Fatalf("a file waiting to be deleted must not be moved: %+v", objects)
 	}
 	if err := repositories.DeleteObject(ctx, second); err != nil {
 		t.Fatal(err)

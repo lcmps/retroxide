@@ -4,6 +4,7 @@ import (
 	"context"
 	appdat "github.com/lcmps/retroxide/application/dat"
 	"github.com/lcmps/retroxide/application/discs"
+	"github.com/lcmps/retroxide/application/live"
 	"github.com/lcmps/retroxide/application/notifications"
 	appstorage "github.com/lcmps/retroxide/application/storage"
 	"github.com/lcmps/retroxide/infrastructure/crypto"
@@ -104,13 +105,15 @@ type Services struct {
 	DATAdmin    *appdat.Admin
 	// DATCollection tells how much of each DAT the library holds.
 	DATCollection *appdat.Collection
+	// Live tells open pages that something they show has changed.
+	Live *live.Hub
 }
 
 // imageLinkWindow is how long the signed image URLs in API responses stay the same (and so
 // cacheable by the browser); a URL stays valid for one window after the one it was signed in.
 const imageLinkWindow = 24 * time.Hour
 
-func NewServices(settings config.Config, repositories *persistence.Repositories, queue *jobs.NotifyingQueue, pool *storage.Pool, hasher auth.PasswordHasher, tokens auth.TokenService, logger *slog.Logger) *Services {
+func NewServices(settings config.Config, repositories *persistence.Repositories, queue *jobs.AnnouncingQueue, hub *live.Hub, pool *storage.Pool, hasher auth.PasswordHasher, tokens auth.TokenService, logger *slog.Logger) *Services {
 	registry := metrics.NewRegistry(func(ctx context.Context) (metrics.Counts, error) {
 		counts, err := repositories.CountForMetrics(ctx)
 		return metrics.Counts(counts), err
@@ -139,7 +142,7 @@ func NewServices(settings config.Config, repositories *persistence.Repositories,
 	if settings.DATDownload {
 		remote = infradat.NewLibretro(scraperClient)
 	}
-	importer := appdat.NewImporter(repositories, datFiles, remote, verifier, logger).WithAudit(recorder)
+	importer := appdat.NewImporter(repositories, datFiles, remote, verifier, logger).WithAudit(recorder).WithLive(hub)
 	verifier.OnMissingDAT(importer.Missing)
 	queueFileCheck := func(ctx context.Context, romFileID string) {
 		if err := queue.Enqueue(ctx, jobsdomain.Payload{Kind: jobsdomain.KindVerifyROM, ROMFileID: romFileID}); err != nil {
@@ -149,7 +152,7 @@ func NewServices(settings config.Config, repositories *persistence.Repositories,
 	queueCHDRepair := func(ctx context.Context, romFileID string) error {
 		return queue.Enqueue(ctx, jobsdomain.Payload{Kind: jobsdomain.KindRepairCHD, ROMFileID: romFileID})
 	}
-	discService := discs.NewService(repositories, pool, hashadapter.New(), discimage.NewImages(hashadapter.New()), discimage.NewCompressor()).WithAudit(recorder, repositories).
+	discService := discs.NewService(repositories, pool, hashadapter.New(), discimage.NewImages(hashadapter.New()), discimage.NewCompressor()).WithAudit(recorder, repositories).WithLive(hub).
 		OnDiscChanged(queueFileCheck)
 	verifier.WithSerials(discService)
 	discsUploaded := make(chan struct{}, 1)
@@ -172,10 +175,10 @@ func NewServices(settings config.Config, repositories *persistence.Repositories,
 		Webhooks:      notifications.NewAdmin(repositories, sealer, sender, dispatcher).WithAudit(recorder),
 		Sealer:        sealer,
 		AuditLog:      audit.NewService(repositories),
-		Jobs:          jobs.NewAdmin(repositories, discService, wakeCompressor).WithAudit(recorder),
+		Jobs:          jobs.NewAdmin(repositories, discService, func() { wakeCompressor(); queue.Notify() }).WithAudit(recorder).WithLive(hub),
 		ImageLinks:    imageLinks,
 		Storage:       pool,
-		Drainer:       storage.NewDrainer(pool, appstorage.RecordDrainFinished(recorder)),
+		Drainer:       storage.NewDrainer(pool, appstorage.RecordDrainFinished(recorder)).OnChange(func() { hub.Publish(live.TopicStorage) }),
 		Discs:         discService,
 		DiscsUploaded: discsUploaded,
 		Uploads: uploads.NewUploadService(
@@ -214,6 +217,7 @@ func NewServices(settings config.Config, repositories *persistence.Repositories,
 		}
 		return volumes
 	})
+	services.Live = hub
 	services.Verifier = verifier
 	services.DATImporter = importer
 	services.DATAdmin = appdat.NewAdmin(repositories, datFiles, importer).WithAudit(recorder)

@@ -9,7 +9,7 @@ import (
 	"gorm.io/gorm/schema"
 )
 
-func TestModelsMapToRustTableAndColumnNames(t *testing.T) {
+func TestModelsMapToTableAndColumnNames(t *testing.T) {
 	tests := []struct {
 		name          string
 		model         any

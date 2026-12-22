@@ -8,6 +8,7 @@ import (
 
 	"github.com/lcmps/retroxide/application/fault"
 	"github.com/lcmps/retroxide/application/notifications"
+	notificationsdomain "github.com/lcmps/retroxide/domain/notifications"
 )
 
 const defaultDeliveriesPageSize = 20
@@ -42,11 +43,13 @@ func adminOnly(c *gin.Context) {
 
 type webhookListResponse struct {
 	Items []notifications.EndpointDTO `json:"items"`
+	// Events are the actions a webhook can be sent, which the form offers.
+	Events []notificationsdomain.Event `json:"events"`
 }
 
 func (handler webhookHandler) list(c *gin.Context) {
 	items, err := handler.webhooks.List(c.Request.Context(), requesterFromContext(c))
-	respondJSON(c, http.StatusOK, webhookListResponse{Items: items}, err)
+	respondJSON(c, http.StatusOK, webhookListResponse{Items: items, Events: notificationsdomain.Events()}, err)
 }
 
 func (handler webhookHandler) create(c *gin.Context) {

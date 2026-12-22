@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-func TestLoadUsesRustDefaultsAndSingleWorker(t *testing.T) {
+func TestLoadUsesDefaultsAndSingleWorker(t *testing.T) {
 	values := map[string]string{"RETROXIDE_JWT_SECRET": strings.Repeat("s", 32)}
 	config, err := Load(func(key string) (string, bool) {
 		value, ok := values[key]
