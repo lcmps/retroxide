@@ -34,7 +34,15 @@ type Service struct {
 	queueCHDCheck  func(ctx context.Context, romFileID string)
 	queueCHDRepair func(ctx context.Context, romFileID string) error
 	// coverOptions keeps the covers last listed for a few ROMs, to show and choose from.
-	coverOptions coverOptionCache
+	coverOptions  coverOptionCache
+	detailContext DetailContext
+}
+
+// WithDetailContext shows, on a ROM's details, who added it (to anyone else) and which of the
+// requester's shelves it is on.
+func (service *Service) WithDetailContext(context DetailContext) *Service {
+	service.detailContext = context
+	return service
 }
 
 // Verifications reads the last checks of files against their platform's DAT.
@@ -691,6 +699,13 @@ func (service *Service) scrape(ctx context.Context, requester identity.Requester
 		fillMissing(&identity.Genre, result.Genre)
 	}
 	fillMissing(&identity.Description, result.Description)
+	if len(identity.Languages) == 0 {
+		identity.Languages = result.Languages
+	}
+	// Links come only from the sources, never from an edit, so the latest are kept.
+	if len(result.Links) > 0 {
+		identity.Links = result.Links
+	}
 	if identity.CoverArtPath == nil && len(result.Cover) > 0 {
 		if err := service.storeCover(ctx, identity, result.Cover); err != nil {
 			return ROMDetailDTO{}, err
@@ -774,7 +789,32 @@ func (service *Service) detailFrom(ctx context.Context, requester identity.Reque
 	if err := service.addVerification(ctx, &detail); err != nil {
 		return ROMDetailDTO{}, err
 	}
+	if err := service.addContext(ctx, requester, rom, &detail); err != nil {
+		return ROMDetailDTO{}, err
+	}
 	return detail, nil
+}
+
+// addContext names who added the ROM, for anyone else, and the requester's shelves it is on.
+func (service *Service) addContext(ctx context.Context, requester identity.Requester, rom romdomain.ROM, detail *ROMDetailDTO) error {
+	if service.detailContext == nil || requester.UserID == "" {
+		return nil
+	}
+	if rom.UploaderID != requester.UserID && rom.UploaderID != "" && rom.UploaderID != "system" {
+		name, err := service.detailContext.UserDisplayName(ctx, rom.UploaderID)
+		if err != nil {
+			return err
+		}
+		if name != "" {
+			detail.Uploader = &ROMUploaderDTO{ID: rom.UploaderID, Name: name}
+		}
+	}
+	shelves, err := service.detailContext.ShelvesWithROM(ctx, requester.UserID, rom.ID)
+	if err != nil {
+		return err
+	}
+	detail.Shelves = shelves
+	return nil
 }
 
 // verificationRank orders statuses from worst to best; a disc not yet checked counts as pending.
@@ -874,6 +914,10 @@ func detailOf(rom romdomain.ROM, romFile romdomain.ROMFile, sign ImageSign) ROMD
 		ReleaseYear:    rom.Identity.ReleaseYear,
 		Genre:          rom.Identity.Genre,
 		Description:    rom.Identity.Description,
+		Languages:      rom.Identity.Languages,
+		Links:          rom.Identity.Links,
+		AddedAt:        rom.AddedAt,
+		IdentifiedBy:   rom.Identity.IdentifiedBy,
 		CoverArtURL:    imageURL(rom.ID, "cover", rom.Identity.CoverArtPath, token),
 		TitleScreenURL: imageURL(rom.ID, "media/"+MediaTitleScreen, rom.Identity.TitleScreenPath, token),
 		ScreenshotURL:  imageURL(rom.ID, "media/"+MediaScreenshot, rom.Identity.ScreenshotPath, token),

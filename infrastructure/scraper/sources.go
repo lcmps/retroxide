@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 
@@ -293,4 +294,55 @@ func (client *Client) CoverOptions(ctx context.Context, query rom.ScrapeQuery) (
 		}
 	}
 	return options, ctx.Err()
+}
+
+// linkSources maps the databases Hasheous links games to onto the names links are kept under,
+// in the order a ROM's page lists them.
+var linkSources = []struct{ hasheous, name string }{
+	{"IGDB", "igdb"},
+	{"MobyGames", "mobygames"},
+	{"Wikipedia", "wikipedia"},
+	{"RetroAchievements", "retroachievements"},
+	{"TheGamesDb", "thegamesdb"},
+	{"ScreenScraper", "screenscraper"},
+	{"LaunchBox", "launchbox"},
+	{"GiantBomb", "giantbomb"},
+}
+
+// LinkSourceManual names the link to a game's manual.
+const LinkSourceManual = "manual"
+
+// gameLinks are the pages about match in other databases, and its manual at Vimm's Lair when
+// Hasheous knows of one. Only web addresses are kept.
+func gameLinks(match *hasheousMatch) []romdomain.ExternalLink {
+	var links []romdomain.ExternalLink
+	for _, source := range linkSources {
+		for _, link := range match.Metadata {
+			if strings.EqualFold(link.Source, source.hasheous) && link.Status == "Mapped" && isWebAddress(link.Link) {
+				links = append(links, romdomain.ExternalLink{Source: source.name, URL: link.Link})
+				break
+			}
+		}
+	}
+	if manual := match.attribute("VIMMManualId"); numericID.MatchString(manual) {
+		links = append(links, romdomain.ExternalLink{Source: LinkSourceManual, URL: "https://vimm.net/manual/" + manual})
+	}
+	return links
+}
+
+func isWebAddress(address string) bool {
+	parsed, err := url.Parse(address)
+	return err == nil && (parsed.Scheme == "https" || parsed.Scheme == "http") && parsed.Host != "" && len(address) <= 512
+}
+
+// languageNames lists the names of the languages in byCode, sorted, without blanks or repeats.
+func languageNames(byCode map[string]string) []string {
+	names := make([]string, 0, len(byCode))
+	for _, name := range byCode {
+		if name = strings.TrimSpace(name); name != "" && !strings.Contains(name, ",") && !slices.Contains(names, name) {
+			names = append(names, name)
+		}
+	}
+	slices.Sort(names)
+	return names
 }

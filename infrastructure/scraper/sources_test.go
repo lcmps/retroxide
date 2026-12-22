@@ -182,3 +182,37 @@ func TestLibretroOffersTheGamesOtherReleases(t *testing.T) {
 		t.Fatalf("covers = %v, want %v", names, want)
 	}
 }
+
+func TestScrapeKeepsLanguagesAndLinks(t *testing.T) {
+	client, _ := sourcesClient(t, func(writer http.ResponseWriter, request *http.Request) {
+		if request.URL.Path == "/hasheous/api/v1/Lookup/ByHash/sha1/"+strings.Repeat("a", 40) {
+			_, _ = writer.Write([]byte(`{"name":"Grand Racer",
+				"signature":{"game":{"languages":{"en":"English","fr":"French","xx":""}}},
+				"attributes":[{"attributeName":"VIMMManualId","value":"905"}],
+				"metadata":[
+					{"source":"Wikipedia","id":"x","status":"Mapped","link":"https://en.wikipedia.org/wiki/Grand_Racer"},
+					{"source":"IGDB","id":"1","status":"Mapped","link":"https://www.igdb.com/games/grand-racer"},
+					{"source":"MobyGames","id":"","status":"NotMapped","link":""},
+					{"source":"TheGamesDb","id":"7","status":"Mapped","link":"javascript:alert(1)"}]}`))
+			return
+		}
+		writer.WriteHeader(http.StatusNotFound)
+	})
+	result, err := client.Scrape(context.Background(), rom.ScrapeQuery{Platform: "ps2", SHA1: strings.Repeat("a", 40)})
+	if err != nil || result == nil {
+		t.Fatalf("result = %+v, %v", result, err)
+	}
+	if !slices.Equal(result.Languages, []string{"English", "French"}) {
+		t.Errorf("languages = %v", result.Languages)
+	}
+	var links []string
+	for _, link := range result.Links {
+		links = append(links, link.Source+"="+link.URL)
+	}
+	want := []string{
+		"igdb=https://www.igdb.com/games/grand-racer", "wikipedia=https://en.wikipedia.org/wiki/Grand_Racer", "manual=https://vimm.net/manual/905",
+	}
+	if !slices.Equal(links, want) {
+		t.Errorf("links = %v, want %v", links, want)
+	}
+}

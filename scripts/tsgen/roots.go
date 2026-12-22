@@ -78,6 +78,8 @@ var roots = []Root{
 	{"application/rom", "VerificationDTO", "RomVerification", false},
 	{"application/rom", "PlatformDTO", "Platform", false},
 	{"application/rom", "CoverOptionDTO", "CoverOption", false},
+	{"application/rom", "ROMUploaderDTO", "RomUploader", false},
+	{"application/rom", "ROMShelfDTO", "RomShelf", false},
 	{"application/rom", "CoverOptionsResponseDTO", "CoverOptionsResponse", false},
 	{"application/rom", "ChooseCoverRequest", "ChooseCoverRequest", true},
 	{"application/rom", "BulkResultDTO", "BulkResult", false},

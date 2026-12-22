@@ -389,6 +389,21 @@ export type RomDetail = {
 	 * one was checked. For a title of several discs it is the worst of theirs.
 	 */
 	verification?: RomVerification | null;
+	/** Languages names the languages the game can be played in, when a source said. */
+	languages?: string[];
+	/** Links are the game's pages in other databases, and its manual. */
+	links?: ExternalLink[];
+	/** AddedAt is when the ROM was added; absent for ROMs added before this was recorded. */
+	added_at?: string | null;
+	/**
+	 * IdentifiedBy says what named the ROM: hasheous, libretro, dat, manual (someone edited it),
+	 * or the filename (retroxide_filename_v1).
+	 */
+	identified_by: string;
+	/** Uploader is who added the ROM, given only to someone else looking at it (an administrator). */
+	uploader?: RomUploader | null;
+	/** Shelves are the requester's own shelves the ROM is on. */
+	shelves?: RomShelf[];
 };
 
 /** DiscEntryDTO is one disc of a ROM. */
@@ -529,6 +544,19 @@ export type CoverOption = {
 	url: string;
 	/** Current marks the cover the ROM has now. */
 	current: boolean;
+};
+
+/** ROMUploaderDTO names who added a ROM. */
+export type RomUploader = {
+	id: string;
+	/** Name is their username, or their email without one. */
+	name: string;
+};
+
+/** ROMShelfDTO is one of the requester's shelves a ROM is on. */
+export type RomShelf = {
+	id: string;
+	name: string;
 };
 
 /** CoverOptionsResponseDTO lists the covers to choose from, the one a scrape would pick first. */
@@ -953,4 +981,13 @@ export type DuplicateDiscs = {
 export type MergedDuplicates = {
 	merged: number;
 	freed_bytes: number;
+};
+
+/**
+ * ExternalLink is a page about a game elsewhere: Source names the site (such as igdb or
+ * wikipedia, or manual for the game's manual) and URL is the page's address.
+ */
+export type ExternalLink = {
+	source: string;
+	url: string;
 };

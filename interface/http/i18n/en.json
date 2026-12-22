@@ -943,5 +943,16 @@
   "rom.coverPicker.current": "In use",
   "rom.coverPicker.use": "Use this cover",
   "rom.coverPicker.chosen": "Cover changed.",
-  "audit.actions.rom.cover_chosen": "Cover chosen"
+  "audit.actions.rom.cover_chosen": "Cover chosen",
+  "rom.fields.added_at": "Added",
+  "rom.fields.identified_by": "Identified by",
+  "rom.fields.languages": "Languages",
+  "rom.fields.uploader": "Added by",
+  "rom.identifiedBy.dat": "DAT file",
+  "rom.identifiedBy.filename": "File name",
+  "rom.identifiedBy.libretro": "libretro database",
+  "rom.identifiedBy.manual": "Edited by hand",
+  "rom.links.label": "More about this game",
+  "rom.links.manual": "Manual",
+  "rom.shelves.label": "On your shelves"
 }

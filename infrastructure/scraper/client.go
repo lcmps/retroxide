@@ -210,7 +210,9 @@ func (client *Client) Scrape(ctx context.Context, query rom.ScrapeQuery) (*rom.S
 		}
 		if match.Signature != nil && match.Signature.Game != nil {
 			result.ReleaseYear = match.Signature.Game.Year
+			result.Languages = languageNames(match.Signature.Game.Languages)
 		}
+		result.Links = gameLinks(match)
 		if match.Platform != nil {
 			result.Platform = romdomain.PlatformKeyForName(match.Platform.Name)
 		}
@@ -328,6 +330,8 @@ type hasheousMatch struct {
 	Signature *struct {
 		Game *struct {
 			Year string `json:"year"`
+			// Languages maps language codes to their English names.
+			Languages map[string]string `json:"languages"`
 		} `json:"game"`
 	} `json:"signature"`
 	Attributes []struct {
@@ -341,6 +345,8 @@ type hasheousLink struct {
 	Source string `json:"source"`
 	ID     string `json:"id"`
 	Status string `json:"status"`
+	// Link is the game's page in that database.
+	Link string `json:"link"`
 }
 
 // linkedID is the ID source gives the game or platform in links, or "" when none is linked.

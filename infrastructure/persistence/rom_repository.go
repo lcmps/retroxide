@@ -2,9 +2,11 @@ package persistence
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -57,6 +59,10 @@ func (repositories *Repositories) SaveROM(ctx context.Context, rom romdomain.ROM
 			return err
 		}
 		if existing == 0 {
+			if model.AddedAt == nil {
+				added := sqlTimestamp(time.Now())
+				model.AddedAt = &added
+			}
 			if err := tx.Create(&model).Error; err != nil {
 				return err
 			}
@@ -104,7 +110,7 @@ func (repositories *Repositories) UpdateROM(ctx context.Context, rom romdomain.R
 var romMetadataColumns = []string{
 	"title", "platform", "region", "version", "identified_by", "confidence",
 	"cover_art_path", "cover_thumb_path", "publisher", "release_year", "genre",
-	"description", "title_screen_path", "screenshot_path",
+	"description", "title_screen_path", "screenshot_path", "languages", "links",
 }
 
 // ListROMsWithFiles returns up to limit+1 ROMs in filter.Sort order, so callers can detect a
@@ -331,7 +337,70 @@ func romModel(rom romdomain.ROM) ROMModel {
 		Confidence: rom.Identity.Confidence, CoverArtPath: rom.Identity.CoverArtPath, CoverThumbPath: rom.Identity.CoverThumbPath,
 		Publisher: rom.Identity.Publisher, ReleaseYear: rom.Identity.ReleaseYear, Genre: rom.Identity.Genre, Description: rom.Identity.Description,
 		TitleScreenPath: rom.Identity.TitleScreenPath, ScreenshotPath: rom.Identity.ScreenshotPath,
+		Languages: joinedOrNil(rom.Identity.Languages), Links: linksJSON(rom.Identity.Links), AddedAt: timestampOrNil(rom.AddedAt),
 	}
+}
+
+// joinedOrNil stores a list as comma-separated text, or nil when it is empty.
+func joinedOrNil(values []string) *string {
+	if len(values) == 0 {
+		return nil
+	}
+	joined := strings.Join(values, ",")
+	return &joined
+}
+
+// splitOrNil reads what joinedOrNil stored.
+func splitOrNil(value *string) []string {
+	if value == nil || *value == "" {
+		return nil
+	}
+	return strings.Split(*value, ",")
+}
+
+// linksJSON stores links as a JSON array, or nil when there are none.
+func linksJSON(links []romdomain.ExternalLink) *string {
+	if len(links) == 0 {
+		return nil
+	}
+	encoded, err := json.Marshal(links)
+	if err != nil {
+		return nil
+	}
+	text := string(encoded)
+	return &text
+}
+
+// linksOf reads what linksJSON stored; unreadable text gives no links.
+func linksOf(value *string) []romdomain.ExternalLink {
+	if value == nil {
+		return nil
+	}
+	var links []romdomain.ExternalLink
+	if json.Unmarshal([]byte(*value), &links) != nil {
+		return nil
+	}
+	return links
+}
+
+func timestampOrNil(at *time.Time) *string {
+	if at == nil {
+		return nil
+	}
+	text := sqlTimestamp(*at)
+	return &text
+}
+
+// timeOrNil reads a stored timestamp; one that cannot be read is left out.
+func timeOrNil(value *string) *time.Time {
+	if value == nil {
+		return nil
+	}
+	at, err := parseSQLTimestamp(*value)
+	if err != nil {
+		return nil
+	}
+	return &at
 }
 
 func romEntity(model ROMModel) romdomain.ROM {
@@ -342,7 +411,9 @@ func romEntity(model ROMModel) romdomain.ROM {
 			CoverArtPath: model.CoverArtPath, CoverThumbPath: model.CoverThumbPath, IdentifiedBy: model.IdentifiedBy, Confidence: model.Confidence,
 			Publisher: model.Publisher, ReleaseYear: model.ReleaseYear, Genre: model.Genre, Description: model.Description,
 			TitleScreenPath: model.TitleScreenPath, ScreenshotPath: model.ScreenshotPath,
+			Languages: splitOrNil(model.Languages), Links: linksOf(model.Links),
 		},
+		AddedAt: timeOrNil(model.AddedAt),
 	}
 }
 

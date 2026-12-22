@@ -1006,5 +1006,16 @@
   "rom.coverPicker.current": "Em uso",
   "rom.coverPicker.use": "Usar esta capa",
   "rom.coverPicker.chosen": "Capa trocada.",
-  "audit.actions.rom.cover_chosen": "Capa escolhida"
+  "audit.actions.rom.cover_chosen": "Capa escolhida",
+  "rom.fields.added_at": "Adicionado em",
+  "rom.fields.identified_by": "Identificado por",
+  "rom.fields.languages": "Idiomas",
+  "rom.fields.uploader": "Adicionado por",
+  "rom.identifiedBy.dat": "Arquivo DAT",
+  "rom.identifiedBy.filename": "Nome do arquivo",
+  "rom.identifiedBy.libretro": "banco de dados libretro",
+  "rom.identifiedBy.manual": "Editado à mão",
+  "rom.links.label": "Mais sobre este jogo",
+  "rom.links.manual": "Manual",
+  "rom.shelves.label": "Nas suas estantes"
 }

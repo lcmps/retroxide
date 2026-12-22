@@ -211,12 +211,25 @@ type ScrapeResult struct {
 	ReleaseYear string
 	Genre       string
 	Description string
+	// Languages names the languages the game can be played in.
+	Languages []string
+	// Links are the game's pages in other databases, and its manual.
+	Links       []romdomain.ExternalLink
 	Cover       []byte
 	TitleScreen []byte
 	Screenshot  []byte
 	// CoverFailed says why there is no cover when a service failed, rather than has none, so
 	// asking again later may find one.
 	CoverFailed error
+}
+
+// DetailContext reads what a ROM's page shows about it beyond the ROM itself.
+type DetailContext interface {
+	// UserDisplayName is how a user is shown: their username, else their email; "" when the
+	// user no longer exists.
+	UserDisplayName(ctx context.Context, userID string) (string, error)
+	// ShelvesWithROM lists userID's shelves that romID is on, by name.
+	ShelvesWithROM(ctx context.Context, userID, romID string) ([]ROMShelfDTO, error)
 }
 
 // Scraper returns nil, nil when no source recognizes the ROM.

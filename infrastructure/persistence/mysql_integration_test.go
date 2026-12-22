@@ -618,6 +618,7 @@ func TestMySQLCompressionFailures(t *testing.T) {
 	}
 	defer sqlDB.Close()
 	exerciseCompressionFailures(t, ctx, NewRepositories(db), fmt.Sprintf("cf%d", time.Now().UnixNano()))
+	exerciseROMDetails(t, ctx, NewRepositories(db), fmt.Sprintf("rd%d", time.Now().UnixNano()))
 }
 
 func TestMySQLJobsOverview(t *testing.T) {

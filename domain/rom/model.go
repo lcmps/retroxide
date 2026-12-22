@@ -68,6 +68,17 @@ type ROMIdentity struct {
 	ScreenshotPath  *string
 	IdentifiedBy    string
 	Confidence      uint8
+	// Languages names the languages the game can be played in, as the metadata source gives them.
+	Languages []string
+	// Links are the game's pages in other databases, and its manual.
+	Links []ExternalLink
+}
+
+// ExternalLink is a page about a game elsewhere: Source names the site (such as igdb or
+// wikipedia, or manual for the game's manual) and URL is the page's address.
+type ExternalLink struct {
+	Source string `json:"source"`
+	URL    string `json:"url"`
 }
 
 type ROM struct {
@@ -77,6 +88,8 @@ type ROM struct {
 	// DiscGroup is the filename key that groups a ROM's discs; nil when never grouped.
 	DiscGroup *string
 	Identity  ROMIdentity
+	// AddedAt is when the ROM was added; nil for ROMs added before this was recorded.
+	AddedAt *time.Time
 }
 
 // ROMDisc is one disc of a ROM. An empty Filename means the upload's name is unknown.

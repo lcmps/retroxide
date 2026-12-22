@@ -4,6 +4,8 @@ import (
 	"context"
 	"io"
 	"time"
+
+	romdomain "github.com/lcmps/retroxide/domain/rom"
 )
 
 type ROMSummaryDTO struct {
@@ -78,6 +80,32 @@ type ROMDetailDTO struct {
 	// Verification is the check of the ROM's files against its platform's DAT; absent until
 	// one was checked. For a title of several discs it is the worst of theirs.
 	Verification *VerificationDTO `json:"verification,omitempty"`
+	// Languages names the languages the game can be played in, when a source said.
+	Languages []string `json:"languages,omitempty"`
+	// Links are the game's pages in other databases, and its manual.
+	Links []romdomain.ExternalLink `json:"links,omitempty"`
+	// AddedAt is when the ROM was added; absent for ROMs added before this was recorded.
+	AddedAt *time.Time `json:"added_at,omitempty"`
+	// IdentifiedBy says what named the ROM: hasheous, libretro, dat, manual (someone edited it),
+	// or the filename (retroxide_filename_v1).
+	IdentifiedBy string `json:"identified_by"`
+	// Uploader is who added the ROM, given only to someone else looking at it (an administrator).
+	Uploader *ROMUploaderDTO `json:"uploader,omitempty"`
+	// Shelves are the requester's own shelves the ROM is on.
+	Shelves []ROMShelfDTO `json:"shelves,omitempty"`
+}
+
+// ROMUploaderDTO names who added a ROM.
+type ROMUploaderDTO struct {
+	ID string `json:"id"`
+	// Name is their username, or their email without one.
+	Name string `json:"name"`
+}
+
+// ROMShelfDTO is one of the requester's shelves a ROM is on.
+type ROMShelfDTO struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
 }
 
 // VerificationDATDTO names the DAT a file was checked against.
