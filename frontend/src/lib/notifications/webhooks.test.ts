@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import type { Webhook } from '#lib/api/types.js';
-import { defaultEvents, emptyForm, formFor, NOTIFIABLE_EVENTS, validateWebhookForm, webhookInput } from './webhooks.js';
+import type { Webhook, WebhookEvent } from '#lib/api/types.js';
+import { defaultEvents, emptyForm, formFor, validateWebhookForm, webhookInput } from './webhooks.js';
+
+// The server lists the events and which are on by default; see domain/notifications.
+const events: WebhookEvent[] = [
+	{ action: 'job.failed', by_default: true },
+	{ action: 'auth.login_failed', by_default: false },
+	{ action: 'rom.bad_dump', by_default: true }
+];
 
 const t = (_key: string, fallback: string) => fallback;
 
@@ -20,24 +27,19 @@ const stored: Webhook = {
 
 describe('webhook form', () => {
 	it('starts a new webhook with the default events ticked', () => {
-		expect(emptyForm().events).toEqual(defaultEvents());
-		expect(defaultEvents()).not.toContain('auth.login_failed');
-		expect(defaultEvents()).not.toContain('rom.scrape_no_match');
-		expect(NOTIFIABLE_EVENTS).toHaveLength(12);
-		expect(defaultEvents()).toContain('rom.bad_dump');
-		expect(defaultEvents()).not.toContain('storage.drain_finished');
+		expect(emptyForm(events).events).toEqual(['job.failed', 'rom.bad_dump']);
 	});
 
 	it('needs a name, an address and an event for a new webhook', () => {
-		const errors = validateWebhookForm({ ...emptyForm(), events: [] }, null, t);
+		const errors = validateWebhookForm({ ...emptyForm(events), events: [] }, null, t);
 		expect(Object.keys(errors).sort()).toEqual(['events', 'name', 'url']);
 	});
 
 	it('refuses addresses that are not http, or carry credentials', () => {
 		for (const url of ['ftp://hooks.example.com', 'hooks.example.com', 'https://user:pass@hooks.example.com/']) {
-			expect(validateWebhookForm({ ...emptyForm(), name: 'x', url }, null, t).url).toBeDefined();
+			expect(validateWebhookForm({ ...emptyForm(events), name: 'x', url }, null, t).url).toBeDefined();
 		}
-		expect(validateWebhookForm({ ...emptyForm(), name: 'x', url: 'http://192.168.1.5:8080/hook' }, null, t)).toEqual({});
+		expect(validateWebhookForm({ ...emptyForm(events), name: 'x', url: 'http://192.168.1.5:8080/hook' }, null, t)).toEqual({});
 	});
 
 	it('keeps the stored address and token when editing', () => {
@@ -49,8 +51,8 @@ describe('webhook form', () => {
 	});
 
 	it('sends everything when creating, and only changes when editing', () => {
-		const values = { ...emptyForm(), name: ' Hook ', url: 'https://h.example/in', token: 'ignored' };
-		expect(webhookInput(values, null)).toEqual({ name: 'Hook', format: 'generic', url: 'https://h.example/in', events: defaultEvents(), enabled: true });
+		const values = { ...emptyForm(events), name: ' Hook ', url: 'https://h.example/in', token: 'ignored' };
+		expect(webhookInput(values, null)).toEqual({ name: 'Hook', format: 'generic', url: 'https://h.example/in', events: defaultEvents(events), enabled: true });
 		expect(webhookInput(formFor(stored), stored)).toEqual({});
 		expect(webhookInput({ ...formFor(stored), enabled: false, events: ['job.failed'] }, stored)).toEqual({ enabled: false, events: ['job.failed'] });
 		expect(webhookInput({ ...formFor(stored), removeToken: true }, stored)).toEqual({ token: '' });

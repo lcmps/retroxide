@@ -22,6 +22,13 @@ function webhook(overrides: Partial<Webhook> = {}): Webhook {
 	};
 }
 
+// The server lists the events and which are on by default.
+const events = [
+	{ action: 'disc.compressed', by_default: true },
+	{ action: 'storage.low_space', by_default: true },
+	{ action: 'auth.login_failed', by_default: false }
+];
+
 const handlers = () => ({ onsaved: vi.fn(), ondeleted: vi.fn(), oncancel: vi.fn(), ontested: vi.fn(), onsecret: vi.fn() });
 
 describe('WebhookForm', () => {
@@ -30,7 +37,7 @@ describe('WebhookForm', () => {
 	});
 
 	it('starts with the default events ticked and checks the fields before saving', async () => {
-		render(WebhookForm, { props: { webhook: null, ...handlers() } });
+		render(WebhookForm, { props: { webhook: null, events, ...handlers() } });
 		expect(ticked(screen.getByRole('checkbox', { name: /Disc compressed/ }))).toBe(true);
 		expect(ticked(screen.getByRole('checkbox', { name: /Failed sign-in/ }))).toBe(false);
 		await fireEvent.click(screen.getByRole('button', { name: 'Add webhook' }));
@@ -42,7 +49,7 @@ describe('WebhookForm', () => {
 	it('hands a new generic webhook\'s signing secret up, and not to the list', async () => {
 		const props = handlers();
 		client.createWebhook.mockResolvedValue({ ...webhook({ format: 'generic', has_token: false }), signing_secret: 'whsec_abc' });
-		render(WebhookForm, { props: { webhook: null, ...props } });
+		render(WebhookForm, { props: { webhook: null, events, ...props } });
 		await fireEvent.input(screen.getByLabelText('Name'), { target: { value: 'Server' } });
 		await fireEvent.input(screen.getByLabelText('Address (URL)'), { target: { value: 'https://hooks.example.com/in' } });
 		await fireEvent.click(screen.getByRole('button', { name: 'Add webhook' }));
@@ -54,7 +61,7 @@ describe('WebhookForm', () => {
 
 	it('sends only what changed, keeping the stored address', async () => {
 		client.updateWebhook.mockResolvedValue(webhook({ name: 'Pocket' }));
-		render(WebhookForm, { props: { webhook: webhook(), ...handlers() } });
+		render(WebhookForm, { props: { webhook: webhook(), events, ...handlers() } });
 		expect((screen.getByLabelText('Address (URL)') as HTMLInputElement).placeholder).toBe('Leave blank to keep ntfy.example.com');
 		await fireEvent.input(screen.getByLabelText('Name'), { target: { value: 'Pocket' } });
 		await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -64,7 +71,7 @@ describe('WebhookForm', () => {
 	it('shows how a test went', async () => {
 		const props = handlers();
 		client.testWebhook.mockResolvedValue({ ok: false, status: 404, error: '404 Not Found' });
-		render(WebhookForm, { props: { webhook: webhook(), ...props } });
+		render(WebhookForm, { props: { webhook: webhook(), events, ...props } });
 		await fireEvent.click(screen.getByRole('button', { name: 'Send test' }));
 		expect((await screen.findByTestId('test-result')).textContent).toContain('The test failed: 404 Not Found');
 		expect(props.ontested).toHaveBeenCalled();
@@ -73,7 +80,7 @@ describe('WebhookForm', () => {
 	it('asks before deleting', async () => {
 		const props = handlers();
 		client.deleteWebhook.mockResolvedValue(undefined);
-		render(WebhookForm, { props: { webhook: webhook(), ...props } });
+		render(WebhookForm, { props: { webhook: webhook(), events, ...props } });
 		await fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
 		expect(client.deleteWebhook).not.toHaveBeenCalled();
 		const ask = screen.getByRole('alertdialog', { name: 'Delete Phone and its history?' });
@@ -82,7 +89,7 @@ describe('WebhookForm', () => {
 	});
 
 	it('asks for the address again when it can no longer be read', async () => {
-		render(WebhookForm, { props: { webhook: webhook({ readable: false }), ...handlers() } });
+		render(WebhookForm, { props: { webhook: webhook({ readable: false }), events, ...handlers() } });
 		expect(screen.getByText(/can no longer be read/)).toBeTruthy();
 		expect((screen.getByRole('button', { name: 'Send test' }) as HTMLButtonElement).disabled).toBe(true);
 		await fireEvent.click(screen.getByRole('button', { name: 'Save' }));

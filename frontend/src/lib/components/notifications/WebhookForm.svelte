@@ -4,7 +4,7 @@
 	import ActionButton from '#lib/components/ActionButton.svelte';
 	import ConfirmDialog from '#lib/components/ui/ConfirmDialog.svelte';
 	import { createWebhook, deleteWebhook, rotateWebhookSecret, testWebhook, updateWebhook } from '#lib/api/client.js';
-	import type { Webhook, WebhookTestResult } from '#lib/api/types.js';
+	import type { Webhook, WebhookEvent, WebhookTestResult } from '#lib/api/types.js';
 	import { WebhookFormatValues } from '#lib/api/generated.js';
 	import { actionLabel } from '#lib/audit/labels.js';
 	import { getValidationAwareErrorMessage } from '#lib/helpers/error.js';
@@ -13,7 +13,6 @@
 		formatHint,
 		formatName,
 		formFor,
-		NOTIFIABLE_EVENTS,
 		takesToken,
 		validateWebhookForm,
 		webhookInput,
@@ -26,6 +25,8 @@
 	type Props = {
 		/** The webhook being edited, or null to add one. */
 		webhook: Webhook | null;
+		/** The events a webhook can be sent, in the order the server offers them. */
+		events: readonly WebhookEvent[];
 		onsaved: (webhook: Webhook) => void;
 		ondeleted: (id: string) => void;
 		oncancel: () => void;
@@ -38,14 +39,14 @@
 		onsecret: (secret: string) => void;
 	};
 
-	let { webhook, onsaved, ondeleted, oncancel, ontested, onsecret }: Props = $props();
+	let { webhook, events, onsaved, ondeleted, oncancel, ontested, onsecret }: Props = $props();
 
 	const t = useTranslate(i18n);
 	const formId = $props.id();
 
 	// The form is filled from the webhook it opens with; the parent remounts it for another.
 	// svelte-ignore state_referenced_locally
-	let values = $state<WebhookFormValues>(webhook ? formFor(webhook) : emptyForm());
+	let values = $state<WebhookFormValues>(webhook ? formFor(webhook) : emptyForm(events));
 	let errors = $state<WebhookFormErrors>({});
 	let saving = $state(false);
 	let error = $state('');
@@ -195,12 +196,12 @@
 
 	<fieldset class="events stack">
 		<legend>{t('notifications.form.events', 'Send these events')}</legend>
-		{#each NOTIFIABLE_EVENTS as event (event.action)}
+		{#each events as event (event.action)}
 			<label class="check check--event">
 				<Checkbox checked={values.events.includes(event.action)} onchange={(checked) => toggleEvent(event.action, checked)} />
 				<span>
 					<span class="check__label">{actionLabel(event.action, t)}</span>
-					<span class="check__description">{t(`notifications.events.${event.action}`, event.description)}</span>
+					<span class="check__description">{t(`notifications.events.${event.action}`, '')}</span>
 				</span>
 			</label>
 		{/each}

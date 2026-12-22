@@ -152,9 +152,9 @@ export function clearFailedJobs(kind: JobKind): Promise<number> {
   return requestJson<CountResponse>(`/jobs/failed?kind=${kind}`, { method: 'DELETE', withAuth: true }).then((response) => response.count);
 }
 
-/** Lists the webhooks; administrators only. */
-export function listWebhooks(): Promise<Webhook[]> {
-  return requestJson<WebhookListResponse>('/webhooks', { withAuth: true }).then((response) => response.items);
+/** Lists the webhooks, and the events one can be sent; administrators only. */
+export function listWebhooks(): Promise<WebhookListResponse> {
+  return requestJson<WebhookListResponse>('/webhooks', { withAuth: true });
 }
 
 /** Adds a webhook; a generic one comes back with its signing secret, this once. */

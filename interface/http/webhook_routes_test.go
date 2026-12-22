@@ -11,6 +11,7 @@ import (
 	"github.com/lcmps/retroxide/application/fault"
 	"github.com/lcmps/retroxide/application/notifications"
 	"github.com/lcmps/retroxide/domain/identity"
+	notificationsdomain "github.com/lcmps/retroxide/domain/notifications"
 )
 
 // stubWebhooks knows one endpoint, whk_1, and one failed delivery, 9.
@@ -112,10 +113,18 @@ func TestWebhookRoutes(t *testing.T) {
 	}
 	response = sendAs(router, "admin", http.MethodGet, "/api/v1/webhooks", "")
 	var list struct {
-		Items []map[string]any `json:"items"`
+		Items  []map[string]any `json:"items"`
+		Events []struct {
+			Action    string `json:"action"`
+			ByDefault bool   `json:"by_default"`
+		} `json:"events"`
 	}
 	if err := json.Unmarshal(response.Body.Bytes(), &list); err != nil || len(list.Items) != 1 || list.Items[0]["host"] != "ntfy.example.com" {
 		t.Errorf("list = %s", response.Body)
+	}
+	// The form offers the events the server accepts, so a new one shows up without frontend work.
+	if len(list.Events) != len(notificationsdomain.Events()) || list.Events[0].Action != notificationsdomain.Events()[0].Action || !list.Events[0].ByDefault {
+		t.Errorf("list events = %+v", list.Events)
 	}
 	response = sendAs(router, "admin", http.MethodPost, "/api/v1/webhooks/whk_1/test", "")
 	var result map[string]any

@@ -99,6 +99,9 @@ export const DatTracksValues: readonly DatTracks[] = ['first', 'all'];
 export type SheetKind = 'cue' | 'gdi';
 export const SheetKindValues: readonly SheetKind[] = ['cue', 'gdi'];
 
+export type ErrorCode = 'validation_error' | 'unauthorized' | 'forbidden' | 'not_found' | 'conflict' | 'not_cancellable' | 'not_compressible' | 'too_many' | 'rom_already_exists' | 'bios_already_exists' | 'already_in_library' | 'upload_too_large' | 'upload_type_not_allowed' | 'unsupported_media_type' | 'upstream_unavailable' | 'rate_limited' | 'insufficient_storage' | 'storage_offline' | 'platform_required' | 'internal_error' | 'invalid_credentials' | 'invalid_refresh_token' | 'invalid_download_link' | 'setup_required';
+export const ErrorCodeValues: readonly ErrorCode[] = ['validation_error', 'unauthorized', 'forbidden', 'not_found', 'conflict', 'not_cancellable', 'not_compressible', 'too_many', 'rom_already_exists', 'bios_already_exists', 'already_in_library', 'upload_too_large', 'upload_type_not_allowed', 'unsupported_media_type', 'upstream_unavailable', 'rate_limited', 'insufficient_storage', 'storage_offline', 'platform_required', 'internal_error', 'invalid_credentials', 'invalid_refresh_token', 'invalid_download_link', 'setup_required'];
+
 export type ApiError = {
 	code: string;
 	message: string;
@@ -211,6 +214,8 @@ export type CompletenessResponse = {
 
 export type WebhookListResponse = {
 	items: Webhook[];
+	/** Events are the actions a webhook can be sent, which the form offers. */
+	events: WebhookEvent[];
 };
 
 /** liveNotice is the data of a "change" event: the topics that changed since the last one. */
@@ -799,6 +804,13 @@ export type WebhookTestResult = {
 	ok: boolean;
 	status?: number;
 	error?: string;
+};
+
+/** Event is an action an endpoint can subscribe to. */
+export type WebhookEvent = {
+	action: string;
+	/** ByDefault says whether a new endpoint is subscribed to it. */
+	by_default: boolean;
 };
 
 /** DrainDTO is how far draining a volume has got. */

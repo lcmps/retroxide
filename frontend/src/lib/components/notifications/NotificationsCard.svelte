@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import ActionButton from '#lib/components/ActionButton.svelte';
 	import { listWebhooks, updateWebhook } from '#lib/api/client.js';
-	import type { Webhook } from '#lib/api/types.js';
+	import type { Webhook, WebhookEvent } from '#lib/api/types.js';
 	import { getErrorMessage } from '#lib/helpers/error.js';
 	import { useTranslate } from '#lib/i18n/helpers.js';
 	import { i18n } from '#lib/i18n/store.svelte.js';
@@ -15,6 +15,8 @@
 	const MAX_WEBHOOKS = 20;
 
 	let webhooks = $state<Webhook[]>([]);
+	/** The events a webhook can be sent, as the server lists them. */
+	let events = $state<WebhookEvent[]>([]);
 	let loading = $state(true);
 	let error = $state('');
 	/** The webhook open in the form: its id, 'new' to add one, or null for none. */
@@ -31,7 +33,7 @@
 
 	async function load(): Promise<void> {
 		try {
-			webhooks = await listWebhooks();
+			({ items: webhooks, events } = await listWebhooks());
 		} catch (caught) {
 			error = getErrorMessage(caught, 'notifications.errors.load', 'Failed to load the webhooks', t);
 		} finally {
@@ -70,7 +72,7 @@
 	async function tested(): Promise<void> {
 		deliveriesKey += 1;
 		try {
-			webhooks = await listWebhooks();
+			webhooks = (await listWebhooks()).items;
 		} catch {
 			// The list shows the last delivery; leaving it as it was is harmless.
 		}
@@ -100,11 +102,12 @@
 		{/if}
 
 		{#if open === 'new'}
-			<WebhookForm webhook={null} onsaved={saved} ondeleted={deleted} oncancel={() => (open = null)} onsecret={(made) => (secret = made)} />
+			<WebhookForm webhook={null} {events} onsaved={saved} ondeleted={deleted} oncancel={() => (open = null)} onsecret={(made) => (secret = made)} />
 		{:else if selected}
 			{#key selected.id}
 				<WebhookForm
 					webhook={selected}
+					{events}
 					onsaved={saved}
 					ondeleted={deleted}
 					oncancel={() => (open = null)}

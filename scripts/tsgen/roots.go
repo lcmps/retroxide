@@ -30,6 +30,7 @@ var roots = []Root{
 	{"domain/dat", "State", "DatState", false},
 	{"domain/dat", "Tracks", "DatTracks", false},
 	{"application/discs", "SheetKind", "SheetKind", false},
+	{"application/fault", "Code", "ErrorCode", false},
 
 	// Sessions, accounts and settings.
 	{"interface/http", "ErrorResponse", "ApiError", false},
@@ -109,6 +110,7 @@ var roots = []Root{
 	{"application/notifications", "DeliveryDTO", "WebhookDelivery", false},
 	{"application/notifications", "DeliveryPageDTO", "WebhookDeliveryPage", false},
 	{"application/notifications", "TestResultDTO", "WebhookTestResult", false},
+	{"domain/notifications", "Event", "WebhookEvent", false},
 
 	// Storage.
 	{"application/storage", "DrainDTO", "StorageDrain", false},
