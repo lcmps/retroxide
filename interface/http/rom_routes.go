@@ -48,6 +48,9 @@ func registerROMRoutes(api *gin.RouterGroup, roms rom.API, biosService bios.API,
 	group.GET("/:rom_id/cover", handler.cover)
 	group.GET("/:rom_id/cover/thumb", handler.coverThumbnail)
 	group.POST("/:rom_id/cover", handler.uploadCover)
+	group.GET("/:rom_id/cover/option", handler.coverOptions)
+	group.GET("/:rom_id/cover/option/:option_id", handler.coverOption)
+	group.PUT("/:rom_id/cover/option", handler.chooseCover)
 	group.POST("/:rom_id/scrape", handler.scrape)
 	group.POST("/:rom_id/compress", handler.compress)
 	group.POST("/:rom_id/repair", handler.repair)
@@ -179,6 +182,36 @@ func (handler romHandler) uploadCover(c *gin.Context) {
 		return
 	}
 	updated, err := handler.roms.UploadCover(c.Request.Context(), requesterFromContext(c), c.Param("rom_id"), content)
+	respondJSON(c, http.StatusOK, updated, err)
+}
+
+// coverOptions lists the covers the metadata sources have of a ROM.
+func (handler romHandler) coverOptions(c *gin.Context) {
+	options, err := handler.roms.CoverOptions(c.Request.Context(), requesterFromContext(c), c.Param("rom_id"))
+	respondJSON(c, http.StatusOK, options, err)
+}
+
+// coverOption serves one of the covers coverOptions listed.
+func (handler romHandler) coverOption(c *gin.Context) {
+	requester, ok := handler.imageRequester(c)
+	if !ok {
+		return
+	}
+	image, err := handler.roms.OpenCoverOption(c.Request.Context(), requester, c.Param("rom_id"), c.Param("option_id"))
+	serveImage(c, image, err)
+}
+
+// chooseCover makes one of the listed covers the ROM's cover.
+func (handler romHandler) chooseCover(c *gin.Context) {
+	var request rom.ChooseCoverRequest
+	if !bindJSON(c, &request) {
+		return
+	}
+	if request.OptionID == "" {
+		writeError(c, fault.Validation("option_id is required"))
+		return
+	}
+	updated, err := handler.roms.ChooseCover(c.Request.Context(), requesterFromContext(c), c.Param("rom_id"), request.OptionID)
 	respondJSON(c, http.StatusOK, updated, err)
 }
 

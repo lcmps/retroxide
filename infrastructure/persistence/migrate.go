@@ -215,6 +215,12 @@ ALTER TABLE dat_file ADD COLUMN reader INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE rom_file ADD COLUMN disc_serial TEXT NULL;
 ALTER TABLE rom_file ADD COLUMN disc_serial_platform TEXT NULL;`},
 	{36, "add_chd_check", `ALTER TABLE rom_file ADD COLUMN chd_check TEXT NULL;`},
+	// 37: languages and links to other databases from the metadata sources, and when a ROM was
+	// added: for ROMs already there, the first audit event about them, when the log still has one.
+	{37, "add_rom_details", `ALTER TABLE rom ADD COLUMN languages TEXT NULL;
+ALTER TABLE rom ADD COLUMN links TEXT NULL;
+ALTER TABLE rom ADD COLUMN added_at TEXT NULL;
+UPDATE rom SET added_at = (SELECT MIN(a.at) FROM audit_event a WHERE a.target_type = 'rom' AND a.target_id = rom.id);`},
 }
 
 var mysqlMigrations = []migration{
@@ -351,6 +357,8 @@ CREATE INDEX idx_rom_file_dat_status ON rom_file (dat_status);`},
 ALTER TABLE dat_file ADD COLUMN reader INT NOT NULL DEFAULT 0;
 ALTER TABLE rom_file ADD COLUMN disc_serial VARCHAR(32) NULL, ADD COLUMN disc_serial_platform VARCHAR(64) NULL;`},
 	{36, "add_chd_check", `ALTER TABLE rom_file ADD COLUMN chd_check VARCHAR(16) NULL;`},
+	{37, "add_rom_details", `ALTER TABLE rom ADD COLUMN languages TEXT NULL, ADD COLUMN links TEXT NULL, ADD COLUMN added_at DATETIME NULL;
+UPDATE rom SET added_at = (SELECT MIN(a.at) FROM audit_event a WHERE a.target_type = 'rom' AND a.target_id = rom.id);`},
 }
 
 func RunMigrations(ctx context.Context, db *gorm.DB) error {

@@ -28,6 +28,8 @@
   import type { RomDetail } from '#lib/api/types.js';
   import VerificationBadge from '#lib/components/dat/VerificationBadge.svelte';
   import { plainTitle } from '#lib/dat/labels.js';
+  import Markdown from '#lib/components/ui/Markdown.svelte';
+  import CoverPicker from '#lib/components/rom/CoverPicker.svelte';
 
   let { data }: PageProps = $props();
 
@@ -55,6 +57,36 @@
 
   const t = useTranslate(i18n);
 
+  const dateFormat = $derived(new Intl.DateTimeFormat(i18n.locale, { dateStyle: 'long' }));
+
+  /** Names what identified a ROM; unknown sources are shown as they are. */
+  function identifiedBy(source: string): string {
+    switch (source) {
+      case 'hasheous': return 'Hasheous';
+      case 'libretro': return t('rom.identifiedBy.libretro', 'libretro database');
+      case 'dat': return t('rom.identifiedBy.dat', 'DAT file');
+      case 'manual': return t('rom.identifiedBy.manual', 'Edited by hand');
+      case 'retroxide_filename_v1': return t('rom.identifiedBy.filename', 'File name');
+      default: return source;
+    }
+  }
+
+  /** Names the sites a ROM's links point to. */
+  const linkNames: Record<string, string> = {
+    igdb: 'IGDB',
+    mobygames: 'MobyGames',
+    wikipedia: 'Wikipedia',
+    retroachievements: 'RetroAchievements',
+    thegamesdb: 'TheGamesDB',
+    screenscraper: 'ScreenScraper',
+    launchbox: 'LaunchBox',
+    giantbomb: 'Giant Bomb'
+  };
+
+  function linkName(source: string): string {
+    return source === 'manual' ? t('rom.links.manual', 'Manual') : (linkNames[source] ?? source);
+  }
+
   /** Metadata shown in the details box; empty values are omitted. */
   const fields = $derived(
     rom
@@ -64,7 +96,11 @@
           { key: 'rom.fields.version', label: 'Version', value: rom.version },
           { key: 'rom.fields.publisher', label: 'Publisher', value: rom.publisher },
           { key: 'rom.fields.release_year', label: 'Release year', value: rom.release_year },
-          { key: 'rom.fields.genre', label: 'Genre', value: rom.genre }
+          { key: 'rom.fields.genre', label: 'Genre', value: rom.genre },
+          { key: 'rom.fields.languages', label: 'Languages', value: rom.languages?.join(', ') },
+          { key: 'rom.fields.identified_by', label: 'Identified by', value: identifiedBy(rom.identified_by) },
+          { key: 'rom.fields.added_at', label: 'Added', value: rom.added_at ? dateFormat.format(new Date(rom.added_at)) : '' },
+          { key: 'rom.fields.uploader', label: 'Added by', value: rom.uploader?.name }
         ].filter((field): field is { key: string; label: string; value: string } => Boolean(field.value?.trim()))
       : []
   );
@@ -267,6 +303,15 @@
     }
   }
 
+  /** The cover picker is open; quietly when a metadata fetch opened it. */
+  let coverPickerOpen = $state(false);
+  let coverPickerQuiet = $state(false);
+
+  function openCoverPicker(quiet: boolean): void {
+    coverPickerQuiet = quiet;
+    coverPickerOpen = true;
+  }
+
   async function scrapeCurrentRom(): Promise<void> {
     if (!rom) {
       return;
@@ -280,6 +325,8 @@
       if (romId !== data.romId) return;
       rom = updated;
       message = t('rom.messages.scrapeSuccess', 'Scrape complete.');
+      // Offer the other covers the databases have; with no choice to make, it stays closed.
+      openCoverPicker(true);
     } catch (error) {
       if (romId !== data.romId) return;
       if (error instanceof ApiClientError && error.code === 'not_found') {
@@ -405,6 +452,18 @@
             </Hint>
           {/if}
         </div>
+        {#if editing}
+          <ActionButton
+            type="button"
+            variant="secondary"
+            hint={t('rom.cover.chooseHint', 'Pick one of the covers the game databases have of this ROM')}
+            disabled={uploadingCover || scraping || deleting || discBusy}
+            aria-haspopup="dialog"
+            onclick={() => openCoverPicker(false)}
+          >
+            {t('rom.cover.choose', 'Choose from databases')}
+          </ActionButton>
+        {/if}
         {#if coverMessage}
           <p class={['rom-cover-message', { 'rom-cover-message--error': coverFailed }]} role={coverFailed ? 'alert' : 'status'}>{coverMessage}</p>
         {/if}
@@ -490,7 +549,27 @@
               </div>
             {/if}
           {/if}
-          {#if rom.description}<p class="rom-description">{rom.description}</p>{/if}
+          {#if rom.shelves?.length}
+            <div class="rom-field rom-shelves">
+              <span class="rom-shelves__label">{t('rom.shelves.label', 'On your shelves')}</span>
+              <ul class="rom-chips">
+                {#each rom.shelves as shelf (shelf.id)}
+                  <li><a class="rom-chip" href={resolve(`/library?shelf=${encodeURIComponent(shelf.id)}`)}>{shelf.name}</a></li>
+                {/each}
+              </ul>
+            </div>
+          {/if}
+          {#if rom.description}<Markdown class="rom-description" source={rom.description} />{/if}
+          {#if rom.links?.length}
+            <nav class="rom-links" aria-label={t('rom.links.label', 'More about this game')}>
+              <h2 class="rom-links__title">{t('rom.links.label', 'More about this game')}</h2>
+              <ul class="rom-chips">
+                {#each rom.links as link (link.url)}
+                  <li><a class="rom-chip" href={link.url} target="_blank" rel="noopener noreferrer nofollow">{linkName(link.source)} ↗</a></li>
+                {/each}
+              </ul>
+            </nav>
+          {/if}
           <!-- Every ROM shows its files' formats and sizes; a title of several discs lists each disc. -->
           <RomMedia title={rom.title} titleScreenUrl={rom.title_screen_url} screenshotUrl={rom.screenshot_url} />
           {#if discs.length}<RomFiles files={discs} selected={current?.number} onrepair={repairDisc} busy={repairRequesting || deleting || discBusy || anyRequested} />{/if}
@@ -542,6 +621,16 @@
         <ActionButton type="button" variant="danger" disabled={deleting || scraping || downloading || discBusy} aria-haspopup="dialog" hint={t('rom.actions.deleteHint', 'Permanently remove this ROM and its file')} onclick={() => { deleteOpen = true; }}>
           {t('rom.actions.delete', 'Delete ROM')}
         </ActionButton>
+        <CoverPicker
+          bind:open={coverPickerOpen}
+          quiet={coverPickerQuiet}
+          romId={rom.rom_id}
+          title={rom.title}
+          onchosen={(updated) => {
+            rom = updated;
+            message = t('rom.coverPicker.chosen', 'Cover changed.');
+          }}
+        />
         <ConfirmDialog
           bind:open={deleteOpen}
           title={t('rom.delete.title', 'Delete this ROM?')}
@@ -736,7 +825,9 @@
     cursor: not-allowed;
   }
 
-  .rom-fields { display: grid; gap: 0.6rem; margin: 0; }
+  /* The rows share the list's columns, so every value starts at the same place. */
+  .rom-fields { display: grid; grid-template-columns: minmax(6rem, max-content) minmax(0, 1fr); column-gap: 1rem; row-gap: 0.6rem; margin: 0; }
+  .rom-fields .rom-field { grid-column: 1 / -1; grid-template-columns: subgrid; }
   .rom-field {
     display: grid;
     grid-template-columns: minmax(6rem, max-content) minmax(0, 1fr);
@@ -747,7 +838,25 @@
   .rom-field dt { color: var(--pixel-muted); }
   .rom-field dd { margin: 0; overflow-wrap: anywhere; }
 
-  .rom-description { margin: 0; color: var(--pixel-muted); font-size: 0.6rem; line-height: 1.8; }
+  .rom-shelves { align-items: baseline; }
+  .rom-shelves__label { color: var(--pixel-muted); }
+  .rom-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0; padding: 0; list-style: none; }
+  .rom-chip {
+    display: inline-block;
+    padding: 0.3rem 0.5rem;
+    border: 2px solid var(--pixel-border-strong);
+    background: var(--pixel-surface-raised);
+    color: var(--pixel-text);
+    font-size: 0.55rem;
+    line-height: 1.4;
+    text-decoration: none;
+  }
+  .rom-chip:hover { background: var(--pixel-panel-strong); }
+  .rom-chip:focus-visible { outline: 2px solid var(--pixel-focus); outline-offset: 2px; }
+  .rom-links { display: grid; gap: 0.5rem; }
+  .rom-links__title { margin: 0; color: var(--pixel-muted); font-size: 0.6rem; font-weight: normal; }
+
+  :global(.rom-description) { margin: 0; color: var(--pixel-muted); font-size: 0.6rem; line-height: 1.8; }
 
   /* The actions get their own row below the cover and details. */
   .rom-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0.75rem; }
@@ -788,7 +897,9 @@
     .rom-details { width: 100%; max-width: 28rem; padding: 1rem; }
     /* The global phone rule centres page titles; this one belongs to the box's left-aligned text. */
     .rom-card .rom-details h1 { font-size: 0.8rem; text-align: start; }
-    .rom-field { grid-template-columns: minmax(0, 1fr); gap: 0.15rem; }
+    /* Each label sits above its value. */
+    .rom-fields { grid-template-columns: minmax(0, 1fr); }
+    .rom-field, .rom-fields .rom-field { grid-template-columns: minmax(0, 1fr); gap: 0.15rem; }
     .rom-actions { display: grid; width: 100%; max-width: 28rem; gap: 0.5rem; }
     .rom-download { display: grid; }
     .rom-download__format :global(.pixel-select) { width: 100%; }

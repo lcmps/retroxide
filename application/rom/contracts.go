@@ -211,6 +211,10 @@ type ScrapeResult struct {
 	ReleaseYear string
 	Genre       string
 	Description string
+	// Languages names the languages the game can be played in.
+	Languages []string
+	// Links are the game's pages in other databases, and its manual.
+	Links       []romdomain.ExternalLink
 	Cover       []byte
 	TitleScreen []byte
 	Screenshot  []byte
@@ -219,9 +223,42 @@ type ScrapeResult struct {
 	CoverFailed error
 }
 
+// DetailContext reads what a ROM's page shows about it beyond the ROM itself.
+type DetailContext interface {
+	// UserDisplayName is how a user is shown: their username, else their email; "" when the
+	// user no longer exists.
+	UserDisplayName(ctx context.Context, userID string) (string, error)
+	// ShelvesWithROM lists userID's shelves that romID is on, by name.
+	ShelvesWithROM(ctx context.Context, userID, romID string) ([]ROMShelfDTO, error)
+}
+
 // Scraper returns nil, nil when no source recognizes the ROM.
 type Scraper interface {
 	Scrape(context.Context, ScrapeQuery) (*ScrapeResult, error)
+}
+
+// The services covers come from.
+const (
+	CoverSourceHasheous      = "hasheous"
+	CoverSourceLibretro      = "libretro"
+	CoverSourceTheGamesDB    = "thegamesdb"
+	CoverSourceScreenScraper = "screenscraper"
+	CoverSourceWikipedia     = "wikipedia"
+)
+
+// CoverOption is a cover a metadata source has of a ROM; Content is a validated PNG, JPEG, or
+// WebP image.
+type CoverOption struct {
+	Source string
+	// Region names the release the cover is of, when the source says.
+	Region  string
+	Content []byte
+}
+
+// CoverFinder downloads every cover the metadata sources have of a ROM, the best first. It
+// returns none, without an error, when no source knows the ROM. A Scraper may also be one.
+type CoverFinder interface {
+	CoverOptions(context.Context, ScrapeQuery) ([]CoverOption, error)
 }
 
 type API interface {
@@ -246,6 +283,12 @@ type API interface {
 	// OpenCoverThumbnail opens the small copy of the cover that library grids show.
 	OpenCoverThumbnail(context.Context, identity.Requester, string) (Image, error)
 	Scrape(context.Context, identity.Requester, string) (ROMDetailDTO, error)
+	// CoverOptions lists the covers the metadata sources have of a ROM, to choose one from.
+	CoverOptions(ctx context.Context, requester identity.Requester, romID string) (CoverOptionsResponseDTO, error)
+	// OpenCoverOption opens one of the covers CoverOptions listed.
+	OpenCoverOption(ctx context.Context, requester identity.Requester, romID, optionID string) (Image, error)
+	// ChooseCover makes one of the covers CoverOptions listed the ROM's cover.
+	ChooseCover(ctx context.Context, requester identity.Requester, romID, optionID string) (ROMDetailDTO, error)
 	OpenMedia(context.Context, identity.Requester, string, string) (Image, error)
 	// Platforms lists the platforms of the ROMs the requester can see.
 	Platforms(context.Context, identity.Requester) ([]PlatformDTO, error)

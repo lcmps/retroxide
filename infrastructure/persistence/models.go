@@ -117,6 +117,10 @@ type ROMModel struct {
 	TitleScreenPath *string `gorm:"column:title_screen_path;type:text"`
 	ScreenshotPath  *string `gorm:"column:screenshot_path;type:text"`
 	DiscGroup       *string `gorm:"column:disc_group;size:64;uniqueIndex:idx_rom_uploader_disc_group,priority:2"`
+	// Languages is a comma-separated list; Links a JSON array of romdomain.ExternalLink.
+	Languages *string `gorm:"column:languages;type:text"`
+	Links     *string `gorm:"column:links;type:text"`
+	AddedAt   *string `gorm:"column:added_at"`
 }
 
 func (ROMModel) TableName() string { return "rom" }

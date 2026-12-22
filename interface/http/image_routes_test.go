@@ -37,6 +37,10 @@ func (roms *imageTestROMs) OpenCoverThumbnail(ctx context.Context, requester ide
 	return roms.OpenCover(ctx, requester, romID)
 }
 
+func (roms *imageTestROMs) OpenCoverOption(ctx context.Context, requester identity.Requester, romID, _ string) (rom.Image, error) {
+	return roms.OpenCover(ctx, requester, romID)
+}
+
 func (roms *imageTestROMs) OpenMedia(ctx context.Context, requester identity.Requester, romID, _ string) (rom.Image, error) {
 	return roms.OpenCover(ctx, requester, romID)
 }
@@ -77,7 +81,7 @@ func getImage(router http.Handler, path, authorization string) *httptest.Respons
 
 func TestImageRoutesAcceptSignedToken(t *testing.T) {
 	router, roms := newImageRouter(t)
-	for _, path := range []string{"/api/v1/rom/rom-1/cover", "/api/v1/rom/rom-1/cover/thumb", "/api/v1/rom/rom-1/media/title_screen"} {
+	for _, path := range []string{"/api/v1/rom/rom-1/cover", "/api/v1/rom/rom-1/cover/thumb", "/api/v1/rom/rom-1/cover/option/0123456789abcdef", "/api/v1/rom/rom-1/media/title_screen"} {
 		response := getImage(router, path+"?v=0123456789abcdef&token=img:user-7:rom-1", "")
 		if response.Code != http.StatusOK || response.Header().Get("Content-Type") != "image/png" {
 			t.Fatalf("%s with token = %d %q %s", path, response.Code, response.Header().Get("Content-Type"), response.Body.String())
@@ -124,8 +128,10 @@ func TestImageRoutesWithoutCredentialsAre401(t *testing.T) {
 			t.Fatalf("%s = %d, want 401", path, response.Code)
 		}
 	}
-	// Other ROM routes stay strictly bearer-only.
-	if response := getImage(router, "/api/v1/rom/rom-1?token=img:user-7:rom-1", ""); response.Code != http.StatusUnauthorized {
-		t.Fatalf("detail with token = %d, want 401", response.Code)
+	// Other ROM routes stay strictly bearer-only, the list of cover options among them.
+	for _, path := range []string{"/api/v1/rom/rom-1", "/api/v1/rom/rom-1/cover/option"} {
+		if response := getImage(router, path+"?token=img:user-7:rom-1", ""); response.Code != http.StatusUnauthorized {
+			t.Fatalf("%s with token = %d, want 401", path, response.Code)
+		}
 	}
 }

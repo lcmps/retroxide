@@ -80,6 +80,9 @@ export const SetupLockedFieldValues: readonly SetupLockedField[] = ['db_driver',
 export type DiscFormat = 'chd' | 'tracks' | 'iso';
 export const DiscFormatValues: readonly DiscFormat[] = ['chd', 'tracks', 'iso'];
 
+export type CoverSource = 'hasheous' | 'libretro' | 'thegamesdb' | 'screenscraper' | 'wikipedia';
+export const CoverSourceValues: readonly CoverSource[] = ['hasheous', 'libretro', 'thegamesdb', 'screenscraper', 'wikipedia'];
+
 /** Kind is who maintains a DAT. */
 export type DatKind = 'no-intro' | 'redump' | 'other';
 export const DatKindValues: readonly DatKind[] = ['no-intro', 'redump', 'other'];
@@ -386,6 +389,21 @@ export type RomDetail = {
 	 * one was checked. For a title of several discs it is the worst of theirs.
 	 */
 	verification?: RomVerification | null;
+	/** Languages names the languages the game can be played in, when a source said. */
+	languages?: string[];
+	/** Links are the game's pages in other databases, and its manual. */
+	links?: ExternalLink[];
+	/** AddedAt is when the ROM was added; absent for ROMs added before this was recorded. */
+	added_at?: string | null;
+	/**
+	 * IdentifiedBy says what named the ROM: hasheous, libretro, dat, manual (someone edited it),
+	 * or the filename (retroxide_filename_v1).
+	 */
+	identified_by: string;
+	/** Uploader is who added the ROM, given only to someone else looking at it (an administrator). */
+	uploader?: RomUploader | null;
+	/** Shelves are the requester's own shelves the ROM is on. */
+	shelves?: RomShelf[];
 };
 
 /** DiscEntryDTO is one disc of a ROM. */
@@ -512,6 +530,43 @@ export type Platform = {
 	rom_count: number;
 	/** BIOSCount counts the platform's BIOS files; a platform may have BIOS files and no games. */
 	bios_count: number;
+};
+
+/** CoverOptionDTO is a cover a metadata source has of a ROM. */
+export type CoverOption = {
+	/** ID names the option when choosing it; it is the start of the image's SHA-256. */
+	id: string;
+	/** Source is the service the cover comes from (see CoverSourceHasheous and the others). */
+	source: CoverSource;
+	/** Region names the release the cover is of, when the source says. */
+	region?: string;
+	/** URL loads the image; it carries a signed token, so an <img> can show it. */
+	url: string;
+	/** Current marks the cover the ROM has now. */
+	current: boolean;
+};
+
+/** ROMUploaderDTO names who added a ROM. */
+export type RomUploader = {
+	id: string;
+	/** Name is their username, or their email without one. */
+	name: string;
+};
+
+/** ROMShelfDTO is one of the requester's shelves a ROM is on. */
+export type RomShelf = {
+	id: string;
+	name: string;
+};
+
+/** CoverOptionsResponseDTO lists the covers to choose from, the one a scrape would pick first. */
+export type CoverOptionsResponse = {
+	item: CoverOption[];
+};
+
+/** ChooseCoverRequest names the cover option to make the ROM's cover. */
+export type ChooseCoverRequest = {
+	option_id?: string;
 };
 
 /** BulkResultDTO reports how many ROMs an action was done for, and which it skipped and why. */
@@ -926,4 +981,13 @@ export type DuplicateDiscs = {
 export type MergedDuplicates = {
 	merged: number;
 	freed_bytes: number;
+};
+
+/**
+ * ExternalLink is a page about a game elsewhere: Source names the site (such as igdb or
+ * wikipedia, or manual for the game's manual) and URL is the page's address.
+ */
+export type ExternalLink = {
+	source: string;
+	url: string;
 };

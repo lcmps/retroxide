@@ -4,6 +4,8 @@ import (
 	"context"
 	"io"
 	"time"
+
+	romdomain "github.com/lcmps/retroxide/domain/rom"
 )
 
 type ROMSummaryDTO struct {
@@ -27,6 +29,30 @@ type ROMListResponseDTO struct {
 	NextCursor *string         `json:"next_cursor"`
 	// Total is how many ROMs match over all pages; only the first page (no cursor) carries it.
 	Total *uint64 `json:"total,omitempty"`
+}
+
+// CoverOptionDTO is a cover a metadata source has of a ROM.
+type CoverOptionDTO struct {
+	// ID names the option when choosing it; it is the start of the image's SHA-256.
+	ID string `json:"id"`
+	// Source is the service the cover comes from (see CoverSourceHasheous and the others).
+	Source string `json:"source" ts:"CoverSource"`
+	// Region names the release the cover is of, when the source says.
+	Region string `json:"region,omitempty"`
+	// URL loads the image; it carries a signed token, so an <img> can show it.
+	URL string `json:"url"`
+	// Current marks the cover the ROM has now.
+	Current bool `json:"current"`
+}
+
+// CoverOptionsResponseDTO lists the covers to choose from, the one a scrape would pick first.
+type CoverOptionsResponseDTO struct {
+	Item []CoverOptionDTO `json:"item"`
+}
+
+// ChooseCoverRequest names the cover option to make the ROM's cover.
+type ChooseCoverRequest struct {
+	OptionID string `json:"option_id"`
 }
 
 type ROMDetailDTO struct {
@@ -54,6 +80,32 @@ type ROMDetailDTO struct {
 	// Verification is the check of the ROM's files against its platform's DAT; absent until
 	// one was checked. For a title of several discs it is the worst of theirs.
 	Verification *VerificationDTO `json:"verification,omitempty"`
+	// Languages names the languages the game can be played in, when a source said.
+	Languages []string `json:"languages,omitempty"`
+	// Links are the game's pages in other databases, and its manual.
+	Links []romdomain.ExternalLink `json:"links,omitempty"`
+	// AddedAt is when the ROM was added; absent for ROMs added before this was recorded.
+	AddedAt *time.Time `json:"added_at,omitempty"`
+	// IdentifiedBy says what named the ROM: hasheous, libretro, dat, manual (someone edited it),
+	// or the filename (retroxide_filename_v1).
+	IdentifiedBy string `json:"identified_by"`
+	// Uploader is who added the ROM, given only to someone else looking at it (an administrator).
+	Uploader *ROMUploaderDTO `json:"uploader,omitempty"`
+	// Shelves are the requester's own shelves the ROM is on.
+	Shelves []ROMShelfDTO `json:"shelves,omitempty"`
+}
+
+// ROMUploaderDTO names who added a ROM.
+type ROMUploaderDTO struct {
+	ID string `json:"id"`
+	// Name is their username, or their email without one.
+	Name string `json:"name"`
+}
+
+// ROMShelfDTO is one of the requester's shelves a ROM is on.
+type ROMShelfDTO struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
 }
 
 // VerificationDATDTO names the DAT a file was checked against.

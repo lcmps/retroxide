@@ -3,6 +3,7 @@ package persistence
 import (
 	"context"
 
+	"github.com/lcmps/retroxide/application/rom"
 	librariesdomain "github.com/lcmps/retroxide/domain/libraries"
 	romdomain "github.com/lcmps/retroxide/domain/rom"
 	"gorm.io/gorm"
@@ -118,4 +119,16 @@ func (repositories *Repositories) DeleteLibrary(ctx context.Context, libraryID s
 
 func libraryEntity(model LibraryModel) librariesdomain.Library {
 	return librariesdomain.Library{ID: model.ID, UserID: model.UserID, Name: model.Name}
+}
+
+// ShelvesWithROM lists userID's shelves (libraries) that romID is on, by name.
+func (repositories *Repositories) ShelvesWithROM(ctx context.Context, userID, romID string) ([]rom.ROMShelfDTO, error) {
+	var shelves []rom.ROMShelfDTO
+	err := repositories.DB.WithContext(ctx).Table("library l").Select("l.id AS id, l.name AS name").
+		Joins("JOIN library_item i ON i.library_id = l.id").
+		Where("l.user_id = ? AND i.rom_id = ?", userID, romID).Order("l.name ASC, l.id ASC").Scan(&shelves).Error
+	if err != nil {
+		return nil, databaseError("listing the shelves a rom is on", err)
+	}
+	return shelves, nil
 }

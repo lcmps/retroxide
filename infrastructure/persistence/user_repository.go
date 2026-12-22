@@ -2,6 +2,7 @@ package persistence
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -110,4 +111,21 @@ func roleString(role identity.RequesterRole) (string, error) {
 	default:
 		return "", fault.Validation("invalid user role")
 	}
+}
+
+// UserDisplayName is how a user is shown: their username, else their email; "" when no such
+// user exists.
+func (repositories *Repositories) UserDisplayName(ctx context.Context, userID string) (string, error) {
+	var user UserModel
+	err := repositories.DB.WithContext(ctx).Select("email", "username").Where("id = ?", userID).Take(&user).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return "", nil
+	}
+	if err != nil {
+		return "", databaseError("finding a user's name", err)
+	}
+	if user.Username != nil && *user.Username != "" {
+		return *user.Username, nil
+	}
+	return user.Email, nil
 }

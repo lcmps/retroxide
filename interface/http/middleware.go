@@ -199,7 +199,7 @@ func isOptionalAuthPath(method, path string) bool {
 	return isImagePath(method, path) || (method == http.MethodGet && path == bootstrapPath)
 }
 
-// isImagePath reports a GET of a ROM's cover, cover thumbnail, or media image: the paths that
+// isImagePath reports a GET of a ROM's cover, cover thumbnail, cover option, or media image: the paths that
 // accept a signed token in place of a bearer token.
 func isImagePath(method, path string) bool {
 	if method != http.MethodGet {
@@ -215,6 +215,9 @@ func isImagePath(method, path string) bool {
 	}
 	if resource == "cover" || resource == "cover/thumb" {
 		return true
+	}
+	if option, ok := strings.CutPrefix(resource, "cover/option/"); ok {
+		return option != "" && !strings.Contains(option, "/")
 	}
 	kind, ok := strings.CutPrefix(resource, "media/")
 	return ok && kind != "" && !strings.Contains(kind, "/")

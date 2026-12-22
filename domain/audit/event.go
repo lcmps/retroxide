@@ -43,6 +43,7 @@ const (
 	ActionROMUpdated           = "rom.updated"
 	ActionROMDeleted           = "rom.deleted"
 	ActionROMCoverUploaded     = "rom.cover_uploaded"
+	ActionROMCoverChosen       = "rom.cover_chosen"
 	ActionROMMerged            = "rom.merged"
 	ActionROMDiscSplit         = "rom.disc_split"
 	ActionROMDiscsReordered    = "rom.discs_reordered"

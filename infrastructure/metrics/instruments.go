@@ -2,6 +2,9 @@ package metrics
 
 import (
 	"context"
+	"errors"
+
+	"github.com/lcmps/retroxide/application/fault"
 
 	"github.com/lcmps/retroxide/application/rom"
 )
@@ -46,7 +49,10 @@ type CountingScraper struct {
 	registry *Registry
 }
 
-var _ rom.Scraper = (*CountingScraper)(nil)
+var (
+	_ rom.Scraper     = (*CountingScraper)(nil)
+	_ rom.CoverFinder = (*CountingScraper)(nil)
+)
 
 func NewCountingScraper(next rom.Scraper, registry *Registry) *CountingScraper {
 	return &CountingScraper{next: next, registry: registry}
@@ -63,4 +69,13 @@ func (scraper *CountingScraper) Scrape(ctx context.Context, query rom.ScrapeQuer
 		scraper.registry.ScrapesMatched.Inc()
 	}
 	return result, err
+}
+
+// CoverOptions passes the request for every cover on to the scraper it counts for.
+func (scraper *CountingScraper) CoverOptions(ctx context.Context, query rom.ScrapeQuery) ([]rom.CoverOption, error) {
+	finder, ok := scraper.next.(rom.CoverFinder)
+	if !ok {
+		return nil, fault.Internal(errors.New("the scraper lists no covers"))
+	}
+	return finder.CoverOptions(ctx, query)
 }
