@@ -32,6 +32,8 @@ type Repository interface {
 	// ReplaceROMFileDisc points a ROM file at new stored content in format and records its disc
 	// identity and tracks, all at once.
 	ReplaceROMFileDisc(ctx context.Context, romFileID string, hash romdomain.ROMHash, size uint64, storagePath string, format romdomain.FileFormat, identity string, tracks []romdomain.DiscTrack) error
+	// ReferencedStoragePaths reports which of paths anything still refers to.
+	ReferencedStoragePaths(ctx context.Context, paths []string) (map[string]bool, error)
 	// FindROMFilePlatform returns the platform of a ROM using the file, or "" when none does.
 	FindROMFilePlatform(ctx context.Context, romFileID string) (string, error)
 }
@@ -44,6 +46,7 @@ type Storage interface {
 	LocalPath(storagePath string) (string, error)
 	WorkDir() (string, error)
 	Adopt(ctx context.Context, path, contentAddress string) (string, error)
+	Delete(ctx context.Context, storagePath string) error
 }
 
 // readerAt returns random access to opened stored content, which local storage offers.

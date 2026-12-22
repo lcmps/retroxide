@@ -116,7 +116,11 @@ func (service *Service) recompress(ctx context.Context, romFile romdomain.ROMFil
 		return err
 	}
 	// Once adopted the CHD is kept: a cancel arriving now is too late, and is ignored.
-	return service.repository.ReplaceROMFileContent(context.WithoutCancel(ctx), romFile.ID, hash, uint64(info.Size()), key, romFile.Format)
+	if err := service.repository.ReplaceROMFileContent(context.WithoutCancel(ctx), romFile.ID, hash, uint64(info.Size()), key, romFile.Format); err != nil {
+		return err
+	}
+	service.release(ctx, romFile.StoragePath)
+	return nil
 }
 
 // adoptCHD moves the CHD made at output, open as chd and size bytes long, into storage, and
