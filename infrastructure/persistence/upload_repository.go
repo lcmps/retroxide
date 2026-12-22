@@ -2,6 +2,7 @@ package persistence
 
 import (
 	"context"
+	"database/sql"
 
 	"github.com/lcmps/retroxide/application/fault"
 	jobsdomain "github.com/lcmps/retroxide/domain/jobs"
@@ -61,13 +62,15 @@ func uploadEntity(model UploadModel) uploadsdomain.Upload {
 }
 
 func (repositories *Repositories) FindROMIDByUploadID(ctx context.Context, uploadID string) (*string, error) {
-	var romIDs []*string
+	// NullString, as an upload that became no ROM, such as a disc already in the library, has
+	// none: the drivers cannot read NULL into a *string here.
+	var romIDs []sql.NullString
 	if err := repositories.DB.WithContext(ctx).Model(&UploadModel{}).
 		Where("id = ?", uploadID).Limit(1).Pluck("rom_id", &romIDs).Error; err != nil {
 		return nil, databaseError("finding the rom of an upload", err)
 	}
-	if len(romIDs) == 0 {
+	if len(romIDs) == 0 || !romIDs[0].Valid {
 		return nil, nil
 	}
-	return romIDs[0], nil
+	return &romIDs[0].String, nil
 }

@@ -59,9 +59,17 @@ func (service *Service) Index(ctx context.Context, romFile romdomain.ROMFile, ba
 		return service.repository.SaveDisc(ctx, romFile.ID, romdomain.FormatFile, nil, nil)
 	}
 	identity := romdomain.DiscIdentity(tracks)
-	if existing, err := service.repository.FindROMFileByDiscIdentity(ctx, identity); err != nil {
+	existing, err := service.repository.FindROMFileByDiscIdentity(ctx, identity)
+	if err == nil && existing == nil && len(tracks) == 1 {
+		existing, err = service.heldISO(ctx, tracks[0])
+	}
+	if err != nil {
 		return err
-	} else if existing != nil && existing.ID != romFile.ID {
+	}
+	if existing != nil && existing.ID != romFile.ID {
+		if taken, err := service.takeOver(ctx, romFile, scan, *existing); err != nil || taken {
+			return errors.Join(fault.ROMAlreadyExists(existing.ID, identity), err, ifTaken(taken))
+		}
 		return fault.ROMAlreadyExists(existing.ID, identity)
 	}
 	if err := service.repository.SaveDisc(ctx, romFile.ID, format, &identity, tracks); err != nil {

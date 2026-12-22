@@ -115,8 +115,11 @@ func TestDiscsAcrossForms(t *testing.T) {
 		t.Fatalf("stored tracks = %+v, %v", stored, err)
 	}
 
-	// The same disc as a CHD is the same disc.
+	// The same disc as a CHD is the same disc. This one fails its own check, so it does not
+	// take the tracks' place (see TestAnUploadedCHDReplacesTheDiscsTracks), and they are
+	// compressed below.
 	content, _ := os.ReadFile(filepath.Join(chdFixtures, "chd", "cd-cdzl.chd"))
+	content = damageHash(content)
 	chdHash, _ := romhash.New().Hash(content)
 	chdKey, err := files.Write(ctx, chdHash.SHA256, content)
 	if err != nil {
