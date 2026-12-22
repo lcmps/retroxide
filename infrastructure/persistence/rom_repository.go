@@ -315,33 +315,12 @@ func (repositories *Repositories) FindROMFileBySHA256(ctx context.Context, sha25
 	return mapOptional(model, err, romFileEntity)
 }
 
-func (repositories *Repositories) FindROMFileByROMID(ctx context.Context, romID string) (*romdomain.ROMFile, error) {
-	query := repositories.DB.WithContext(ctx).Table("rom_file AS f").
-		Select("f.*").Joins("JOIN rom AS r ON r.rom_file_id = f.id").
-		Where("r.id = ?", romID)
-	model, err := takeOne[ROMFileModel](query, "finding rom file by rom id")
-	return mapOptional(model, err, romFileEntity)
-}
-
 func (repositories *Repositories) CountROMsByROMFileID(ctx context.Context, romFileID string) (uint64, error) {
 	var count int64
 	if err := repositories.DB.WithContext(ctx).Model(&ROMDiscModel{}).Where("rom_file_id = ?", romFileID).Count(&count).Error; err != nil {
 		return 0, databaseError("counting rom references", err)
 	}
 	return uint64(count), nil
-}
-
-func (repositories *Repositories) DeleteROM(ctx context.Context, romID string) error {
-	return repositories.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := tx.Where("rom_id = ?", romID).Delete(&ROMDiscModel{}).Error; err != nil {
-			return databaseError("deleting rom discs", err)
-		}
-		return expectDeleted(tx.Where("id = ?", romID).Delete(&ROMModel{}), "deleting rom")
-	})
-}
-
-func (repositories *Repositories) DeleteROMFile(ctx context.Context, romFileID string) error {
-	return expectDeleted(repositories.DB.WithContext(ctx).Where("id = ?", romFileID).Delete(&ROMFileModel{}), "deleting rom file")
 }
 
 func romModel(rom romdomain.ROM) ROMModel {

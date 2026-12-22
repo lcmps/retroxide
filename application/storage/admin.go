@@ -30,7 +30,6 @@ type AdminRepository interface {
 type AdminPool interface {
 	Load(ctx context.Context) error
 	Volumes() []storagedomain.VolumeStatus
-	MainRoot() string
 	InspectFolder(folder string) storagedomain.FolderInfo
 	MarkFolder(folder, volumeID string) error
 	SameDevice(first, second string) bool

@@ -39,10 +39,6 @@ func newFrontend(files fs.FS) *Frontend {
 	return &Frontend{files: files, ready: isFile(files, indexFile)}
 }
 
-func (frontend *Frontend) Available() bool {
-	return frontend.ready
-}
-
 func (frontend *Frontend) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
 	if request.Method != http.MethodGet && request.Method != http.MethodHead {
 		writer.Header().Set("Allow", "GET, HEAD")

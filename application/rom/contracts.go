@@ -34,14 +34,11 @@ type Repository interface {
 	FindROMByID(context.Context, string) (*romdomain.ROM, error)
 	FindROMFileByID(context.Context, string) (*romdomain.ROMFile, error)
 	FindROMFileBySHA256(context.Context, string) (*romdomain.ROMFile, error)
-	FindROMFileByROMID(context.Context, string) (*romdomain.ROMFile, error)
 	// FindROMIDByUploadID returns the ROM an upload created, or nil while it has none.
 	FindROMIDByUploadID(ctx context.Context, uploadID string) (*string, error)
 	// ListPlatforms counts ROMs per platform, restricted to one uploader when uploaderID is set.
 	ListPlatforms(ctx context.Context, uploaderID *string) ([]PlatformCount, error)
 	CountROMsByROMFileID(context.Context, string) (uint64, error)
-	DeleteROM(context.Context, string) error
-	DeleteROMFile(context.Context, string) error
 	HardDeleteROM(context.Context, string, func(string) error) error
 	// FindROMDiscs returns a ROM's discs ordered by number.
 	FindROMDiscs(ctx context.Context, romID string) ([]romdomain.ROMDisc, error)

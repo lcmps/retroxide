@@ -10,20 +10,14 @@ import (
 	romdomain "github.com/lcmps/retroxide/domain/rom"
 )
 
-// IsISOImage reports whether a file kept as uploaded is an ISO image: whole 2048-byte sectors,
-// with an ISO 9660 or UDF volume descriptor where sector 16 begins, as every data CD and DVD
-// (a PlayStation 2 or PSP game's among them) has. A cartridge ROM has no such descriptor.
-func (service *Service) IsISOImage(ctx context.Context, romFile romdomain.ROMFile) bool {
-	_, ok := service.readISO(ctx, romFile)
-	return ok
-}
-
 // maxVolumeDescriptors bounds how many sectors of volume descriptors are read, far more than
 // any disc has.
 const maxVolumeDescriptors = 32
 
-// readISO reports whether a file kept as uploaded is an ISO image (see IsISOImage), and if so
-// whether it has a UDF file system.
+// readISO reports whether a file kept as uploaded is an ISO image, and if so whether it has a UDF
+// file system. An ISO image is whole 2048-byte sectors, with an ISO 9660 or UDF volume descriptor
+// where sector 16 begins, as every data CD and DVD (a PlayStation 2 or PSP game's among them)
+// has. A cartridge ROM has no such descriptor.
 func (service *Service) readISO(ctx context.Context, romFile romdomain.ROMFile) (udf, ok bool) {
 	const descriptorOffset = romdomain.VolumeDescriptorSector * romdomain.ISOSectorBytes
 	if romFile.Format != romdomain.FormatFile || romFile.Size <= descriptorOffset || romFile.Size%romdomain.ISOSectorBytes != 0 {

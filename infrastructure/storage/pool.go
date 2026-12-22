@@ -149,7 +149,6 @@ func (pool *Pool) Main() *Filesystem {
 }
 
 // MainRoot is the main volume's folder.
-func (pool *Pool) MainRoot() string { return pool.mainRoot }
 
 // Volumes returns every volume that is not retired, in placement order, with its health.
 func (pool *Pool) Volumes() []VolumeStatus {

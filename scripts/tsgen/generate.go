@@ -231,7 +231,7 @@ func (g *generator) emit(key string) error {
 		writeSet(&g.out, name, quoted)
 		return nil
 	}
-	underlying, err := g.convert(loaded, loaded.files[typeName], spec.Type, key)
+	underlying, err := g.convert(loaded, loaded.files[typeName], spec.Type)
 	if err != nil {
 		return err
 	}
@@ -272,7 +272,7 @@ func (g *generator) fields(loaded *pkg, file *ast.File, structType *ast.StructTy
 			if !hasJSON {
 				return fmt.Errorf("%s.%s has no json tag", key, ident.Name)
 			}
-			typeText, err := g.convert(loaded, file, field.Type, key)
+			typeText, err := g.convert(loaded, file, field.Type)
 			if err != nil {
 				return fmt.Errorf("%s.%s: %w", key, ident.Name, err)
 			}
@@ -356,7 +356,7 @@ func (g *generator) resolveStruct(loaded *pkg, file *ast.File, expr ast.Expr) (*
 	return structType, target.files[typeName], target, nil
 }
 
-func (g *generator) convert(loaded *pkg, file *ast.File, expr ast.Expr, key string) (string, error) {
+func (g *generator) convert(loaded *pkg, file *ast.File, expr ast.Expr) (string, error) {
 	switch expr := expr.(type) {
 	case *ast.Ident:
 		switch expr.Name {
@@ -374,19 +374,19 @@ func (g *generator) convert(loaded *pkg, file *ast.File, expr ast.Expr, key stri
 		}
 		return g.name(loaded.dir + "." + expr.Name), nil
 	case *ast.StarExpr:
-		inner, err := g.convert(loaded, file, expr.X, key)
+		inner, err := g.convert(loaded, file, expr.X)
 		return inner + " | null", err
 	case *ast.ArrayType:
 		if ident, ok := expr.Elt.(*ast.Ident); ok && ident.Name == "byte" {
 			return "string", nil
 		}
-		inner, err := g.convert(loaded, file, expr.Elt, key)
+		inner, err := g.convert(loaded, file, expr.Elt)
 		if strings.Contains(inner, " | ") {
 			inner = "(" + inner + ")"
 		}
 		return inner + "[]", err
 	case *ast.MapType:
-		value, err := g.convert(loaded, file, expr.Value, key)
+		value, err := g.convert(loaded, file, expr.Value)
 		return "Record<string, " + value + ">", err
 	case *ast.InterfaceType:
 		return "unknown", nil

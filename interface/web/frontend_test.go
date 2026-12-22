@@ -83,9 +83,6 @@ func TestFrontendRejectsMissingAssetsHiddenFilesAndWrites(t *testing.T) {
 
 func TestFrontendReportsMissingBuild(t *testing.T) {
 	frontend := newFrontend(fstest.MapFS{".gitkeep": {}})
-	if frontend.Available() {
-		t.Fatal("placeholder-only build reported as available")
-	}
 	if response := serve(t, frontend, http.MethodGet, "/", ""); response.Code != http.StatusServiceUnavailable {
 		t.Fatalf("GET / = %d, want 503", response.Code)
 	}
