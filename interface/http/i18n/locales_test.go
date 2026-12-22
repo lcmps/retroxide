@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -89,5 +90,56 @@ func TestCatalogsMatchTheFrontend(t *testing.T) {
 	}
 	if used < 500 {
 		t.Fatalf("found %d translations in the frontend; the pattern no longer matches its code", used)
+	}
+}
+
+// quotedKey matches a catalog key written as a string anywhere in the frontend, and keyPrefix
+// the start of a key built at run time, such as `audit.actions.${action}`.
+var (
+	quotedKey = regexp.MustCompile("['\"`]([a-z][a-zA-Z0-9_]*(?:\\.[a-zA-Z0-9_-]+)+)['\"`]")
+	keyPrefix = regexp.MustCompile("`([a-z][a-zA-Z0-9_]*(?:\\.[a-zA-Z0-9_]+)*\\.)\\$\\{")
+)
+
+// Every string in the catalogs is one the frontend can show: written out as a key, or under the
+// start of a key it builds from a value the server sends.
+func TestCatalogsHoldOnlyWhatTheFrontendUses(t *testing.T) {
+	catalogs, err := Catalogs()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var english map[string]string
+	if err := json.Unmarshal(catalogs["en"], &english); err != nil {
+		t.Fatal(err)
+	}
+	keys := map[string]bool{}
+	var prefixes []string
+	err = filepath.WalkDir(filepath.Join("..", "..", "..", "frontend", "src"), func(path string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() || strings.Contains(path, ".test.") ||
+			!(strings.HasSuffix(path, ".svelte") || strings.HasSuffix(path, ".ts")) {
+			return err
+		}
+		content, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		for _, match := range quotedKey.FindAllStringSubmatch(string(content), -1) {
+			keys[match[1]] = true
+		}
+		for _, match := range keyPrefix.FindAllStringSubmatch(string(content), -1) {
+			prefixes = append(prefixes, match[1])
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(prefixes) == 0 {
+		t.Fatal("found no keys built at run time; the pattern no longer matches the frontend's code")
+	}
+	for key := range english {
+		if keys[key] || slices.ContainsFunc(prefixes, func(prefix string) bool { return strings.HasPrefix(key, prefix) }) {
+			continue
+		}
+		t.Errorf("en.json has %s, which the frontend never uses", key)
 	}
 }
