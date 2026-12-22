@@ -32,6 +32,9 @@ type Repository interface {
 	// ReplaceROMFileDisc points a ROM file at new stored content in format and records its disc
 	// identity and tracks, all at once.
 	ReplaceROMFileDisc(ctx context.Context, romFileID string, hash romdomain.ROMHash, size uint64, storagePath string, format romdomain.FileFormat, identity string, tracks []romdomain.DiscTrack) error
+	// AdoptDiscFile makes the uploaded file sourceID the content of targetID, the same disc
+	// stored before, and forgets sourceID; tracks, if given, replace targetID's, with identity.
+	AdoptDiscFile(ctx context.Context, targetID, sourceID string, format romdomain.FileFormat, identity *string, tracks []romdomain.DiscTrack) error
 	// ReferencedStoragePaths reports which of paths anything still refers to.
 	ReferencedStoragePaths(ctx context.Context, paths []string) (map[string]bool, error)
 	// FindROMFilePlatform returns the platform of a ROM using the file, or "" when none does.

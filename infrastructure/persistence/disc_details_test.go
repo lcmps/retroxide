@@ -6,7 +6,10 @@ import (
 	"testing"
 	"time"
 
+	"errors"
+
 	appdat "github.com/lcmps/retroxide/application/dat"
+	"github.com/lcmps/retroxide/application/fault"
 	datdomain "github.com/lcmps/retroxide/domain/dat"
 	romdomain "github.com/lcmps/retroxide/domain/rom"
 )
@@ -91,5 +94,23 @@ func exerciseDiscDetails(t *testing.T, ctx context.Context, repositories *Reposi
 	}
 	if after, err := repositories.FindROMFileByID(ctx, file.ID); err != nil || after.CHDCheck != romdomain.CHDCheckOK || after.CompressRequested {
 		t.Fatalf("after recompressing = %+v, %v", after, err)
+	}
+}
+
+// An ISO uploaded again after its disc was compressed finds its own record, kept under the same
+// ID with the CHD's hashes, and is reported as already in the library.
+func TestUploadingAnISOAgainAfterItWasCompressed(t *testing.T) {
+	repositories, ctx := openTestRepositories(t)
+	iso := validROMFile("rf_isohash", "isohash")
+	if _, err := repositories.UpsertROMFile(ctx, iso); err != nil {
+		t.Fatal(err)
+	}
+	chd := validROMFile("unused", "chdhash")
+	if err := repositories.ReplaceROMFileContent(ctx, iso.ID, chd.Hash, chd.Size, chd.StoragePath, romdomain.FormatDVD); err != nil {
+		t.Fatal(err)
+	}
+	_, err := repositories.UpsertROMFile(ctx, iso)
+	if appError, ok := errors.AsType[*fault.Error](err); !ok || appError.Code != fault.CodeROMAlreadyExists || *appError.ExistingROMFileID != iso.ID {
+		t.Fatalf("UpsertROMFile() = %v, want the disc already in the library", err)
 	}
 }

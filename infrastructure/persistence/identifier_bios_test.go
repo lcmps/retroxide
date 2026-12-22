@@ -2,14 +2,18 @@ package persistence
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 
 	"github.com/lcmps/retroxide/application/audit"
+	"github.com/lcmps/retroxide/application/discs"
+	"github.com/lcmps/retroxide/application/fault"
 	"github.com/lcmps/retroxide/application/uploads"
 	auditdomain "github.com/lcmps/retroxide/domain/audit"
 	biosdomain "github.com/lcmps/retroxide/domain/bios"
 	"github.com/lcmps/retroxide/domain/identity"
+	romdomain "github.com/lcmps/retroxide/domain/rom"
 	"github.com/lcmps/retroxide/infrastructure/hash"
 	"github.com/lcmps/retroxide/infrastructure/storage"
 )
@@ -187,5 +191,49 @@ func TestIdentifyingAGameRecordsIt(t *testing.T) {
 	if event.ActorKind != auditdomain.ActorSystem || event.TargetType != auditdomain.TargetROM || event.TargetName != "Super Game" ||
 		event.Details["platform"] == nil || event.Details["upload_id"] != uploadID || event.Details["confidence"] == nil {
 		t.Fatalf("event = %+v", event)
+	}
+}
+
+// duplicateDiscIndexer reports every file as a disc the library already has, which the upload
+// may now hold.
+type duplicateDiscIndexer struct{ kept bool }
+
+func (indexer duplicateDiscIndexer) Index(context.Context, romdomain.ROMFile, string) error {
+	duplicate := fault.ROMAlreadyExists("rf-held", "identity")
+	if indexer.kept {
+		return errors.Join(duplicate, discs.ErrKeptAsUpload)
+	}
+	return duplicate
+}
+
+func TestADuplicateDiscSaysWhetherTheUploadNowHoldsIt(t *testing.T) {
+	for kept, want := range map[bool]string{false: "This disc is already in the library.", true: "It is now stored as this CHD"} {
+		fixture := newBIOSIdentification(t, "known ps2 bios")
+		fixture.identifier.WithDiscs(duplicateDiscIndexer{kept: kept})
+		uploadID, fileID := fixture.upload(t, "Game.bin", "a disc", uploads.BIOSOptions{})
+		if err := fixture.identifier.Identify(fixture.ctx, uploadID, fileID); err != nil {
+			t.Fatal(err)
+		}
+		upload, err := fixture.repositories.FindUpload(fixture.ctx, uploadID)
+		if err != nil || upload.ErrorMessage == nil || !strings.Contains(*upload.ErrorMessage, want) {
+			t.Fatalf("kept %t: upload = %+v, %v", kept, upload, err)
+		}
+		if gone, _ := fixture.repositories.FindROMFileByID(fixture.ctx, fileID); gone != nil {
+			t.Errorf("kept %t: the upload's record was kept", kept)
+		}
+	}
+}
+
+// A refused disc becomes no ROM, so fetching its metadata finds nothing to do, rather than
+// failing until the job is given up on.
+func TestARefusedDiscHasNoROMToScrape(t *testing.T) {
+	fixture := newBIOSIdentification(t, "known ps2 bios")
+	fixture.identifier.WithDiscs(duplicateDiscIndexer{})
+	uploadID, fileID := fixture.upload(t, "Game.bin", "a disc", uploads.BIOSOptions{})
+	if err := fixture.identifier.Identify(fixture.ctx, uploadID, fileID); err != nil {
+		t.Fatal(err)
+	}
+	if romID, err := fixture.repositories.FindROMIDByUploadID(fixture.ctx, uploadID); err != nil || romID != nil {
+		t.Fatalf("FindROMIDByUploadID() = %v, %v; want none", romID, err)
 	}
 }
