@@ -10,7 +10,7 @@ describe('SelectionBar', () => {
 	it('waits for a pick before offering actions', () => {
 		render(SelectionBar, { props: { count: 0, total: 12, allMatching: false, ...handlers() } });
 		expect(screen.getByText('0 selected')).toBeTruthy();
-		for (const name of ['Download zip', 'Add to library…', 'Fetch metadata', 'Use DAT names', 'Compress', 'Delete']) {
+		for (const name of ['Download zip', 'Add to shelf…', 'Fetch metadata', 'Use DAT names', 'Compress', 'Delete']) {
 			expect((screen.getByRole('button', { name }) as HTMLButtonElement).disabled).toBe(true);
 		}
 		expect(screen.queryByRole('button', { name: 'Clear' })).toBeNull();
@@ -39,11 +39,11 @@ describe('SelectionBar', () => {
 	it('offers taking ROMs out of a library only in its view', async () => {
 		const props = handlers();
 		const { unmount } = render(SelectionBar, { props: { count: 2, total: 2, allMatching: false, ...props } });
-		expect(screen.queryByRole('button', { name: 'Remove from this library' })).toBeNull();
+		expect(screen.queryByRole('button', { name: 'Remove from this shelf' })).toBeNull();
 		unmount();
 		render(SelectionBar, { props: { count: 2, total: 2, allMatching: false, inLibrary: true, ...props } });
-		await fireEvent.click(screen.getByRole('button', { name: 'Remove from this library' }));
-		await fireEvent.click(screen.getByRole('button', { name: 'Add to library…' }));
+		await fireEvent.click(screen.getByRole('button', { name: 'Remove from this shelf' }));
+		await fireEvent.click(screen.getByRole('button', { name: 'Add to shelf…' }));
 		expect(props.onaction.mock.calls).toEqual([['library_remove'], ['library_add']]);
 	});
 });

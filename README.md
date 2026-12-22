@@ -6,7 +6,7 @@ A self-hosted library for your game ROMs. Upload them, and Retroxide identifies,
 - **Understands discs**: CHD, CUE/BIN, GDI and ISO, with built-in CHD compression and multi-disc titles
 - **Tracks your collection**: what you own for each platform, and what is missing
 - **Handles large files**: uploads resume after a dropped connection, and storage can span several disks
-- **Made for sharing**: user accounts, personal libraries and share links
+- **Made for sharing**: user accounts, personal shelves and share links
 - **Easy to look after**: background jobs, an audit log, Prometheus metrics, and notifications to Discord, ntfy, Gotify or your own webhook
 
 ## Quick start

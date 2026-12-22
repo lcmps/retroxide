@@ -24,7 +24,7 @@
 	const byName = (a: Library, b: Library) => a.name.localeCompare(b.name) || a.library_id.localeCompare(b.library_id);
 
 	function countLabel(count: number): string {
-		return count === 1 ? t('libraries.count.one', '1 ROM') : t('libraries.count.other', '{count} ROMs', { count });
+		return count === 1 ? t('shelves.count.one', '1 ROM') : t('shelves.count.other', '{count} ROMs', { count });
 	}
 
 	async function load(): Promise<void> {
@@ -33,7 +33,7 @@
 		try {
 			libraries = await listLibraries();
 		} catch (caught) {
-			loadError = getValidationAwareErrorMessage(caught, 'libraries.errors.load', 'Failed to load the libraries', t);
+			loadError = getValidationAwareErrorMessage(caught, 'shelves.errors.load', 'Failed to load the shelves', t);
 		} finally {
 			loading = false;
 		}
@@ -50,7 +50,7 @@
 			libraries = [...libraries, created].sort(byName);
 			newName = '';
 		} catch (caught) {
-			error = getValidationAwareErrorMessage(caught, 'libraries.errors.create', 'Failed to create the library', t);
+			error = getValidationAwareErrorMessage(caught, 'shelves.errors.create', 'Failed to create the shelf', t);
 		} finally {
 			creating = false;
 		}
@@ -71,7 +71,7 @@
 			libraries = libraries.map((library) => (library.library_id === renamed.library_id ? renamed : library)).sort(byName);
 			editing = null;
 		} catch (caught) {
-			error = getValidationAwareErrorMessage(caught, 'libraries.errors.rename', 'Failed to rename the library', t);
+			error = getValidationAwareErrorMessage(caught, 'shelves.errors.rename', 'Failed to rename the shelf', t);
 		} finally {
 			busy = false;
 		}
@@ -84,7 +84,7 @@
 			await deleteLibrary(libraryId);
 			libraries = libraries.filter((library) => library.library_id !== libraryId);
 		} catch (caught) {
-			error = getValidationAwareErrorMessage(caught, 'libraries.errors.delete', 'Failed to delete the library', t);
+			error = getValidationAwareErrorMessage(caught, 'shelves.errors.delete', 'Failed to delete the shelf', t);
 		} finally {
 			busy = false;
 			editing = null;
@@ -96,47 +96,47 @@
 
 <form class="libraries-create" onsubmit={create}>
 	<label class="libraries-create__field">
-		<span>{t('libraries.create.label', 'New library')}</span>
-		<input type="text" bind:value={newName} maxlength="255" autocomplete="off" placeholder={t('libraries.create.placeholder', 'Favourites, RPGs, To play…')} disabled={creating} />
+		<span>{t('shelves.create.label', 'New shelf')}</span>
+		<input type="text" bind:value={newName} maxlength="255" autocomplete="off" placeholder={t('shelves.create.placeholder', 'Favourites, RPGs, To play…')} disabled={creating} />
 	</label>
 	<ActionButton type="submit" disabled={creating || !newName.trim()} aria-busy={creating}>
-		{creating ? t('libraries.create.creating', 'Creating...') : t('libraries.create.submit', 'Create')}
+		{creating ? t('shelves.create.creating', 'Creating...') : t('shelves.create.submit', 'Create')}
 	</ActionButton>
 </form>
 
 {#if error}<p class="message message--error" role="alert">{error}</p>{/if}
 
 {#if loading}
-	<p class="libraries-state" role="status">{t('libraries.loading', 'Loading libraries...')}</p>
+	<p class="libraries-state" role="status">{t('shelves.loading', 'Loading shelves...')}</p>
 {:else if loadError}
 	<p class="message message--error" role="alert">{loadError}</p>
 {:else if libraries.length === 0}
 	<p class="libraries-state" role="status">
-		{t('libraries.empty', 'No libraries yet. Name one above, then select ROMs in your library and choose Add to library.')}
+		{t('shelves.empty', 'No shelves yet. Name one above, then select ROMs in your library and choose Add to shelf.')}
 	</p>
 {:else}
-	<ul class="libraries-list" aria-label={t('libraries.title', 'Libraries')}>
+	<ul class="libraries-list" aria-label={t('shelves.title', 'Shelves')}>
 		{#each libraries as library (library.library_id)}
 			<li class="libraries-item">
 				{#if editing?.id === library.library_id && editing.mode === 'rename'}
 					<form class="libraries-item__edit" onsubmit={saveName}>
 						<label class="libraries-create__field">
-							<span>{t('libraries.rename.label', 'Name')}</span>
+							<span>{t('shelves.rename.label', 'Name')}</span>
 							<!-- svelte-ignore a11y_autofocus -->
 							<input type="text" bind:value={editing.name} maxlength="255" autocomplete="off" disabled={busy} autofocus />
 						</label>
-						<ActionButton type="submit" disabled={busy || !editing.name.trim()}>{t('libraries.rename.save', 'Save')}</ActionButton>
+						<ActionButton type="submit" disabled={busy || !editing.name.trim()}>{t('shelves.rename.save', 'Save')}</ActionButton>
 						<ActionButton type="button" variant="secondary" disabled={busy} onclick={() => (editing = null)}>{t('common.actions.cancel', 'Cancel')}</ActionButton>
 					</form>
 				{:else}
-					<a class="libraries-item__name" href={resolve(`/library?library=${encodeURIComponent(library.library_id)}`)}>{library.name}</a>
+					<a class="libraries-item__name" href={resolve(`/library?shelf=${encodeURIComponent(library.library_id)}`)}>{library.name}</a>
 					<span class="libraries-item__count">{countLabel(library.rom_count)}</span>
 					<span class="libraries-item__actions">
-						<ActionButton type="button" variant="secondary" disabled={busy} aria-label={t('libraries.rename.named', 'Rename {name}', { name: library.name })} onclick={() => start(library, 'rename')}>
-							{t('libraries.rename.action', 'Rename')}
+						<ActionButton type="button" variant="secondary" disabled={busy} aria-label={t('shelves.rename.named', 'Rename {name}', { name: library.name })} onclick={() => start(library, 'rename')}>
+							{t('shelves.rename.action', 'Rename')}
 						</ActionButton>
-						<ActionButton type="button" variant="danger" disabled={busy} aria-label={t('libraries.delete.named', 'Delete {name}', { name: library.name })} onclick={() => start(library, 'delete')} aria-haspopup="dialog">
-							{t('libraries.delete.action', 'Delete')}
+						<ActionButton type="button" variant="danger" disabled={busy} aria-label={t('shelves.delete.named', 'Delete {name}', { name: library.name })} onclick={() => start(library, 'delete')} aria-haspopup="dialog">
+							{t('shelves.delete.action', 'Delete')}
 						</ActionButton>
 					</span>
 				{/if}
@@ -147,8 +147,8 @@
 
 <ConfirmDialog
 	bind:open={() => editing?.mode === 'delete', (next) => { if (!next) editing = null; }}
-	title={t('libraries.delete.ask', 'Delete {name}? Its ROMs stay in your catalog.', { name: libraries.find((library) => library.library_id === editing?.id)?.name ?? '' })}
-	confirmLabel={t('libraries.delete.confirm', 'Delete')}
+	title={t('shelves.delete.ask', 'Delete {name}? Its ROMs stay in your library.', { name: libraries.find((library) => library.library_id === editing?.id)?.name ?? '' })}
+	confirmLabel={t('shelves.delete.confirm', 'Delete')}
 	busy={busy}
 	onconfirm={() => { if (editing) void remove(editing.id); }}
 />

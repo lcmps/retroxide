@@ -43,8 +43,8 @@
 	const selectedPlatform = $derived(page.url.searchParams.get('platform')?.trim() ?? '');
 	const searchQuery = $derived(page.url.searchParams.get('q')?.trim().toLowerCase() ?? '');
 	const sort = $derived(sortFromParams(page.url.searchParams));
-	/** A library's ID: the page then shows only the ROMs in it. */
-	const libraryId = $derived(page.url.searchParams.get('library')?.trim() ?? '');
+	/** A shelf's ID: the page then shows only the ROMs on it. Older links name it library=. */
+	const libraryId = $derived((page.url.searchParams.get('shelf') ?? page.url.searchParams.get('library'))?.trim() ?? '');
 	let libraries = $state<Library[]>([]);
 	const currentLibrary = $derived(libraryId ? (libraries.find((library) => library.library_id === libraryId) ?? null) : null);
 	/** Keeps ROMs by their check against the DAT; see VERIFICATION_FILTERS. */
@@ -64,7 +64,7 @@
 	/** The library (or the library being viewed) without search or platform, in the same order. */
 	const clearFiltersHref = $derived.by(() => {
 		const params = applySortToParams(new URLSearchParams(), sort);
-		if (libraryId) params.set('library', libraryId);
+		if (libraryId) params.set('shelf', libraryId);
 		return params.size > 0 ? `/library?${params}` : '/library';
 	});
 	/** What the grid lists, as the server filters it. */
@@ -206,7 +206,7 @@
 <section class="page-shell stack" aria-labelledby="library-title" style="--layout-gap: 2.75rem">
 	<div class="library-heading">
 		<div class="library-heading__title">
-			{#if libraryId}<a class="library-back" href={resolve('/libraries')}>{t('library.backToLibraries', '← Libraries')}</a>{/if}
+			{#if libraryId}<a class="library-back" href={resolve('/shelves')}>{t('library.backToShelves', '← Shelves')}</a>{/if}
 			<h1 id="library-title" class="page-title">{pageTitle}</h1>
 			{#if countLabel && pager.items.length > 0}<p class="library-count" aria-live="polite">{countLabel}</p>{/if}
 		</div>
@@ -237,7 +237,7 @@
 	{:else if pager.items.length === 0 && !pager.error}
 		<p class="library-state" role="status">
 			{#if libraryId && !filtered}
-				{t('library.roms.emptyCollection', 'Nothing in this library yet. Select ROMs in your library and choose Add to library.')}
+				{t('library.roms.emptyShelf', 'Nothing on this shelf yet. Select ROMs in your library and choose Add to shelf.')}
 				<a href={resolve('/library')}>{t('library.roms.openLibrary', 'Open the library')}</a>
 			{:else if filtered}
 				{t('library.roms.empty', 'No ROMs matched the current filters.')}

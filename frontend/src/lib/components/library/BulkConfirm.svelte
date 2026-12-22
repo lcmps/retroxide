@@ -94,10 +94,10 @@
 			case 'delete':
 				return count === 1 ? t('library.bulk.confirm.delete.one', 'Delete 1 ROM?') : t('library.bulk.confirm.delete.other', 'Delete {count} ROMs?', values);
 			case 'library_add':
-				return count === 1 ? t('library.bulk.confirm.libraryAdd.one', 'Add 1 ROM to a library?') : t('library.bulk.confirm.libraryAdd.other', 'Add {count} ROMs to a library?', values);
+				return count === 1 ? t('library.bulk.confirm.shelfAdd.one', 'Add 1 ROM to a shelf?') : t('library.bulk.confirm.shelfAdd.other', 'Add {count} ROMs to a shelf?', values);
 			case 'library_remove': {
 				const named = { count, library: currentLibrary?.name ?? '' };
-				return count === 1 ? t('library.bulk.confirm.libraryRemove.one', 'Remove 1 ROM from {library}?', named) : t('library.bulk.confirm.libraryRemove.other', 'Remove {count} ROMs from {library}?', named);
+				return count === 1 ? t('library.bulk.confirm.shelfRemove.one', 'Remove 1 ROM from {library}?', named) : t('library.bulk.confirm.shelfRemove.other', 'Remove {count} ROMs from {library}?', named);
 			}
 		}
 	});
@@ -122,10 +122,10 @@
 				return t('library.bulk.describe.delete', '{roms} ROMs, {discs} discs and {size} are deleted for good.', values);
 			case 'library_add':
 				return targets.length === 0
-					? t('library.bulk.describe.libraryAddNone', 'There is no library to add them to yet. Make one on the Libraries page.')
-					: t('library.bulk.describe.libraryAdd', '{roms} ROMs are added to the library you pick. Ones already in it stay as they are.', values);
+					? t('library.bulk.describe.shelfAddNone', 'There is no shelf to put them on yet. Make one on the Shelves page.')
+					: t('library.bulk.describe.shelfAdd', '{roms} ROMs are put on the shelf you pick. Ones already on it stay as they are.', values);
 			case 'library_remove':
-				return t('library.bulk.describe.libraryRemove', '{roms} ROMs leave this library. They stay in your catalog and in any other library.', values);
+				return t('library.bulk.describe.shelfRemove', '{roms} ROMs leave this shelf. They stay in your library and on any other shelf.', values);
 		}
 	});
 
@@ -157,7 +157,7 @@
 			case 'already_requested':
 				return t('library.bulk.skipped.alreadyRequested', 'already waiting');
 			case 'not_in_library':
-				return t('library.bulk.skipped.notInLibrary', 'not in the library');
+				return t('library.bulk.skipped.notInLibrary', 'not on the shelf');
 			case 'not_verified':
 				return t('library.bulk.skipped.notVerified', 'not verified against a DAT');
 			case 'already_named':
@@ -220,11 +220,11 @@
 				</AlertDialog.Description>
 				{#if action === 'library_add' && targets.length > 0}
 					<label class="bulk-dialog-typed">
-						<span>{t('library.bulk.library', 'Library')}</span>
+						<span>{t('library.bulk.shelf', 'Shelf')}</span>
 						<Select
 							bind:value={target}
 							disabled={running}
-							placeholder={t('library.bulk.pickLibrary', 'Pick a library')}
+							placeholder={t('library.bulk.pickShelf', 'Pick a shelf')}
 							items={targets.map((library) => ({ value: library.library_id, label: library.name }))}
 						/>
 					</label>

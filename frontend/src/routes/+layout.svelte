@@ -24,7 +24,7 @@
 
 	let { children } = $props();
 
-	const shellPrefixes = ['/library', '/libraries', '/collection', '/uploads', '/downloads', '/rom', '/profile', '/users', '/audit', '/jobs', '/share'];
+	const shellPrefixes = ['/library', '/shelves', '/libraries', '/collection', '/uploads', '/downloads', '/rom', '/profile', '/users', '/audit', '/jobs', '/share'];
 
 	const activePath = $derived(page.url.pathname);
 	const useShell = $derived(

@@ -75,7 +75,7 @@
 			<p class="message">
 				{t(
 					'storage.duplicates.explain',
-					'These discs are kept in two files. Merging keeps the checked CHD, or else the smaller file, and deletes the other. Every ROM keeps its title, owner and libraries, and still downloads in every format.'
+					'These discs are kept in two files. Merging keeps the checked CHD, or else the smaller file, and deletes the other. Every ROM keeps its title, owner and shelves, and still downloads in every format.'
 				)}
 			</p>
 			<ul class="rows">
