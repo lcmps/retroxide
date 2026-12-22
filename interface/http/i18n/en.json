@@ -928,5 +928,6 @@
   "settings.unsaved.other": "{count} unsaved changes",
   "settings.actions.discard": "Discard",
   "settings.groupsLabel": "Kinds of settings",
-  "settings.unsaved.marker": "Unsaved changes"
+  "settings.unsaved.marker": "Unsaved changes",
+  "nav.pages": "Pages"
 }

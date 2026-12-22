@@ -991,5 +991,6 @@
   "settings.unsaved.other": "{count} alterações não salvas",
   "settings.actions.discard": "Descartar",
   "settings.groupsLabel": "Tipos de configuração",
-  "settings.unsaved.marker": "Alterações não salvas"
+  "settings.unsaved.marker": "Alterações não salvas",
+  "nav.pages": "Páginas"
 }

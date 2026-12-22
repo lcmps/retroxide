@@ -2,7 +2,7 @@
 	import { goto } from "$app/navigation";
 	import { resolve } from "$app/paths";
 	import { page } from "$app/state";
-	import { Gamepad2, Search } from "@lucide/svelte";
+	import { Gamepad2, Menu, Search } from "@lucide/svelte";
 	import { DropdownMenu } from "bits-ui";
 	import { onMount, untrack } from "svelte";
 	import type { Snippet } from "svelte";
@@ -263,7 +263,7 @@
 			<a
 				{...props}
 				href={resolve(link.path)}
-				class={{ current: inSection(link.path) }}
+				class={["app-shell__link", { current: inSection(link.path) }]}
 				aria-current={activePath === link.path ? "page" : undefined}
 				aria-label={busy ? uploadsInProgress : undefined}
 			>
@@ -273,6 +273,38 @@
 				{/if}
 			</a>
 		{/snippet}
+		<!-- Phones: the links fold into this menu, top left, opposite the profile icon. -->
+		<DropdownMenu.Root>
+			<DropdownMenu.Trigger
+				class="app-shell__pages"
+				aria-label={uploadQueue.transferring ? `${translate("nav.pages", "Pages")}, ${uploadsInProgress}` : translate("nav.pages", "Pages")}
+			>
+				<Menu size={22} strokeWidth={2.5} aria-hidden="true" />
+				{#if uploadQueue.transferring}
+					<span class="app-shell__nav-count" aria-hidden="true">{uploadQueue.transferringCount}</span>
+				{/if}
+			</DropdownMenu.Trigger>
+			<DropdownMenu.Portal>
+				<DropdownMenu.Content class="app-shell__menu" align="start" sideOffset={6} collisionPadding={8} preventScroll={false}>
+					{#each navLinks as link (link.path)}
+						{const busy = $derived(link.path === "/uploads" && uploadQueue.transferring)}
+						<DropdownMenu.Item>
+							{#snippet child({ props })}
+								<a
+									{...props}
+									href={resolve(link.path)}
+									aria-current={inSection(link.path) ? "page" : undefined}
+									aria-label={busy ? uploadsInProgress : undefined}
+								>
+									{link.label}
+									{#if busy}<span class="app-shell__menu-count app-shell__menu-count--busy" aria-hidden="true">{uploadQueue.transferringCount}</span>{/if}
+								</a>
+							{/snippet}
+						</DropdownMenu.Item>
+					{/each}
+				</DropdownMenu.Content>
+			</DropdownMenu.Portal>
+		</DropdownMenu.Root>
 		{#each navLinks as link (link.path)}
 			{#if link.path === "/uploads" && uploadQueue.transferring}
 				<Hint hint={uploadsInProgress}>
