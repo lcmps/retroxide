@@ -28,6 +28,7 @@
   import type { RomDetail } from '#lib/api/types.js';
   import VerificationBadge from '#lib/components/dat/VerificationBadge.svelte';
   import { plainTitle } from '#lib/dat/labels.js';
+  import Markdown from '#lib/components/ui/Markdown.svelte';
 
   let { data }: PageProps = $props();
 
@@ -490,7 +491,7 @@
               </div>
             {/if}
           {/if}
-          {#if rom.description}<p class="rom-description">{rom.description}</p>{/if}
+          {#if rom.description}<Markdown class="rom-description" source={rom.description} />{/if}
           <!-- Every ROM shows its files' formats and sizes; a title of several discs lists each disc. -->
           <RomMedia title={rom.title} titleScreenUrl={rom.title_screen_url} screenshotUrl={rom.screenshot_url} />
           {#if discs.length}<RomFiles files={discs} selected={current?.number} onrepair={repairDisc} busy={repairRequesting || deleting || discBusy || anyRequested} />{/if}
@@ -747,7 +748,7 @@
   .rom-field dt { color: var(--pixel-muted); }
   .rom-field dd { margin: 0; overflow-wrap: anywhere; }
 
-  .rom-description { margin: 0; color: var(--pixel-muted); font-size: 0.6rem; line-height: 1.8; }
+  :global(.rom-description) { margin: 0; color: var(--pixel-muted); font-size: 0.6rem; line-height: 1.8; }
 
   /* The actions get their own row below the cover and details. */
   .rom-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0.75rem; }
