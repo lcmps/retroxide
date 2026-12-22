@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Collapsible } from 'bits-ui';
 	import { resolve } from '$app/paths';
 	import CompressionProgress from '#lib/components/rom/CompressionProgress.svelte';
 	import type { JobItem } from '#lib/api/types.js';
@@ -54,10 +55,12 @@
 			<CompressionProgress percent={item.percent ?? null} />
 		{/if}
 		{#if item.reason}
-			<details class="job-reason">
-				<summary>{t('jobs.whyFailed', 'Why it failed')}</summary>
-				<p>{item.reason}</p>
-			</details>
+			<Collapsible.Root class="job-reason">
+				<Collapsible.Trigger class="job-reason__toggle">{t('jobs.whyFailed', 'Why it failed')}</Collapsible.Trigger>
+				<Collapsible.Content>
+					<p class="job-reason__text">{item.reason}</p>
+				</Collapsible.Content>
+			</Collapsible.Root>
 		{/if}
 		{#if note}<p class="job-note" role="status">{note}</p>{/if}
 	</div>
@@ -119,17 +122,31 @@
 		color: var(--pixel-muted);
 	}
 
-	.job-reason {
+	.job :global(.job-reason) {
 		font-size: 0.5rem;
 		line-height: 1.7;
 	}
 
-	.job-reason summary {
-		cursor: pointer;
+	/* Reads as a line that unfolds, like the disclosure it replaces. */
+	.job :global(.job-reason__toggle) {
+		min-height: 0;
+		padding: 0;
+		border: 0;
+		background: none;
 		color: var(--pixel-danger-text);
+		font-size: inherit;
+		cursor: pointer;
 	}
 
-	.job-reason p {
+	.job :global(.job-reason__toggle)::before {
+		content: '+ ';
+	}
+
+	.job :global(.job-reason__toggle[data-state='open'])::before {
+		content: '- ';
+	}
+
+	.job-reason__text {
 		margin: 0.4rem 0 0;
 		white-space: pre-wrap;
 		overflow-wrap: anywhere;

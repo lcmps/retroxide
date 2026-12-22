@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import ActionButton from '#lib/components/ActionButton.svelte';
+	import ConfirmDialog from '#lib/components/ui/ConfirmDialog.svelte';
 	import { deleteDat, getDatFiles, refreshDats } from '#lib/api/client.js';
 	import type { DatFile, DatListing } from '#lib/api/types.js';
 	import { storageError } from '#lib/components/storage/errors.js';
@@ -24,7 +25,7 @@
 	let busy = $state(false);
 	let error = $state('');
 	let notice = $state('');
-	let confirming = $state<number | null>(null);
+	let confirming = $state<DatFile | null>(null);
 
 	const working = $derived(listing?.items.some((file) => file.state === 'pending' || file.state === 'importing') ?? false);
 
@@ -130,22 +131,9 @@
 								<td>
 									<div class="actions">
 										{#if file.source === 'upload' || file.state === 'failed'}
-											{#if confirming === file.id}
-												<ActionButton type="button" variant="danger" disabled={busy} onclick={() => void act(() => deleteDat(file.id), 'dat.files.errors.delete', 'Failed to delete the DAT', t('dat.files.deleted', 'DAT deleted.'))}>
-													{t('dat.files.confirmDelete', 'Delete')}
-												</ActionButton>
-												<ActionButton type="button" variant="secondary" disabled={busy} onclick={() => (confirming = null)}>{t('common.actions.cancel', 'Cancel')}</ActionButton>
-											{:else}
-												<ActionButton
-													type="button"
-													variant="secondary"
-													disabled={busy}
-													title={file.state === 'active' && listing.download ? t('dat.files.deleteHint', "Delete it; the platform goes back to libretro's DAT") : undefined}
-													onclick={() => (confirming = file.id)}
-												>
-													{t('dat.files.delete', 'Delete...')}
-												</ActionButton>
-											{/if}
+											<ActionButton type="button" variant="secondary" disabled={busy} aria-haspopup="dialog" onclick={() => (confirming = file)}>
+												{t('dat.files.delete', 'Delete...')}
+											</ActionButton>
 										{/if}
 									</div>
 								</td>
@@ -187,6 +175,15 @@
 	{#if notice}<p class="notice" role="status">{notice}</p>{/if}
 	{#if error}<p class="error" role="alert">{error}</p>{/if}
 </section>
+
+<ConfirmDialog
+	bind:open={() => confirming !== null, (next) => { if (!next) confirming = null; }}
+	title={t('dat.files.deleteTitle', 'Delete {name}?', { name: confirming?.name ?? '' })}
+	description={confirming?.state === 'active' && listing?.download ? t('dat.files.deleteHint', "Delete it; the platform goes back to libretro's DAT") : undefined}
+	confirmLabel={t('dat.files.confirmDelete', 'Delete')}
+	busy={busy}
+	onconfirm={() => { const file = confirming; if (file) void act(() => deleteDat(file.id), 'dat.files.errors.delete', 'Failed to delete the DAT', t('dat.files.deleted', 'DAT deleted.')); }}
+/>
 
 <style>
 	.card {

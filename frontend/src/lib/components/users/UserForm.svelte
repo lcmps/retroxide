@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Select from '#lib/components/ui/Select.svelte';
 	import { onMount, tick } from 'svelte';
 	import ActionButton from '#lib/components/ActionButton.svelte';
 	import SetupField from '#lib/components/setup/SetupField.svelte';
@@ -103,10 +104,15 @@
 
 	<label class="field">
 		<span>{t('users.fields.role', 'Role')}</span>
-		<select bind:value={role} disabled={user?.is_self} aria-describedby={user?.is_self ? `${id}-role-hint` : undefined}>
-			<option value="user">{t('profile.roles.user', 'User')}</option>
-			<option value="admin">{t('profile.roles.admin', 'Administrator')}</option>
-		</select>
+		<Select
+			bind:value={role}
+			disabled={user?.is_self}
+			aria-describedby={user?.is_self ? `${id}-role-hint` : undefined}
+			items={[
+				{ value: 'user', label: t('profile.roles.user', 'User') },
+				{ value: 'admin', label: t('profile.roles.admin', 'Administrator') }
+			]}
+		/>
 	</label>
 	{#if user?.is_self}
 		<p class="hint" id={`${id}-role-hint`}>{t('users.form.selfRole', 'You cannot change your own role.')}</p>
@@ -167,7 +173,8 @@
 		color: var(--pixel-muted);
 	}
 
-	select {
+	.user-form :global(.pixel-select) {
+		display: flex;
 		width: 100%;
 		min-height: 2.4rem;
 		padding: 0.5rem 0.75rem;
@@ -179,7 +186,7 @@
 		font-size: 0.6rem;
 	}
 
-	select:focus-visible {
+	.user-form :global(.pixel-select:focus-visible) {
 		outline: 2px solid var(--pixel-focus);
 		outline-offset: 2px;
 	}

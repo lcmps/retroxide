@@ -1,4 +1,6 @@
 <script lang="ts">
+	import DateRange from '#lib/components/ui/DateRange.svelte';
+	import Select from '#lib/components/ui/Select.svelte';
 	import type { AuditFilters, ManagedUser } from '#lib/api/types.js';
 	import { ACTION_GROUPS, hasFilters } from '#lib/audit/filters.js';
 	import { groupLabel } from '#lib/audit/labels.js';
@@ -16,6 +18,13 @@
 
 	const t = useTranslate(i18n);
 
+	const actors = $derived.by(() => {
+		const items = [{ value: '', label: t('audit.filters.anyone', 'Anyone') }, ...users.map((user) => ({ value: user.id, label: user.username ?? user.email }))];
+		// A deleted account still has events; keep it selectable.
+		if (filters.actor && !users.some((user) => user.id === filters.actor)) items.push({ value: filters.actor, label: filters.actor });
+		return items;
+	});
+
 	function set(key: keyof AuditFilters, value: string): void {
 		onchange({ ...filters, [key]: value || undefined });
 	}
@@ -24,34 +33,24 @@
 <form class="audit-filters" aria-label={t('audit.filters.label', 'Filter events')} onsubmit={(event) => event.preventDefault()}>
 	<label class="audit-filter">
 		<span>{t('audit.filters.action', 'Action')}</span>
-		<select value={filters.action ?? ''} onchange={(event) => set('action', event.currentTarget.value)}>
-			<option value="">{t('audit.filters.allActions', 'All actions')}</option>
-			{#each ACTION_GROUPS as group (group)}
-				<option value={group}>{groupLabel(group, t)}</option>
-			{/each}
-		</select>
+		<Select
+			value={filters.action ?? ''}
+			onchange={(value) => set('action', value)}
+			items={[{ value: '', label: t('audit.filters.allActions', 'All actions') }, ...ACTION_GROUPS.map((group) => ({ value: group, label: groupLabel(group, t) }))]}
+		/>
 	</label>
 	<label class="audit-filter">
 		<span>{t('audit.filters.actor', 'Who')}</span>
-		<select value={filters.actor ?? ''} onchange={(event) => set('actor', event.currentTarget.value)}>
-			<option value="">{t('audit.filters.anyone', 'Anyone')}</option>
-			{#each users as user (user.id)}
-				<option value={user.id}>{user.username ?? user.email}</option>
-			{/each}
-			{#if filters.actor && !users.some((user) => user.id === filters.actor)}
-				<!-- A deleted account still has events; keep it selectable. -->
-				<option value={filters.actor}>{filters.actor}</option>
-			{/if}
-		</select>
+		<Select value={filters.actor ?? ''} onchange={(value) => set('actor', value)} items={actors} />
 	</label>
-	<label class="audit-filter">
-		<span>{t('audit.filters.from', 'From')}</span>
-		<input type="date" value={filters.from ?? ''} max={filters.to} onchange={(event) => set('from', event.currentTarget.value)} />
-	</label>
-	<label class="audit-filter">
-		<span>{t('audit.filters.to', 'To')}</span>
-		<input type="date" value={filters.to ?? ''} min={filters.from} onchange={(event) => set('to', event.currentTarget.value)} />
-	</label>
+	<div class="audit-filter">
+		<DateRange
+			label={t('audit.filters.dates', 'Dates')}
+			from={filters.from}
+			to={filters.to}
+			onchange={(from, to) => onchange({ ...filters, from, to })}
+		/>
+	</div>
 	{#if hasFilters(filters)}
 		<button type="button" class="audit-filters__clear" onclick={() => onchange({})}>
 			{t('audit.filters.clear', 'Clear filters')}
@@ -73,15 +72,16 @@
 		min-width: min(100%, 11rem);
 	}
 
-	.audit-filter span {
+	.audit-filter span,
+	.audit-filter :global(.pixel-dates__label) {
 		font-size: 0.5rem;
 		letter-spacing: 0.08em;
 		text-transform: uppercase;
 		color: var(--pixel-muted);
 	}
 
-	.audit-filter select,
-	.audit-filter input {
+	.audit-filter :global(.pixel-select),
+	.audit-filter :global(.pixel-dates) {
 		font-size: 0.6rem;
 	}
 

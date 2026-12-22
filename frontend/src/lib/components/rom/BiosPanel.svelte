@@ -1,5 +1,7 @@
 <script lang="ts">
+	import { Collapsible } from 'bits-ui';
 	import ActionButton from '#lib/components/ActionButton.svelte';
+	import ConfirmDialog from '#lib/components/ui/ConfirmDialog.svelte';
 	import { deleteBios, downloadBios, labelBios, listBios } from '#lib/api/client.js';
 	import type { Bios } from '#lib/api/types.js';
 	import { collapsedSummary, rowFile } from '#lib/bios/panel.js';
@@ -21,7 +23,7 @@
 	let open = $state(false);
 	let message = $state('');
 	/** The entry asking to confirm its deletion, and the one being labelled. */
-	let confirming = $state<string | null>(null);
+	let confirming = $state<Bios | null>(null);
 	let labelling = $state<string | null>(null);
 	let draft = $state<Record<LabelField, string>>({ region: '', version: '', model: '', date: '', note: '' });
 
@@ -91,95 +93,95 @@
 
 {#if entries.length > 0}
 	<section class="bios-panel" aria-label={t('library.bios.title', 'BIOS files')}>
-		<button type="button" class="bios-toggle" aria-expanded={open} onclick={() => (open = !open)}>
-			<!-- The pixel font has no triangle glyphs, so plain characters mark the state. -->
-			<span aria-hidden="true">{open ? '-' : '+'}</span>
-			{t('library.bios.summary', 'BIOS · {count} files', { count: summary.count })}
-			{#if summary.needsLabel > 0}
-				<span class="bios-hint">{t('library.bios.needsLabel', '· {count} needs a label', { count: summary.needsLabel })}</span>
-			{/if}
-		</button>
+		<Collapsible.Root bind:open>
+			<Collapsible.Trigger class="bios-toggle">
+				<!-- The pixel font has no triangle glyphs, so plain characters mark the state. -->
+				<span aria-hidden="true">{open ? '-' : '+'}</span>
+				{t('library.bios.summary', 'BIOS · {count} files', { count: summary.count })}
+				{#if summary.needsLabel > 0}
+					<span class="bios-hint">{t('library.bios.needsLabel', '· {count} needs a label', { count: summary.needsLabel })}</span>
+				{/if}
+			</Collapsible.Trigger>
 
-		{#if open}
-			<div class="bios-table-wrap">
-				<table class="bios-table">
-					<thead>
-						<tr>
-							<th>{t('library.bios.file', 'File')}</th>
-							<th>{t(...fieldLabels.region)}</th>
-							<th>{t(...fieldLabels.version)}</th>
-							<th>{t(...fieldLabels.model)}</th>
-							<th>{t(...fieldLabels.date)}</th>
-							<th><span class="visually-hidden">{t('library.bios.actions', 'Actions')}</span></th>
-						</tr>
-					</thead>
-					<tbody>
-						{#each entries as entry (entry.bios_id)}
-							{const file = $derived(rowFile(entry))}
+			<Collapsible.Content>
+				<div class="bios-table-wrap">
+					<table class="bios-table">
+						<thead>
 							<tr>
-								<td class="bios-unknown">
-									{file.name}
-									{#if file.note}<span class="bios-hint">· {file.note}</span>{/if}
-									{#if !file.recognized}<span class="bios-hint">{t('library.bios.unrecognized', '· not recognized')}</span>{/if}
-								</td>
-								<td>{entry.region ?? '—'}</td>
-								<td>{entry.version ?? '—'}</td>
-								<td>{entry.model ?? '—'}</td>
-								<td>{entry.date ?? '—'}</td>
-								<td class="bios-actions">
-									<ActionButton variant="secondary" onclick={() => download(entry)} title={entry.expected_path}>
-										{t('common.actions.download', 'Download')}
-									</ActionButton>
-									{#if entry.can_modify && !entry.recognized}
-										<ActionButton variant="secondary" onclick={() => startLabel(entry)}>
-											{t('library.bios.label', 'Label')}
+								<th>{t('library.bios.file', 'File')}</th>
+								<th>{t(...fieldLabels.region)}</th>
+								<th>{t(...fieldLabels.version)}</th>
+								<th>{t(...fieldLabels.model)}</th>
+								<th>{t(...fieldLabels.date)}</th>
+								<th><span class="visually-hidden">{t('library.bios.actions', 'Actions')}</span></th>
+							</tr>
+						</thead>
+						<tbody>
+							{#each entries as entry (entry.bios_id)}
+								{const file = $derived(rowFile(entry))}
+								<tr>
+									<td class="bios-unknown">
+										{file.name}
+										{#if file.note}<span class="bios-hint">· {file.note}</span>{/if}
+										{#if !file.recognized}<span class="bios-hint">{t('library.bios.unrecognized', '· not recognized')}</span>{/if}
+									</td>
+									<td>{entry.region ?? '—'}</td>
+									<td>{entry.version ?? '—'}</td>
+									<td>{entry.model ?? '—'}</td>
+									<td>{entry.date ?? '—'}</td>
+									<td class="bios-actions">
+										<ActionButton variant="secondary" onclick={() => download(entry)} hint={entry.expected_path}>
+											{t('common.actions.download', 'Download')}
 										</ActionButton>
-									{/if}
-									{#if entry.can_modify}
-										{#if confirming === entry.bios_id}
-											<ActionButton variant="danger" onclick={() => remove(entry)}>
-												{t('library.bios.confirmDelete', 'Delete it')}
+										{#if entry.can_modify && !entry.recognized}
+											<ActionButton variant="secondary" onclick={() => startLabel(entry)}>
+												{t('library.bios.label', 'Label')}
 											</ActionButton>
-											<ActionButton variant="secondary" onclick={() => (confirming = null)}>
-												{t('common.actions.cancel', 'Cancel')}
-											</ActionButton>
-										{:else}
-											<ActionButton variant="danger" onclick={() => (confirming = entry.bios_id)}>
+										{/if}
+										{#if entry.can_modify}
+											<ActionButton variant="danger" aria-haspopup="dialog" onclick={() => (confirming = entry)}>
 												{t('common.actions.delete', 'Delete')}
 											</ActionButton>
 										{/if}
-									{/if}
-								</td>
-							</tr>
-							{#if labelling === entry.bios_id}
-								<tr>
-									<td colspan="6">
-										<form class="bios-label-form" onsubmit={(event) => saveLabel(event, entry)}>
-											{#each LABEL_FIELDS as field (field)}
-												<label>
-													<span>{t(...fieldLabels[field])}</span>
-													<input bind:value={draft[field]} maxlength={field === 'note' ? 255 : field === 'date' ? 16 : 64} />
-												</label>
-											{/each}
-											<div class="bios-actions">
-												<ActionButton type="submit">{t('library.bios.saveLabel', 'Save')}</ActionButton>
-												<ActionButton variant="secondary" onclick={() => (labelling = null)}>
-													{t('common.actions.cancel', 'Cancel')}
-												</ActionButton>
-											</div>
-										</form>
 									</td>
 								</tr>
-							{/if}
-						{/each}
-					</tbody>
-				</table>
-			</div>
-			{#if message}
-				<p class="bios-message" role="alert">{message}</p>
-			{/if}
-		{/if}
+								{#if labelling === entry.bios_id}
+									<tr>
+										<td colspan="6">
+											<form class="bios-label-form" onsubmit={(event) => saveLabel(event, entry)}>
+												{#each LABEL_FIELDS as field (field)}
+													<label>
+														<span>{t(...fieldLabels[field])}</span>
+														<input bind:value={draft[field]} maxlength={field === 'note' ? 255 : field === 'date' ? 16 : 64} />
+													</label>
+												{/each}
+												<div class="bios-actions">
+													<ActionButton type="submit">{t('library.bios.saveLabel', 'Save')}</ActionButton>
+													<ActionButton variant="secondary" onclick={() => (labelling = null)}>
+														{t('common.actions.cancel', 'Cancel')}
+													</ActionButton>
+												</div>
+											</form>
+										</td>
+									</tr>
+								{/if}
+							{/each}
+						</tbody>
+					</table>
+				</div>
+				{#if message}
+					<p class="bios-message" role="alert">{message}</p>
+				{/if}
+			</Collapsible.Content>
+		</Collapsible.Root>
 	</section>
+
+	<ConfirmDialog
+		bind:open={() => confirming !== null, (next) => { if (!next) confirming = null; }}
+		title={t('library.bios.deleteTitle', 'Delete {name}?', { name: confirming ? rowFile(confirming).name : '' })}
+		confirmLabel={t('library.bios.confirmDelete', 'Delete it')}
+		onconfirm={() => { const entry = confirming; confirming = null; if (entry) void remove(entry); }}
+	/>
 {/if}
 
 <style>
@@ -190,7 +192,7 @@
 		min-width: 0;
 	}
 
-	.bios-toggle {
+	.bios-panel :global(.bios-toggle) {
 		all: unset;
 		cursor: pointer;
 		display: flex;
@@ -201,11 +203,11 @@
 		font-size: 0.6rem;
 	}
 
-	.bios-toggle[aria-expanded='true'] {
+	.bios-panel :global(.bios-toggle[aria-expanded='true']) {
 		color: inherit;
 	}
 
-	.bios-toggle:focus-visible {
+	.bios-panel :global(.bios-toggle:focus-visible) {
 		outline: 2px solid var(--pixel-accent);
 		outline-offset: 2px;
 	}

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import ActionButton from '#lib/components/ActionButton.svelte';
+	import ConfirmDialog from '#lib/components/ui/ConfirmDialog.svelte';
 	import { getDuplicateDiscs, mergeDuplicateDiscs } from '#lib/api/client.js';
 	import type { DuplicateDiscCopy, DuplicateDiscs } from '#lib/api/types.js';
 	import { formatBytes } from '#lib/helpers/format.js';
@@ -102,19 +103,19 @@
 		{#if error}<p class="message message--error" role="alert">{error}</p>{/if}
 		{#if done}<p class="message" role="status">{done}</p>{/if}
 		{#if mergeable > 0}
-			{#if confirming}
-				<span class="confirm" role="group" aria-label={question}>
-					<span>{question}</span>
-					<ActionButton variant="danger" disabled={busy} onclick={merge}>{t('storage.duplicates.mergeYes', 'Merge')}</ActionButton>
-					<ActionButton variant="secondary" onclick={() => (confirming = false)}>{t('storage.duplicates.keep', 'Keep both')}</ActionButton>
-				</span>
-			{:else}
-				<div>
-					<ActionButton disabled={busy} onclick={() => (confirming = true)}>
-						{t('storage.duplicates.merge', 'Merge and free {size}', { size: formatBytes(found.freeable_bytes, i18n.locale) })}
-					</ActionButton>
-				</div>
-			{/if}
+			<div>
+				<ActionButton disabled={busy} aria-haspopup="dialog" onclick={() => (confirming = true)}>
+					{t('storage.duplicates.merge', 'Merge and free {size}', { size: formatBytes(found.freeable_bytes, i18n.locale) })}
+				</ActionButton>
+			</div>
+			<ConfirmDialog
+				bind:open={confirming}
+				title={question}
+				confirmLabel={t('storage.duplicates.mergeYes', 'Merge')}
+				cancelLabel={t('storage.duplicates.keep', 'Keep both')}
+				confirmDisabled={busy}
+				onconfirm={merge}
+			/>
 		{/if}
 	</section>
 {/if}
@@ -184,13 +185,6 @@
 		color: var(--pixel-muted);
 	}
 
-	.confirm {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 0.6rem;
-		font-size: 0.5rem;
-	}
 
 	@media (max-width: 40rem) {
 		.row {

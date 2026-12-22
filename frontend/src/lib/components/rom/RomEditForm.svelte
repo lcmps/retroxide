@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Select from '#lib/components/ui/Select.svelte';
 	import { onMount, tick } from 'svelte';
 	import ActionButton from '#lib/components/ActionButton.svelte';
 	import { listPlatformCatalog, updateRom } from '#lib/api/client.js';
@@ -106,11 +107,7 @@
 
 	<label class="field">
 		<span>{t('rom.fields.platform', 'Platform')}</span>
-		<select bind:value={values.platform}>
-			{#each platformOptions as option (option.value)}
-				<option value={option.value}>{option.label}</option>
-			{/each}
-		</select>
+		<Select bind:value={values.platform} items={platformOptions} />
 	</label>
 
 	<div class="field-row">
@@ -190,8 +187,9 @@
 	}
 
 	input,
-	select,
+	.rom-edit :global(.pixel-select),
 	textarea {
+		display: flex;
 		width: 100%;
 		min-width: 0;
 		min-height: 2.4rem;
@@ -210,7 +208,7 @@
 	}
 
 	input:focus-visible,
-	select:focus-visible,
+	.rom-edit :global(.pixel-select:focus-within),
 	textarea:focus-visible {
 		outline: 2px solid var(--pixel-focus);
 		outline-offset: 2px;

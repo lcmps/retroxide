@@ -1,4 +1,6 @@
 <script lang="ts">
+	import Checkbox from '#lib/components/ui/Checkbox.svelte';
+	import Select from '#lib/components/ui/Select.svelte';
 	import ActionButton from '#lib/components/ActionButton.svelte';
 	import SetupField from '#lib/components/setup/SetupField.svelte';
 	import { updateProfile } from '#lib/api/client.js';
@@ -49,9 +51,9 @@
 		system: ['profile.font.options.system', 'System font']
 	};
 
-	async function changeFont(event: Event & { currentTarget: HTMLSelectElement }): Promise<void> {
+	async function changeFont(next: string): Promise<void> {
 		const previous = font;
-		font = event.currentTarget.value;
+		font = next;
 		savingFont = true;
 		fontMessage = '';
 		fontError = '';
@@ -87,9 +89,9 @@
 		'ff7-gold': ['profile.theme.options.ff7-gold', 'FF7 Gold']
 	};
 
-	async function changeTheme(event: Event & { currentTarget: HTMLSelectElement }): Promise<void> {
+	async function changeTheme(next: string): Promise<void> {
 		const previous = theme;
-		theme = event.currentTarget.value;
+		theme = next;
 		savingTheme = true;
 		themeMessage = '';
 		themeError = '';
@@ -113,9 +115,9 @@
 	let badgesMessage = $state('');
 	let badgesError = $state('');
 
-	async function changeCoverBadges(event: Event & { currentTarget: HTMLInputElement }): Promise<void> {
-		const previous = coverBadges;
-		coverBadges = event.currentTarget.checked;
+	async function changeCoverBadges(next: boolean): Promise<void> {
+		const previous = !next;
+		coverBadges = next;
 		savingBadges = true;
 		badgesMessage = '';
 		badgesError = '';
@@ -135,9 +137,9 @@
 	/** Language names are shown in their own language, so they are not translated. */
 	const LANGUAGE_NAMES: Record<string, string> = { en: 'English', 'pt-BR': 'Português (Brasil)' };
 
-	async function changeLanguage(event: Event & { currentTarget: HTMLSelectElement }): Promise<void> {
+	async function changeLanguage(next: string): Promise<void> {
 		const previous = language;
-		language = event.currentTarget.value;
+		language = next;
 		savingLanguage = true;
 		languageMessage = '';
 		languageError = '';
@@ -210,12 +212,15 @@
 
 	<div class="language stack">
 		<label class="language__label" for="profile-language">{t('profile.language.label', 'Language')}</label>
-		<select id="profile-language" class="language__select" value={language} onchange={changeLanguage} disabled={savingLanguage} aria-describedby="profile-language-hint">
-			<option value="">{t('profile.language.browser', 'Browser default')}</option>
-			{#each i18n.locales as locale (locale)}
-				<option value={locale}>{LANGUAGE_NAMES[locale] ?? locale}</option>
-			{/each}
-		</select>
+		<Select
+			id="profile-language"
+			class="language__select"
+			value={language}
+			onchange={changeLanguage}
+			disabled={savingLanguage}
+			aria-describedby="profile-language-hint"
+			items={[{ value: '', label: t('profile.language.browser', 'Browser default') }, ...i18n.locales.map((locale) => ({ value: locale, label: LANGUAGE_NAMES[locale] ?? locale }))]}
+		/>
 		<p class="language__hint" id="profile-language-hint">
 			{t('profile.language.hint', 'Saved to your account and used on every device, regardless of the browser language.')}
 		</p>
@@ -228,19 +233,15 @@
 
 	<div class="language stack">
 		<label class="language__label" for="profile-font">{t('profile.font.label', 'Font')}</label>
-		<select
+		<Select
 			id="profile-font"
 			class="language__select"
 			value={font}
 			onchange={changeFont}
 			disabled={savingFont}
 			aria-describedby="profile-font-hint"
-		>
-			<option value="">{t('profile.font.default', 'Application default')}</option>
-			{#each FONTS as option (option)}
-				<option value={option}>{t(...FONT_LABELS[option])}</option>
-			{/each}
-		</select>
+			items={[{ value: '', label: t('profile.font.default', 'Application default') }, ...FONTS.map((option) => ({ value: option, label: t(...FONT_LABELS[option]) }))]}
+		/>
 		<p class="language__hint" id="profile-font-hint">
 			{t('profile.font.hint', 'Your own font, used everywhere you sign in. The application default is set by an administrator.')}
 		</p>
@@ -253,19 +254,15 @@
 
 	<div class="language stack">
 		<label class="language__label" for="profile-theme">{t('profile.theme.label', 'Theme')}</label>
-		<select
+		<Select
 			id="profile-theme"
 			class="language__select"
 			value={theme}
 			onchange={changeTheme}
 			disabled={savingTheme}
 			aria-describedby="profile-theme-hint"
-		>
-			<option value="">{t('profile.theme.default', 'Application default')}</option>
-			{#each THEMES as option (option)}
-				<option value={option}>{t(...THEME_LABELS[option])}</option>
-			{/each}
-		</select>
+			items={[{ value: '', label: t('profile.theme.default', 'Application default') }, ...THEMES.map((option) => ({ value: option, label: t(...THEME_LABELS[option]) }))]}
+		/>
 		<p class="language__hint" id="profile-theme-hint">
 			{t('profile.theme.hint', 'Your own colour theme, used everywhere you sign in. The application default is set by an administrator.')}
 		</p>
@@ -278,7 +275,7 @@
 
 	<div class="language stack">
 		<label class="cover-badges">
-			<input type="checkbox" checked={coverBadges} onchange={changeCoverBadges} disabled={savingBadges} aria-describedby="profile-cover-badges-hint" />
+			<Checkbox checked={coverBadges} onchange={changeCoverBadges} disabled={savingBadges} aria-describedby="profile-cover-badges-hint" />
 			<span class="language__label">{t('profile.coverBadges.label', 'Verification badges on covers')}</span>
 		</label>
 		<p class="language__hint" id="profile-cover-badges-hint">
@@ -404,7 +401,7 @@
 		color: var(--pixel-muted);
 	}
 
-	.language__select {
+	.language :global(.language__select) {
 		width: 100%;
 		min-width: 0;
 		min-height: 2.4rem;
@@ -417,7 +414,7 @@
 		font-size: 0.6rem;
 	}
 
-	.language__select:focus-visible {
+	.language :global(.language__select:focus-visible) {
 		outline: 2px solid var(--pixel-focus);
 		outline-offset: 2px;
 	}

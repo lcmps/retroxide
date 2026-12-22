@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { RadioGroup } from 'bits-ui';
 	import ActionButton from '#lib/components/ActionButton.svelte';
 	import SetupField from '#lib/components/setup/SetupField.svelte';
 	import SetupSection from '#lib/components/setup/SetupSection.svelte';
@@ -46,14 +47,11 @@
 </script>
 
 <SetupSection legend={t('setup.database.title', 'Database')}>
-	<div class="segmented" role="radiogroup" aria-label={t('setup.database.driver', 'Database driver')}>
+	<RadioGroup.Root class="db-driver" bind:value={() => driver, (next) => (driver = next as DatabaseDriver)} disabled={!!lockedHints.driver} orientation="horizontal" aria-label={t('setup.database.driver', 'Database driver')}>
 		{#each DRIVERS as [value, label] (value)}
-			<label class={{ selected: driver === value, disabled: lockedHints.driver }}>
-				<input type="radio" name="driver" {value} bind:group={driver} disabled={!!lockedHints.driver} />
-				{label}
-			</label>
+			<RadioGroup.Item class="db-driver__option" {value}>{label}</RadioGroup.Item>
 		{/each}
-	</div>
+	</RadioGroup.Root>
 	{#if lockedHints.driver}<p class="setup-hint">{lockedHints.driver}</p>{/if}
 
 	{#if driver === 'sqlite'}
@@ -107,41 +105,36 @@
 </SetupSection>
 
 <style>
-	.segmented {
+	:global(.db-driver) {
 		display: grid;
 		grid-template-columns: 1fr 1fr;
 		gap: 0.5rem;
 	}
 
-	.segmented label {
+	:global(.db-driver__option) {
 		display: grid;
 		place-items: center;
 		min-height: 2.4rem;
+		border: 0;
 		border-radius: 0.4rem;
 		background: var(--pixel-field);
 		font-size: 0.55rem;
 		cursor: pointer;
 	}
 
-	.segmented label.selected {
+	:global(.db-driver__option[data-state='checked']) {
 		background: var(--pixel-panel-strong);
 		outline: 2px solid var(--pixel-focus);
 	}
 
-	.segmented label.disabled {
+	:global(.db-driver__option[data-disabled]) {
 		cursor: not-allowed;
 		opacity: 0.6;
 	}
 
-	.segmented label:focus-within {
+	:global(.db-driver__option:focus-visible) {
 		outline: 2px solid var(--pixel-focus);
 		outline-offset: 2px;
-	}
-
-	.segmented input {
-		position: absolute;
-		opacity: 0;
-		pointer-events: none;
 	}
 
 	.field-row {

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Checkbox from '#lib/components/ui/Checkbox.svelte';
 	import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
@@ -97,7 +98,7 @@
 			</FormField>
 
       <label class="login-remember">
-        <input type="checkbox" bind:checked={remember} />
+        <Checkbox bind:checked={remember} />
         <span>{t('login.fields.remember', 'Keep me signed in')}</span>
       </label>
 
@@ -149,11 +150,6 @@
     cursor: pointer;
   }
 
-  .login-remember input {
-    width: 1.1rem;
-    height: 1.1rem;
-    accent-color: var(--pixel-accent);
-  }
 
   .visually-hidden,
   :global(.visually-hidden-label .form-field__label) {

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Checkbox from '#lib/components/ui/Checkbox.svelte';
 	import type { Webhook } from '#lib/api/types.js';
 	import { formatName } from '#lib/notifications/webhooks.js';
 	import { useTranslate } from '#lib/i18n/helpers.js';
@@ -47,10 +48,9 @@
 				</span>
 			{/if}
 			<label class="toggle">
-				<input
-					type="checkbox"
+				<Checkbox
 					checked={webhook.enabled}
-					onchange={(event) => ontoggle(webhook, event.currentTarget.checked)}
+					onchange={(checked) => ontoggle(webhook, checked)}
 					aria-label={t('notifications.list.enabledFor', 'Send to {name}', { name: webhook.name })}
 				/>
 				<span>{webhook.enabled ? t('notifications.list.on', 'On') : t('notifications.list.off', 'Off')}</span>

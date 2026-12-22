@@ -6,6 +6,7 @@ const client = vi.hoisted(() => ({ updateProfile: vi.fn() }));
 vi.mock('#lib/api/client.js', async (importOriginal) => ({ ...(await importOriginal<object>()), ...client }));
 
 import { display } from '#lib/display.svelte.js';
+import { ticked } from '#lib/test/bits.js';
 import ProfileCard from './ProfileCard.svelte';
 
 const profile: Profile = { user_id: 'usr_1', email: 'player@example.com', username: null, role: 'user', locale: null, font: null, theme: null, cover_badges: true, server_version: 'dev' };
@@ -20,8 +21,8 @@ describe('ProfileCard cover badges', () => {
 		client.updateProfile.mockResolvedValue({ ...profile, cover_badges: false });
 		const onupdated = vi.fn();
 		render(ProfileCard, { profile, onupdated });
-		const toggle = screen.getByRole('checkbox', { name: 'Verification badges on covers' }) as HTMLInputElement;
-		expect(toggle.checked).toBe(true);
+		const toggle = screen.getByRole('checkbox', { name: 'Verification badges on covers' });
+		expect(ticked(toggle)).toBe(true);
 		await fireEvent.click(toggle);
 		await waitFor(() => expect(client.updateProfile).toHaveBeenCalledWith({ cover_badges: false }));
 		expect(await screen.findByText('Saved to your account.')).toBeTruthy();
@@ -32,10 +33,10 @@ describe('ProfileCard cover badges', () => {
 	it('puts the box back when saving fails', async () => {
 		client.updateProfile.mockRejectedValue(new Error('offline'));
 		render(ProfileCard, { profile, onupdated: vi.fn() });
-		const toggle = screen.getByRole('checkbox', { name: 'Verification badges on covers' }) as HTMLInputElement;
+		const toggle = screen.getByRole('checkbox', { name: 'Verification badges on covers' });
 		await fireEvent.click(toggle);
 		expect(await screen.findByRole('alert')).toBeTruthy();
-		expect(toggle.checked).toBe(true);
+		expect(ticked(toggle)).toBe(true);
 		expect(display.coverBadges).toBe(true);
 	});
 });

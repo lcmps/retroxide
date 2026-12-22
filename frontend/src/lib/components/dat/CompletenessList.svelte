@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Hint from '#lib/components/ui/Hint.svelte';
 	import type { PlatformCompleteness } from '#lib/api/types.js';
 	import { percent } from '#lib/dat/labels.js';
 	import { useTranslate } from '#lib/i18n/helpers.js';
@@ -20,12 +21,12 @@
 	{#each items as item (item.platform)}
 		{const share = $derived(percent(item.owned, item.total))}
 		<li>
-			<button
+			<Hint
 				type="button"
 				class="platform"
 				aria-pressed={selected === item.platform}
 				onclick={() => onselect(item.platform)}
-				title={t('collection.platform.hint', 'Show the games missing on {platform}', { platform: item.platform_name })}
+				hint={t('collection.platform.hint', 'Show the games missing on {platform}', { platform: item.platform_name })}
 			>
 				<span class="platform__name">{item.platform_name}</span>
 				<span class="platform__count">
@@ -46,7 +47,7 @@
 						? t('collection.platform.uploadedDat', 'Uploaded DAT: {name}', { name: item.dat.name })
 						: t('collection.platform.libretroDat', 'libretro DAT: {name}', { name: item.dat.name })}
 				</span>
-			</button>
+			</Hint>
 		</li>
 	{/each}
 </ul>
@@ -62,7 +63,7 @@
 		list-style: none;
 	}
 
-	.platform {
+	.completeness :global(.platform) {
 		display: grid;
 		gap: 0.6rem;
 		width: 100%;
@@ -79,12 +80,12 @@
 		cursor: pointer;
 	}
 
-	.platform:hover,
-	.platform[aria-pressed='true'] {
+	.completeness :global(.platform:hover),
+	.completeness :global(.platform[aria-pressed='true']) {
 		border-color: var(--pixel-border-strong);
 	}
 
-	.platform[aria-pressed='true'] {
+	.completeness :global(.platform[aria-pressed='true']) {
 		outline: 2px solid var(--pixel-accent);
 		outline-offset: 2px;
 	}

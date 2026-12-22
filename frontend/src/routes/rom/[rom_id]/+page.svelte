@@ -1,9 +1,11 @@
 <script lang="ts">
+  import Select from '#lib/components/ui/Select.svelte';
   import { goto } from '$app/navigation';
   import type { PageProps } from './$types';
   import { resolve } from '$app/paths';
-  import { Dialog } from 'bits-ui';
   import ActionButton from '#lib/components/ActionButton.svelte';
+  import ConfirmDialog from '#lib/components/ui/ConfirmDialog.svelte';
+  import Hint from '#lib/components/ui/Hint.svelte';
   import ShareButton from '#lib/components/rom/ShareButton.svelte';
   import RomEditForm from '#lib/components/rom/RomEditForm.svelte';
   import { platforms } from '#lib/platforms/catalog.svelte.js';
@@ -39,7 +41,7 @@
   let editing = $state(false);
   /** The title the editor starts from when opened by "Use the DAT name". */
   let editTitle = $state<string | undefined>();
-  let editButton = $state<HTMLButtonElement>();
+  let editButton = $state<HTMLElement | null>(null);
   let message = $state('');
   let coverInput = $state<HTMLInputElement>();
   let uploadingCover = $state(false);
@@ -399,16 +401,16 @@
           <!-- Stays while an upload runs, even if the form is closed, so its progress stays visible. -->
           {#if editing || uploadingCover}
             <input bind:this={coverInput} class="visually-hidden" type="file" accept={COVER_TYPES.join(',')} tabindex="-1" aria-hidden="true" onchange={changeCover} />
-            <button
+            <Hint
               type="button"
               class="rom-cover-upload"
-              title={t('rom.cover.hint', 'PNG, JPEG, or WebP, up to 5 MiB. Uploaded as soon as you choose it.')}
+              hint={t('rom.cover.hint', 'PNG, JPEG, or WebP, up to 5 MiB. Uploaded as soon as you choose it.')}
               disabled={uploadingCover || scraping || deleting || discBusy}
               aria-busy={uploadingCover}
               onclick={() => coverInput?.click()}
             >
               {uploadingCover ? t('rom.cover.uploading', 'Uploading...') : t('rom.cover.change', 'Upload new cover')}
-            </button>
+            </Hint>
           {/if}
         </div>
         {#if coverMessage}
@@ -419,18 +421,18 @@
         <div class="rom-details__header">
           <h1 id="rom-title">{rom.title}</h1>
           {#if !editing}
-            <button
-              bind:this={editButton}
+            <Hint
+              bind:ref={editButton}
               type="button"
               class="rom-edit-button"
               aria-expanded="false"
               aria-controls="rom-details"
-              title={t('rom.edit.hintButton', 'Edit the title and details')}
+              hint={t('rom.edit.hintButton', 'Edit the title and details')}
               onclick={() => (editing = true)}
               disabled={deleting}
             >
               {t('rom.edit.button', 'Edit')}
-            </button>
+            </Hint>
           {/if}
         </div>
         {#if editing}
@@ -485,7 +487,7 @@
                   type="button"
                   variant="secondary"
                   disabled={discBusy}
-                  title={t('rom.verification.useNameHint', 'Open the editor with the DAT\'s name as the title; nothing changes until you save')}
+                  hint={t('rom.verification.useNameHint', 'Open the editor with the DAT\'s name as the title; nothing changes until you save')}
                   onclick={() => {
                     editTitle = datName;
                     editing = true;
@@ -515,56 +517,48 @@
           {#if downloads.length > 1}
             <label class="rom-download__format">
               <span class="visually-hidden">{t('rom.download.format', 'Download format')}</span>
-              <select bind:value={downloadFormat} disabled={downloading || deleting} title={t('rom.download.format', 'Download format')}>
-                {#each downloads as option (option.format)}
-                  <option value={option.format}>{formatLabel(option)}</option>
-                {/each}
-              </select>
+              <Select
+                bind:value={downloadFormat}
+                disabled={downloading || deleting}
+                items={downloads.map((option) => ({ value: option.format, label: formatLabel(option) }))}
+              />
             </label>
           {/if}
-          <ActionButton type="button" onclick={() => downloadCurrentRom(downloadFormat, discParam)} disabled={downloading || deleting} aria-busy={downloading} title={t('rom.actions.downloadHint', 'Save this ROM to your device')}>
+          <ActionButton type="button" onclick={() => downloadCurrentRom(downloadFormat, discParam)} disabled={downloading || deleting} aria-busy={downloading} hint={t('rom.actions.downloadHint', 'Save this ROM to your device')}>
             {downloading ? t('common.status.downloading', 'Downloading...') : t('rom.actions.download', 'Download')}
           </ActionButton>
           {#if multiDisc}
-            <ActionButton type="button" onclick={() => downloadCurrentRom('all')} disabled={downloading || deleting} title={t('rom.actions.downloadAllHint', 'Save every disc in one .zip file')}>
+            <ActionButton type="button" onclick={() => downloadCurrentRom('all')} disabled={downloading || deleting} hint={t('rom.actions.downloadAllHint', 'Save every disc in one .zip file')}>
               {t('rom.actions.downloadAll', 'Download all discs')}
             </ActionButton>
           {/if}
         </div>
         {#if currentDisc?.can_compress || currentDisc?.compression_requested}
-          <ActionButton type="button" onclick={compressCurrentRom} disabled={compressing || deleting || discBusy || currentDisc.compression_requested} aria-busy={currentDisc.compression_requested} title={t('rom.actions.compressHint', 'Compress the disc to CHD in the background; its uploaded files can still be downloaded exactly as they are')}>
+          <ActionButton type="button" onclick={compressCurrentRom} disabled={compressing || deleting || discBusy || currentDisc.compression_requested} aria-busy={currentDisc.compression_requested} hint={t('rom.actions.compressHint', 'Compress the disc to CHD in the background; its uploaded files can still be downloaded exactly as they are')}>
             {currentDisc.compression_requested ? t('rom.actions.compressing', 'Compressing to CHD...') : t('rom.actions.compress', 'Compress to CHD')}
           </ActionButton>
         {:else if currentDisc?.can_recompress}
-          <ActionButton type="button" onclick={compressCurrentRom} disabled={compressing || deleting || discBusy} title={t('rom.actions.recompressHint', 'This CHD was made with faster but weaker compression. Compressing it again saves space without changing the game, but slow devices may take longer to read it')}>
+          <ActionButton type="button" onclick={compressCurrentRom} disabled={compressing || deleting || discBusy} hint={t('rom.actions.recompressHint', 'This CHD was made with faster but weaker compression. Compressing it again saves space without changing the game, but slow devices may take longer to read it')}>
             {t('rom.actions.recompress', 'Recompress CHD')}
           </ActionButton>
         {/if}
-        <ActionButton type="button" onclick={scrapeCurrentRom} disabled={scraping || deleting || uploadingCover || discBusy} aria-busy={scraping} title={t('rom.actions.scrapeHint', 'Fetch the title, details, and artwork from online game databases')}>
+        <ActionButton type="button" onclick={scrapeCurrentRom} disabled={scraping || deleting || uploadingCover || discBusy} aria-busy={scraping} hint={t('rom.actions.scrapeHint', 'Fetch the title, details, and artwork from online game databases')}>
           {scraping ? t('rom.actions.scraping', 'Scraping...') : t('rom.actions.scrape', 'Scrape')}
         </ActionButton>
         <!-- Only the ROM's uploader or an admin can open this page, which is exactly who may share it. -->
         <ShareButton romId={rom.rom_id} />
-        <Dialog.Root bind:open={deleteOpen}>
-          <ActionButton type="button" variant="danger" disabled={deleting || scraping || downloading || discBusy} aria-haspopup="dialog" title={t('rom.actions.deleteHint', 'Permanently remove this ROM and its file')} onclick={() => { deleteOpen = true; }}>
-            {t('rom.actions.delete', 'Delete ROM')}
-          </ActionButton>
-          <Dialog.Portal>
-            <Dialog.Overlay class="rom-delete-overlay" />
-            <Dialog.Content class="rom-delete-dialog" onEscapeKeydown={(event) => { if (deleting) event.preventDefault(); }} onInteractOutside={(event) => { if (deleting) event.preventDefault(); }}>
-              <Dialog.Title class="rom-delete-title">{t('rom.delete.title', 'Delete this ROM?')}</Dialog.Title>
-              <Dialog.Description class="rom-delete-description">
-                {t('rom.delete.description', 'Permanently delete {title}, its stored file, and related records? Shared files still used by other ROMs will be kept. This cannot be undone.', { title: rom.title })}
-              </Dialog.Description>
-              <div class="rom-delete-actions">
-                <ActionButton type="button" variant="secondary" disabled={deleting} onclick={() => { deleteOpen = false; }}>{t('common.actions.cancel', 'Cancel')}</ActionButton>
-                <ActionButton type="button" variant="danger" disabled={deleting} aria-busy={deleting} onclick={deleteCurrentRom}>
-                  {deleting ? t('rom.actions.deleting', 'Deleting...') : t('rom.delete.confirm', 'Delete permanently')}
-                </ActionButton>
-              </div>
-            </Dialog.Content>
-          </Dialog.Portal>
-        </Dialog.Root>
+        <ActionButton type="button" variant="danger" disabled={deleting || scraping || downloading || discBusy} aria-haspopup="dialog" hint={t('rom.actions.deleteHint', 'Permanently remove this ROM and its file')} onclick={() => { deleteOpen = true; }}>
+          {t('rom.actions.delete', 'Delete ROM')}
+        </ActionButton>
+        <ConfirmDialog
+          bind:open={deleteOpen}
+          title={t('rom.delete.title', 'Delete this ROM?')}
+          description={t('rom.delete.description', 'Permanently delete {title}, its stored file, and related records? Shared files still used by other ROMs will be kept. This cannot be undone.', { title: rom.title })}
+          confirmLabel={t('rom.delete.confirm', 'Delete permanently')}
+          busyLabel={t('rom.actions.deleting', 'Deleting...')}
+          busy={deleting}
+          onconfirm={deleteCurrentRom}
+        />
       </div>
     </article>
   {:else}
@@ -590,7 +584,7 @@
     align-items: stretch;
   }
 
-  .rom-download__format select {
+  .rom-download__format :global(.pixel-select) {
     height: 100%;
     min-height: 2.4rem;
     padding: 0.4rem 0.6rem;
@@ -602,7 +596,7 @@
     font-size: 0.55rem;
   }
 
-  .rom-download__format select:focus-visible {
+  .rom-download__format :global(.pixel-select:focus-visible) {
     outline: 2px solid var(--pixel-focus);
     outline-offset: 2px;
   }
@@ -616,11 +610,6 @@
     white-space: nowrap;
   }
 
-  :global(.rom-delete-overlay) { position: fixed; inset: 0; z-index: 50; background: rgb(0 0 0 / 75%); }
-  :global(.rom-delete-dialog) { position: fixed; inset: 50% auto auto 50%; transform: translate(-50%, -50%); z-index: 51; width: min(32rem, calc(100% - 2rem)); max-height: calc(100dvh - 2rem); overflow-y: auto; padding: 1.5rem; border-radius: 0.4rem; background: var(--pixel-window, var(--pixel-panel)); color: var(--pixel-text); box-shadow: var(--pixel-window-frame, none); }
-  :global(.rom-delete-title) { margin: 0; font-size: 0.85rem; line-height: 1.6; }
-  :global(.rom-delete-description) { margin: 1rem 0; font-size: 0.6rem; line-height: 1.8; overflow-wrap: anywhere; }
-  .rom-delete-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.75rem; }
 
   .rom-card {
     display: grid;
@@ -652,7 +641,7 @@
   /* The whole image fits the frame at its own proportions, whatever its size or shape. */
   .rom-cover :global(img) { display: block; width: 100%; height: 100%; object-fit: contain; image-rendering: auto; }
 
-  .rom-cover-upload {
+  .rom-cover :global(.rom-cover-upload) {
     position: absolute;
     inset: 0;
     display: flex;
@@ -675,26 +664,26 @@
     opacity: 0;
   }
 
-  .rom-cover:hover .rom-cover-upload,
-  .rom-cover-upload:focus-visible,
-  .rom-cover-upload[aria-busy='true'] {
+  .rom-cover:hover :global(.rom-cover-upload),
+  .rom-cover :global(.rom-cover-upload:focus-visible),
+  .rom-cover :global(.rom-cover-upload[aria-busy='true']) {
     opacity: 1;
   }
 
   /* The cover's frame clips anything outside it, so the focus ring is drawn inside. */
-  .rom-cover-upload:focus-visible {
+  .rom-cover :global(.rom-cover-upload:focus-visible) {
     outline: 3px solid var(--pixel-focus);
     outline-offset: -3px;
     box-shadow: none;
   }
 
-  .rom-cover-upload:disabled {
+  .rom-cover :global(.rom-cover-upload:disabled) {
     cursor: not-allowed;
   }
 
   /* Touch screens cannot hover, so the control stays visible, leaving most of the cover in view. */
   @media (hover: none) {
-    .rom-cover-upload {
+    .rom-cover :global(.rom-cover-upload) {
       align-items: flex-end;
       background: linear-gradient(transparent 55%, rgb(0 0 0 / 88%) 80%);
       opacity: 1;
@@ -732,7 +721,7 @@
     gap: 0.75rem;
   }
 
-  .rom-edit-button {
+  .rom-details__header :global(.rom-edit-button) {
     flex: none;
     min-height: 2rem;
     padding: 0.45rem 0.8rem;
@@ -746,11 +735,11 @@
     cursor: pointer;
   }
 
-  .rom-edit-button:hover:not(:disabled) {
+  .rom-details__header :global(.rom-edit-button:hover:not(:disabled)) {
     background: var(--pixel-panel-strong);
   }
 
-  .rom-edit-button:disabled {
+  .rom-details__header :global(.rom-edit-button:disabled) {
     opacity: 0.6;
     cursor: not-allowed;
   }
@@ -810,7 +799,7 @@
     .rom-field { grid-template-columns: minmax(0, 1fr); gap: 0.15rem; }
     .rom-actions { display: grid; width: 100%; max-width: 28rem; gap: 0.5rem; }
     .rom-download { display: grid; }
-    .rom-download__format select { width: 100%; }
+    .rom-download__format :global(.pixel-select) { width: 100%; }
     .rom-actions :global(.action-button) { width: 100%; }
     .page-shell p.message { max-width: 28rem; text-align: center; }
   }

@@ -404,7 +404,8 @@ input::placeholder {
 }
 
 .app-shell__control-group input,
-.app-shell__control-group select {
+.app-shell__control-group .pixel-select__trigger,
+.app-shell__control-group .pixel-select--search {
 	width: 9rem;
 	min-height: 2rem;
 	padding: 0.5rem 0.65rem;
@@ -431,7 +432,6 @@ input::placeholder {
 	color: var(--pixel-text);
 }
 
-.app-shell__control-group select,
 .app-shell__control-group--search input { padding-right: 2.25rem; }
 
 .app-shell__control-group--search input {
@@ -697,7 +697,7 @@ input::placeholder {
 	}
 
 	.app-shell__control-group input,
-	.app-shell__control-group select {
+	.app-shell__control-group .pixel-select__trigger {
 		width: 100%;
 		min-width: 0;
 		min-height: 2.25rem;
@@ -767,7 +767,7 @@ input::placeholder {
 	}
 
 	.app-shell__control-group input,
-	.app-shell__control-group select {
+	.app-shell__control-group .pixel-select__trigger {
 		width: 8.5rem;
 		min-height: 1.9rem;
 		padding-block: 0.4rem;
@@ -817,6 +817,394 @@ input::placeholder {
 		justify-content: center;
 		margin-top: 0.6rem;
 	}
+}
+
+/* The bits-ui controls in lib/components/ui. Their menus, dialogs and hints are portalled to the
+   end of the body, so they are styled here rather than by the page that opens them. */
+
+.pixel-dialog-overlay {
+	position: fixed;
+	inset: 0;
+	z-index: 50;
+	background: rgb(0 0 0 / 75%);
+}
+
+.pixel-dialog {
+	position: fixed;
+	inset: 50% auto auto 50%;
+	transform: translate(-50%, -50%);
+	z-index: 51;
+	width: min(32rem, calc(100% - 2rem));
+	max-height: calc(100dvh - 2rem);
+	overflow-y: auto;
+	padding: 1.5rem;
+	border-radius: 0.4rem;
+	background: var(--pixel-window, var(--pixel-panel));
+	color: var(--pixel-text);
+	box-shadow: var(--pixel-window-frame, none);
+}
+
+.pixel-dialog__title {
+	margin: 0;
+	font-size: 0.85rem;
+	line-height: 1.6;
+	overflow-wrap: anywhere;
+}
+
+.pixel-dialog__description {
+	margin: 1rem 0;
+	font-size: 0.6rem;
+	line-height: 1.8;
+	overflow-wrap: anywhere;
+}
+
+.pixel-dialog__actions {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: 0.75rem;
+	margin-top: 1rem;
+}
+
+.pixel-select {
+	display: inline-flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.6rem;
+	min-width: 0;
+	max-width: 100%;
+	text-align: start;
+	cursor: pointer;
+}
+
+.pixel-select__label {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.pixel-select__placeholder {
+	color: var(--pixel-muted);
+}
+
+.pixel-select__chevron {
+	flex: none;
+}
+
+/* The box is drawn by the wrapper, as by a trigger, so a page styles both the same way. */
+.pixel-select--search {
+	position: relative;
+	min-height: var(--pixel-control-height);
+	padding: 0.65rem 0.85rem;
+	border: 2px solid var(--pixel-border);
+	background: var(--pixel-panel);
+	color: var(--pixel-text);
+	cursor: text;
+}
+
+.pixel-select--search:focus-within {
+	outline: 3px solid var(--pixel-focus);
+	outline-offset: 2px;
+}
+
+.pixel-select--search .pixel-select__input {
+	flex: 1;
+	align-self: stretch;
+	width: 100%;
+	min-width: 0;
+	min-height: 0;
+	margin-right: 1.4rem;
+	padding: 0;
+	border: 0;
+	border-radius: 0;
+	background: transparent;
+	color: inherit;
+	font-size: inherit;
+	outline: none;
+	box-shadow: none;
+}
+
+.pixel-select__toggle {
+	position: absolute;
+	top: 50%;
+	right: 0.25rem;
+	display: grid;
+	place-items: center;
+	min-height: 0;
+	width: 1.75rem;
+	height: 1.75rem;
+	padding: 0;
+	transform: translateY(-50%);
+	border: 0;
+	background: transparent;
+	color: inherit;
+	cursor: pointer;
+}
+
+.pixel-select__content {
+	z-index: 60;
+	min-width: var(--bits-select-anchor-width, var(--bits-combobox-anchor-width));
+	max-height: min(20rem, var(--bits-select-content-available-height, var(--bits-combobox-content-available-height, 20rem)));
+	overflow: hidden;
+	border: 2px solid var(--pixel-border);
+	background: var(--pixel-surface-raised);
+	color: var(--pixel-text);
+	box-shadow: 0 0.4rem 1rem rgb(0 0 0 / 35%);
+}
+
+.pixel-select__viewport {
+	max-height: inherit;
+	padding: 0.25rem;
+	overflow-y: auto;
+}
+
+.pixel-select__item {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.75rem;
+	padding: 0.55rem 0.65rem;
+	font-size: 0.6rem;
+	line-height: 1.5;
+	cursor: pointer;
+	user-select: none;
+	outline: none;
+}
+
+.pixel-select__item[data-highlighted] {
+	background: var(--pixel-accent);
+	color: var(--pixel-on-accent);
+}
+
+.pixel-select__item[data-disabled] {
+	opacity: 0.5;
+	cursor: not-allowed;
+}
+
+.pixel-select__empty {
+	margin: 0;
+	padding: 0.55rem 0.65rem;
+	font-size: 0.6rem;
+	color: var(--pixel-muted);
+}
+
+.pixel-checkbox,
+.pixel-radio {
+	display: inline-grid;
+	place-items: center;
+	flex: none;
+	width: 1.1rem;
+	height: 1.1rem;
+	min-height: 0;
+	padding: 0;
+	border: 2px solid var(--pixel-border-strong);
+	background: var(--pixel-field);
+	color: var(--pixel-on-accent);
+	cursor: pointer;
+}
+
+.pixel-checkbox[data-state='checked'] {
+	border-color: var(--pixel-accent);
+	background: var(--pixel-accent);
+}
+
+.pixel-radio {
+	border-radius: 50%;
+}
+
+.pixel-radio[data-state='checked'] {
+	border-color: var(--pixel-accent);
+	box-shadow: inset 0 0 0 0.2rem var(--pixel-field);
+	background: var(--pixel-accent);
+}
+
+.pixel-hint {
+	z-index: 70;
+	max-width: 18rem;
+	padding: 0.45rem 0.6rem;
+	border: 2px solid var(--pixel-border);
+	background: var(--pixel-surface-raised);
+	color: var(--pixel-text);
+	font-size: 0.55rem;
+	line-height: 1.6;
+	overflow-wrap: anywhere;
+}
+
+.pixel-progress {
+	position: relative;
+	display: block;
+	width: 100%;
+	height: 1rem;
+	overflow: hidden;
+	border: 2px solid var(--pixel-border);
+	background: var(--pixel-field);
+}
+
+.pixel-progress__fill {
+	display: block;
+	height: 100%;
+	background: var(--pixel-accent-strong);
+	transition: width 200ms ease;
+}
+
+/* No amount to show: a block sweeps across instead. */
+.pixel-progress__fill--busy {
+	width: 30%;
+	animation: pixel-progress-sweep 1.2s linear infinite;
+}
+
+@keyframes pixel-progress-sweep {
+	from {
+		transform: translateX(-100%);
+	}
+	to {
+		transform: translateX(340%);
+	}
+}
+
+.pixel-dates {
+	display: flex;
+	align-items: center;
+	gap: 0.35rem;
+	min-height: var(--pixel-control-height);
+	padding: 0.4rem 0.5rem 0.4rem 0.75rem;
+	border: 2px solid var(--pixel-border);
+	background: var(--pixel-panel);
+	color: var(--pixel-text);
+}
+
+.pixel-dates:focus-within {
+	outline: 3px solid var(--pixel-focus);
+	outline-offset: 2px;
+}
+
+.pixel-dates__input {
+	display: flex;
+	align-items: center;
+	white-space: nowrap;
+}
+
+.pixel-dates__segment {
+	padding: 0 0.05rem;
+	border-radius: 0.15rem;
+	outline: none;
+}
+
+.pixel-dates__segment[data-segment='literal'] {
+	color: var(--pixel-muted);
+}
+
+.pixel-dates__segment[aria-valuetext='Empty'],
+.pixel-dates__segment[data-placeholder] {
+	color: var(--pixel-muted);
+}
+
+.pixel-dates__segment:focus {
+	background: var(--pixel-accent);
+	color: var(--pixel-on-accent);
+}
+
+.pixel-dates__dash {
+	color: var(--pixel-muted);
+}
+
+.pixel-dates__trigger {
+	display: grid;
+	place-items: center;
+	margin-left: auto;
+	min-height: 0;
+	width: 1.75rem;
+	height: 1.75rem;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: inherit;
+	cursor: pointer;
+}
+
+.pixel-calendar {
+	z-index: 60;
+	padding: 0.75rem;
+	border: 2px solid var(--pixel-border);
+	background: var(--pixel-surface-raised);
+	color: var(--pixel-text);
+	box-shadow: 0 0.4rem 1rem rgb(0 0 0 / 35%);
+	font-size: 0.55rem;
+}
+
+.pixel-calendar__header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5rem;
+	margin-bottom: 0.5rem;
+}
+
+.pixel-calendar__heading {
+	font-size: 0.6rem;
+}
+
+.pixel-calendar__nav {
+	min-height: 0;
+	width: 1.9rem;
+	height: 1.9rem;
+	padding: 0;
+	font-size: 0.8rem;
+	cursor: pointer;
+}
+
+.pixel-calendar__grid {
+	border-collapse: collapse;
+}
+
+.pixel-calendar__weekday {
+	padding: 0.3rem 0;
+	color: var(--pixel-muted);
+	font-weight: normal;
+}
+
+.pixel-calendar__cell {
+	padding: 0;
+	text-align: center;
+}
+
+.pixel-calendar__day {
+	display: grid;
+	place-items: center;
+	width: 2rem;
+	height: 2rem;
+	cursor: pointer;
+	outline: none;
+}
+
+.pixel-calendar__day[data-outside-month] {
+	visibility: hidden;
+}
+
+.pixel-calendar__day[data-disabled],
+.pixel-calendar__day[data-unavailable] {
+	opacity: 0.35;
+	cursor: not-allowed;
+}
+
+.pixel-calendar__day[data-today] {
+	text-decoration: underline;
+}
+
+.pixel-calendar__day[data-highlighted],
+.pixel-calendar__day[data-selected] {
+	background: var(--pixel-panel-strong);
+}
+
+.pixel-calendar__day[data-selection-start],
+.pixel-calendar__day[data-selection-end] {
+	background: var(--pixel-accent);
+	color: var(--pixel-on-accent);
+}
+
+.pixel-calendar__day:focus-visible {
+	outline: 2px solid var(--pixel-focus);
+	outline-offset: -2px;
 }
 
 /* People who ask their system for less motion get no transitions or smooth scrolling. */

@@ -91,7 +91,7 @@
 				<h2 id="download-queue-title">{t('downloads.queue.title', 'Download Queue')}</h2>
 				<div class="download-section__actions">
 					{#if pending > 0}
-						<ActionButton type="button" onclick={() => void startAll()} disabled={downloadingAll} aria-busy={downloadingAll} title={t('downloads.actions.allHint', 'Download every queued ROM, one after another')}>
+						<ActionButton type="button" onclick={() => void startAll()} disabled={downloadingAll} aria-busy={downloadingAll} hint={t('downloads.actions.allHint', 'Download every queued ROM, one after another')}>
 							{t('downloads.actions.all', 'Download all')}
 						</ActionButton>
 					{/if}
@@ -139,7 +139,7 @@
 							disabled={queued}
 							onclick={() => addToQueue(rom)}
 							aria-label={queued ? t('downloads.actions.queuedFor', '{title} is in the queue', { title: rom.title }) : t('downloads.actions.addFor', 'Add {title} to the download queue', { title: rom.title })}
-							title={queued ? undefined : t('downloads.actions.addFor', 'Add {title} to the download queue', { title: rom.title })}
+							hint={queued ? undefined : t('downloads.actions.addFor', 'Add {title} to the download queue', { title: rom.title })}
 						>{queued ? t('downloads.actions.queued', 'Queued') : t('downloads.actions.add', 'Add to queue')}</ActionButton>
 					</li>
 				{/each}

@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { Dialog } from 'bits-ui';
 	import { onMount, untrack } from 'svelte';
 	import ActionButton from '#lib/components/ActionButton.svelte';
+	import ConfirmDialog from '#lib/components/ui/ConfirmDialog.svelte';
 	import JobRow from '#lib/components/jobs/JobRow.svelte';
 	import LoadMoreSentinel from '#lib/components/LoadMoreSentinel.svelte';
 	import { cancelJob, clearFailedJobs, dismissJob, getJobsSummary, listJobs, retryFailedJobs, retryJob } from '#lib/api/client.js';
@@ -239,30 +239,17 @@
 					<ActionButton type="button" variant="secondary" disabled={bulkBusy} onclick={() => void retryAll()}>
 						{t('jobs.bulk.retryAll', 'Retry all')}
 					</ActionButton>
-					<Dialog.Root bind:open={clearOpen}>
-						<ActionButton type="button" variant="danger" aria-haspopup="dialog" disabled={bulkBusy} onclick={() => (clearOpen = true)}>
-							{t('jobs.bulk.clearAll', 'Clear all')}
-						</ActionButton>
-						<Dialog.Portal>
-							<Dialog.Overlay class="jobs-dialog-overlay" />
-							<Dialog.Content class="jobs-dialog">
-								<Dialog.Title class="jobs-dialog-title">
-									{t('jobs.bulk.clearTitle', 'Clear {count} failures?', { count: failedCount })}
-								</Dialog.Title>
-								<Dialog.Description class="jobs-dialog-description">
-									{t('jobs.bulk.clearDescription', 'They are forgotten without being retried. The uploads and discs they were about are not changed.')}
-								</Dialog.Description>
-								<div class="jobs-dialog-actions">
-									<ActionButton type="button" variant="secondary" disabled={bulkBusy} onclick={() => (clearOpen = false)}>
-										{t('common.actions.cancel', 'Cancel')}
-									</ActionButton>
-									<ActionButton type="button" variant="danger" disabled={bulkBusy} onclick={() => void clearAll()}>
-										{t('jobs.bulk.clearConfirm', 'Clear failures')}
-									</ActionButton>
-								</div>
-							</Dialog.Content>
-						</Dialog.Portal>
-					</Dialog.Root>
+					<ActionButton type="button" variant="danger" aria-haspopup="dialog" disabled={bulkBusy} onclick={() => (clearOpen = true)}>
+						{t('jobs.bulk.clearAll', 'Clear all')}
+					</ActionButton>
+					<ConfirmDialog
+						bind:open={clearOpen}
+						title={t('jobs.bulk.clearTitle', 'Clear {count} failures?', { count: failedCount })}
+						description={t('jobs.bulk.clearDescription', 'They are forgotten without being retried. The uploads and discs they were about are not changed.')}
+						confirmLabel={t('jobs.bulk.clearConfirm', 'Clear failures')}
+						busy={bulkBusy}
+						onconfirm={() => void clearAll()}
+					/>
 				</div>
 			{/if}
 			{#if message}<p class="page-state" role="status">{message}</p>{/if}
@@ -360,42 +347,8 @@
 		background: var(--pixel-panel);
 	}
 
-	:global(.jobs-dialog-overlay) {
-		position: fixed;
-		inset: 0;
-		z-index: 50;
-		background: rgb(0 0 0 / 75%);
-	}
 
-	:global(.jobs-dialog) {
-		position: fixed;
-		inset: 50% auto auto 50%;
-		transform: translate(-50%, -50%);
-		z-index: 51;
-		width: min(32rem, calc(100% - 2rem));
-		padding: 1.5rem;
-		border-radius: 0.4rem;
-		background: var(--pixel-window, var(--pixel-panel));
-		color: var(--pixel-text);
-		box-shadow: var(--pixel-window-frame, none);
-	}
 
-	:global(.jobs-dialog-title) {
-		margin: 0;
-		font-size: 0.85rem;
-		line-height: 1.6;
-	}
 
-	:global(.jobs-dialog-description) {
-		margin: 1rem 0;
-		font-size: 0.6rem;
-		line-height: 1.8;
-	}
 
-	.jobs-dialog-actions {
-		display: flex;
-		flex-wrap: wrap;
-		justify-content: flex-end;
-		gap: 0.75rem;
-	}
 </style>

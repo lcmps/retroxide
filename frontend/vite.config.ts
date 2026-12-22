@@ -57,7 +57,7 @@ export default defineConfig(({ mode }) => {
 						environment: 'jsdom',
 						include: ['src/**/*.svelte.{test,spec}.ts'],
 						// Unmounts every rendered component after each test.
-						setupFiles: ['@testing-library/svelte/vitest']
+						setupFiles: ['@testing-library/svelte/vitest', './src/lib/test/setup.ts']
 					},
 					resolve: { conditions: ['browser'] }
 				},

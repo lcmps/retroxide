@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiClientError } from '#lib/api/errors.js';
 
@@ -76,7 +76,7 @@ describe('StorageCard', () => {
 		await fireEvent.click(await screen.findByRole('button', { name: 'Move NAS up' }));
 		await waitFor(() => expect(client.updateStorageVolume).toHaveBeenCalledWith('vol_1', { position: 0 }));
 		await fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
-		await fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
+		await fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Remove' }));
 		await waitFor(() => expect(client.removeStorageVolume).toHaveBeenCalledWith('vol_1'));
 		await waitFor(() => expect(screen.queryByRole('heading', { name: 'NAS' })).toBeNull());
 	});
