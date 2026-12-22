@@ -136,41 +136,6 @@ func (repositories *Repositories) DeadLetter(ctx context.Context, job jobsdomain
 	})
 }
 
-func (repositories *Repositories) ListDeadLetter(ctx context.Context, limit int, cursor *string) (jobsdomain.DeadLetterPage, error) {
-	if limit < 1 {
-		return jobsdomain.DeadLetterPage{}, fault.Validation("limit must be greater than zero")
-	}
-	if limit > 100 {
-		limit = 100
-	}
-	query := repositories.DB.WithContext(ctx).Model(&JobDeadLetterModel{})
-	if cursor != nil {
-		cursorID, err := parseQueueID(*cursor)
-		if err != nil {
-			return jobsdomain.DeadLetterPage{}, fault.Validation("invalid dead-letter cursor")
-		}
-		query = query.Where("id > ?", cursorID)
-	}
-	var models []JobDeadLetterModel
-	if err := query.Order("id ASC").Limit(limit + 1).Find(&models).Error; err != nil {
-		return jobsdomain.DeadLetterPage{}, databaseError("listing dead-letter jobs", err)
-	}
-	page := jobsdomain.DeadLetterPage{Item: make([]jobsdomain.DeadLetterJobRecord, 0, min(len(models), limit))}
-	if len(models) > limit {
-		lastID := strconv.FormatUint(models[limit-1].ID, 10)
-		page.NextCursor = &lastID
-		models = models[:limit]
-	}
-	for _, model := range models {
-		page.Item = append(page.Item, jobsdomain.DeadLetterJobRecord{
-			ID:      strconv.FormatUint(model.ID, 10),
-			Payload: jobsdomain.Payload{Kind: model.Kind, UploadID: model.UploadID, ROMFileID: model.ROMFileID, ROMID: textOrEmpty(model.ROMID), Attempt: model.Attempt},
-			Reason:  model.Reason,
-		})
-	}
-	return page, nil
-}
-
 func (repositories *Repositories) RetryDeadLetter(ctx context.Context, deadLetterID string) (bool, error) {
 	id, err := parseQueueID(deadLetterID)
 	if err != nil {

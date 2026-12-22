@@ -49,10 +49,6 @@ func (queue *workerTestQueue) DeadLetter(context.Context, jobsdomain.Job, uint8,
 	queue.deadLettered.Add(1)
 	return nil
 }
-func (*workerTestQueue) ListDeadLetter(context.Context, int, *string) (jobsdomain.DeadLetterPage, error) {
-	return jobsdomain.DeadLetterPage{}, nil
-}
-func (*workerTestQueue) RetryDeadLetter(context.Context, string) (bool, error) { return false, nil }
 
 type workerTestIdentifier struct {
 	started chan struct{}
@@ -180,10 +176,6 @@ func (*parallelTestQueue) Reschedule(context.Context, string, uint8, time.Time) 
 func (*parallelTestQueue) DeadLetter(context.Context, jobsdomain.Job, uint8, string) error {
 	return nil
 }
-func (*parallelTestQueue) ListDeadLetter(context.Context, int, *string) (jobsdomain.DeadLetterPage, error) {
-	return jobsdomain.DeadLetterPage{}, nil
-}
-func (*parallelTestQueue) RetryDeadLetter(context.Context, string) (bool, error) { return false, nil }
 
 type parallelTestIdentifier struct {
 	active  atomic.Int32

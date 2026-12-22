@@ -111,10 +111,7 @@ func exerciseJobsOverview(t *testing.T, ctx context.Context, repositories *Repos
 	t.Helper()
 	now := time.Now().UTC().Truncate(time.Second)
 	fixture := seedJobs(t, ctx, repositories, prefix, now)
-	filter := func(kind jobsdomain.Kind) jobsdomain.KindFilter {
-		value, _ := jobsdomain.QueueFilter(kind)
-		return value
-	}
+	filter := jobsdomain.QueueFilter
 	queue := func(state jobsdomain.State, kind jobsdomain.Kind) jobsdomain.Page {
 		t.Helper()
 		page, err := repositories.ListQueueItems(ctx, state, filter(kind), now, testClaimTimeout, 50, nil)

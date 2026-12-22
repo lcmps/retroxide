@@ -93,11 +93,3 @@ func (queue *AnnouncingQueue) DeadLetter(ctx context.Context, job jobsdomain.Job
 	queue.announce(job.Payload, live.TopicROMs)
 	return err
 }
-
-func (queue *AnnouncingQueue) RetryDeadLetter(ctx context.Context, deadLetterID string) (bool, error) {
-	retried, err := queue.NotifyingQueue.RetryDeadLetter(ctx, deadLetterID)
-	if retried {
-		queue.announce(jobsdomain.Payload{})
-	}
-	return retried, err
-}

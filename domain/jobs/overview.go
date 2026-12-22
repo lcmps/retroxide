@@ -44,19 +44,19 @@ var queueKinds = map[Kind][]string{
 	KindScrape:   {KindScrapeROM, KindRescrapeROM},
 }
 
-// QueueFilter selects the queue jobs of kind. ok is false for compression, which is not queued.
-func QueueFilter(kind Kind) (filter KindFilter, ok bool) {
+// QueueFilter selects the queue jobs of kind. Compression is not queued: callers handle it first.
+func QueueFilter(kind Kind) KindFilter {
 	switch kind {
 	case KindIdentify, KindScrape:
-		return KindFilter{Kinds: queueKinds[kind]}, true
+		return KindFilter{Kinds: queueKinds[kind]}
 	case KindOther:
 		var known []string
 		for _, kinds := range queueKinds {
 			known = append(known, kinds...)
 		}
-		return KindFilter{Kinds: known, Exclude: true}, true
+		return KindFilter{Kinds: known, Exclude: true}
 	}
-	return KindFilter{}, false
+	return KindFilter{}
 }
 
 // KindOf is the kind a queue job of queueKind belongs to.
@@ -79,11 +79,9 @@ func Cancellable(queueKind string) bool {
 type Item struct {
 	// ID says where the work lives: q:<id> a queue job, dl:<id> a failed queue job, and
 	// cmp:<rom file id> a disc compression.
-	ID    string
-	Kind  Kind
-	State State
-	// QueueKind is the queue job's own kind; empty for a compression.
-	QueueKind    string
+	ID           string
+	Kind         Kind
+	State        State
 	ROMID        string
 	ROMTitle     string
 	Platform     string

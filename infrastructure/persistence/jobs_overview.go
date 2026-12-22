@@ -79,7 +79,7 @@ func (repositories *Repositories) ListQueueItems(ctx context.Context, state jobs
 	for _, model := range models {
 		item := jobsdomain.Item{
 			ID: "q:" + strconv.FormatUint(model.ID, 10), Kind: jobsdomain.KindOf(model.Kind), State: state,
-			QueueKind: model.Kind, Attempt: model.Attempt,
+			Attempt: model.Attempt,
 		}
 		if at, err := parseSQLTimestamp(model.CreatedAt); err == nil {
 			item.EnqueuedAt = &at
@@ -119,7 +119,7 @@ func (repositories *Repositories) ListDeadLetterItems(ctx context.Context, filte
 	for _, model := range models {
 		item := jobsdomain.Item{
 			ID: "dl:" + strconv.FormatUint(model.ID, 10), Kind: jobsdomain.KindOf(model.Kind), State: jobsdomain.StateFailed,
-			QueueKind: model.Kind, Attempt: model.Attempt, Reason: model.Reason,
+			Attempt: model.Attempt, Reason: model.Reason,
 		}
 		if at, err := parseSQLTimestamp(model.DeadLetteredAt); err == nil {
 			item.FailedAt = &at
@@ -439,7 +439,7 @@ func (repositories *Repositories) CancelQueuedJob(ctx context.Context, id string
 	if err != nil {
 		return false, fault.Validation("invalid job id")
 	}
-	filter, _ := jobsdomain.QueueFilter(jobsdomain.KindScrape)
+	filter := jobsdomain.QueueFilter(jobsdomain.KindScrape)
 	query := whereClaim(repositories.DB.WithContext(ctx).Where("id = ?", numeric).Where("kind IN ?", filter.Kinds), false, now, claimTimeout)
 	result := query.Delete(&JobQueueModel{})
 	if result.Error != nil {
