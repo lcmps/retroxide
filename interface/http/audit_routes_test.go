@@ -91,7 +91,21 @@ func TestAuditListReadsFiltersAndPages(t *testing.T) {
 	if !store.filter.From.Equal(time.Date(2026, 12, 1, 13, 30, 0, 0, time.UTC)) {
 		t.Fatalf("RFC 3339 from = %v", store.filter.From)
 	}
-	for _, query := range []string{"from=yesterday", "to=2026-13-01", "limit=0", "limit=many"} {
+	// Plain days are the reader's days when a time zone is named; "to" still covers the whole
+	// day, across a daylight saving change too.
+	sendAs(router, "admin", http.MethodGet, "/api/v1/audit?from=2026-12-01&to=2026-12-21&tz=America/Sao_Paulo", "")
+	if !store.filter.From.Equal(time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)) || !store.filter.To.Equal(time.Date(2026, 12, 22, 3, 0, 0, 0, time.UTC)) {
+		t.Fatalf("São Paulo range = %v to %v", store.filter.From, store.filter.To)
+	}
+	sendAs(router, "admin", http.MethodGet, "/api/v1/audit?to=2026-03-07&tz=America/New_York", "")
+	if !store.filter.To.Equal(time.Date(2026, 3, 8, 5, 0, 0, 0, time.UTC)) {
+		t.Fatalf("New York to = %v", store.filter.To)
+	}
+	sendAs(router, "admin", http.MethodGet, "/api/v1/audit?to=2026-03-08&tz=America/New_York", "")
+	if !store.filter.To.Equal(time.Date(2026, 3, 9, 4, 0, 0, 0, time.UTC)) {
+		t.Fatalf("New York to after the change = %v", store.filter.To)
+	}
+	for _, query := range []string{"from=yesterday", "to=2026-13-01", "limit=0", "limit=many", "from=2026-12-01&tz=Mars/Olympus", "tz=Local"} {
 		if response := sendAs(router, "admin", http.MethodGet, "/api/v1/audit?"+query, ""); response.Code != http.StatusBadRequest {
 			t.Errorf("?%s = %d, want 400", query, response.Code)
 		}

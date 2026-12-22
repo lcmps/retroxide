@@ -83,6 +83,10 @@ function auditParams(filters: AuditFilters): URLSearchParams {
       params.set(key, value);
     }
   }
+  // The days are the reader's: the server reads them in the browser's time zone.
+  if (params.has('from') || params.has('to')) {
+    params.set('tz', Intl.DateTimeFormat().resolvedOptions().timeZone);
+  }
   return params;
 }
 

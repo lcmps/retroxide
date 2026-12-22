@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	// The runtime image carries no zone files, so the audit filter's time zones come with the binary.
+	_ "time/tzdata"
 
 	"github.com/gin-gonic/gin"
 
@@ -128,13 +130,23 @@ func neutralizeFormula(cell string) string {
 }
 
 // auditFilterFromQuery reads the filter from the query string. Dates are RFC 3339 times or
-// plain days (YYYY-MM-DD, in UTC); a plain "to" day includes that whole day.
+// plain days (YYYY-MM-DD); a plain "to" day includes that whole day. Plain days are read in
+// the IANA time zone named by "tz", such as America/Sao_Paulo, or in UTC without one, so a
+// day means the reader's day and not the server's.
 func auditFilterFromQuery(c *gin.Context) (auditdomain.Filter, error) {
 	filter := auditdomain.Filter{
 		ActorID:    strings.TrimSpace(c.Query("actor")),
 		Action:     strings.TrimSpace(c.Query("action")),
 		TargetType: strings.TrimSpace(c.Query("target_type")),
 		TargetID:   strings.TrimSpace(c.Query("target_id")),
+	}
+	zone := time.UTC
+	if name := strings.TrimSpace(c.Query("tz")); name != "" {
+		loaded, err := time.LoadLocation(name)
+		if err != nil || name == "Local" {
+			return auditdomain.Filter{}, fault.Validation("tz must be an IANA time zone, such as America/Sao_Paulo")
+		}
+		zone = loaded
 	}
 	for _, bound := range []struct {
 		name   string
@@ -147,7 +159,7 @@ func auditFilterFromQuery(c *gin.Context) (auditdomain.Filter, error) {
 		}
 		at, err := time.Parse(time.RFC3339, raw)
 		if err != nil {
-			day, dayErr := time.ParseInLocation(time.DateOnly, raw, time.UTC)
+			day, dayErr := time.ParseInLocation(time.DateOnly, raw, zone)
 			if dayErr != nil {
 				return auditdomain.Filter{}, fault.Validation(bound.name + " must be a date (YYYY-MM-DD) or an RFC 3339 time")
 			}
