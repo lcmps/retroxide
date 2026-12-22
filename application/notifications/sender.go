@@ -13,8 +13,8 @@ import (
 	"strings"
 	"sync"
 	"time"
-	"unicode/utf8"
 
+	"github.com/lcmps/retroxide/application/utf8cut"
 	notificationsdomain "github.com/lcmps/retroxide/domain/notifications"
 )
 
@@ -306,13 +306,5 @@ func scrub(err error, secrets notificationsdomain.Secrets) string {
 
 // firstBytes cuts text to limit bytes without splitting a character, and makes it valid UTF-8.
 func firstBytes(text string, limit int) string {
-	text = strings.ToValidUTF8(text, "�")
-	if len(text) <= limit {
-		return text
-	}
-	cut := limit
-	for cut > 0 && !utf8.RuneStart(text[cut]) {
-		cut--
-	}
-	return text[:cut]
+	return utf8cut.Bytes(strings.ToValidUTF8(text, "�"), limit)
 }

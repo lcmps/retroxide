@@ -2,9 +2,9 @@ package jobs
 
 import (
 	"context"
-	"unicode/utf8"
 
 	"github.com/lcmps/retroxide/application/audit"
+	"github.com/lcmps/retroxide/application/utf8cut"
 	auditdomain "github.com/lcmps/retroxide/domain/audit"
 	jobsdomain "github.com/lcmps/retroxide/domain/jobs"
 )
@@ -28,7 +28,7 @@ func RecordFailures(recorder audit.Recorder, subjects JobSubjects) func(context.
 		}
 		details := map[string]any{
 			"kind": string(jobsdomain.KindOf(job.Payload.Kind)), "queue_kind": job.Payload.Kind,
-			"attempts": attempts, "reason": truncateUTF8(reason, maxFailureReasonBytes),
+			"attempts": attempts, "reason": utf8cut.Bytes(reason, maxFailureReasonBytes),
 		}
 		if job.Payload.UploadID != "" {
 			details["upload_id"] = job.Payload.UploadID
@@ -42,15 +42,4 @@ func RecordFailures(recorder audit.Recorder, subjects JobSubjects) func(context.
 			TargetType: targetType, TargetID: targetID, TargetName: name, Details: details,
 		})
 	}
-}
-
-func truncateUTF8(text string, limit int) string {
-	if len(text) <= limit {
-		return text
-	}
-	cut := limit
-	for cut > 0 && !utf8.RuneStart(text[cut]) {
-		cut--
-	}
-	return text[:cut]
 }

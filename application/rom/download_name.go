@@ -5,8 +5,8 @@ import (
 	"path"
 	"strings"
 	"unicode"
-	"unicode/utf8"
 
+	"github.com/lcmps/retroxide/application/utf8cut"
 	romdomain "github.com/lcmps/retroxide/domain/rom"
 )
 
@@ -112,11 +112,7 @@ func sanitizeFilename(name string) string {
 	}, name)
 	cleaned = strings.Trim(strings.Join(strings.Fields(cleaned), " "), ". ")
 	if len(cleaned) > maxDownloadNameBytes {
-		cut := maxDownloadNameBytes
-		for cut > 0 && !utf8.RuneStart(cleaned[cut]) {
-			cut--
-		}
-		cleaned = strings.TrimRight(cleaned[:cut], ". ")
+		cleaned = strings.TrimRight(utf8cut.Bytes(cleaned, maxDownloadNameBytes), ". ")
 	}
 	return cleaned
 }

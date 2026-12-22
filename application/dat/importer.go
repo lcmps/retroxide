@@ -8,10 +8,10 @@ import (
 	"slices"
 	"strconv"
 	"sync"
-	"unicode/utf8"
 
 	"github.com/lcmps/retroxide/application/audit"
 	"github.com/lcmps/retroxide/application/live"
+	"github.com/lcmps/retroxide/application/utf8cut"
 	auditdomain "github.com/lcmps/retroxide/domain/audit"
 	datdomain "github.com/lcmps/retroxide/domain/dat"
 )
@@ -316,13 +316,13 @@ func (importer *Importer) importFile(ctx context.Context, file File, path string
 			// The server is stopping: the next start marks the import failed.
 			return err
 		}
-		reason := cut(err.Error(), maxFailureReason)
+		reason := utf8cut.Bytes(err.Error(), maxFailureReason)
 		if failErr := importer.repository.FailDATFile(ctx, file.ID, reason); failErr != nil {
 			importer.logger.WarnContext(ctx, "could not mark a DAT failed", "dat_file_id", file.ID, "error", failErr)
 		}
 		importer.logger.WarnContext(ctx, "could not import a DAT", "platform", file.Platform, "source", file.Source, "error", err)
 		importer.record(ctx, file, auditdomain.ActionDATImportFailed, map[string]any{
-			"platform": file.Platform, "source": string(file.Source), "reason": cut(err.Error(), maxEventReason),
+			"platform": file.Platform, "source": string(file.Source), "reason": utf8cut.Bytes(err.Error(), maxEventReason),
 		})
 		return err
 	}
@@ -388,8 +388,8 @@ func (importer *Importer) load(ctx context.Context, file *File, path string) err
 	if err := flush(); err != nil {
 		return err
 	}
-	file.Name = cut(firstNonEmpty(header.Name, header.Description, file.Name), maxNameLength)
-	file.Version = cut(header.Version, maxNameLength)
+	file.Name = utf8cut.Bytes(firstNonEmpty(header.Name, header.Description, file.Name), maxNameLength)
+	file.Version = utf8cut.Bytes(header.Version, maxNameLength)
 	if file.Source == datdomain.SourceUpload {
 		file.Kind = datdomain.KindOf(header)
 	}
@@ -414,18 +414,6 @@ func firstNonEmpty(values ...string) string {
 		}
 	}
 	return ""
-}
-
-// cut shortens text to limit bytes without splitting a character.
-func cut(text string, limit int) string {
-	if len(text) <= limit {
-		return text
-	}
-	text = text[:limit]
-	for !utf8.ValidString(text) {
-		text = text[:len(text)-1]
-	}
-	return text
 }
 
 var errEnough = errors.New("enough of the DAT was read")

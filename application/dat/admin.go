@@ -9,6 +9,7 @@ import (
 
 	"github.com/lcmps/retroxide/application/audit"
 	"github.com/lcmps/retroxide/application/fault"
+	"github.com/lcmps/retroxide/application/utf8cut"
 	auditdomain "github.com/lcmps/retroxide/domain/audit"
 	datdomain "github.com/lcmps/retroxide/domain/dat"
 	"github.com/lcmps/retroxide/domain/identity"
@@ -143,7 +144,7 @@ func (admin *Admin) Upload(ctx context.Context, requester identity.Requester, co
 	}()
 	header, err := admin.files.Read(ctx, temporary, func(datdomain.Game, []datdomain.Entry) error { return errEnough })
 	if err != nil && !errors.Is(err, errEnough) {
-		return FileDTO{}, fault.Validation("the file is not a DAT that can be read: " + cut(err.Error(), maxEventReason))
+		return FileDTO{}, fault.Validation("the file is not a DAT that can be read: " + utf8cut.Bytes(err.Error(), maxEventReason))
 	}
 	if platform == "" {
 		if platform = admin.files.GuessPlatform(header.Name); platform == "" {
@@ -157,14 +158,14 @@ func (admin *Admin) Upload(ctx context.Context, requester identity.Requester, co
 	kind := datdomain.KindOf(header)
 	file, err := admin.repository.CreateDATFile(ctx, File{
 		Platform: platform, Source: datdomain.SourceUpload, Kind: kind,
-		Name: cut(firstNonEmpty(header.Name, header.Description, platform), maxNameLength), Version: cut(header.Version, maxNameLength),
+		Name: utf8cut.Bytes(firstNonEmpty(header.Name, header.Description, platform), maxNameLength), Version: utf8cut.Bytes(header.Version, maxNameLength),
 		SHA256: digest, Tracks: tracksFor(datdomain.SourceUpload, kind), CreatedBy: requester.UserID,
 	})
 	if err != nil {
 		return FileDTO{}, err
 	}
 	if _, err := admin.files.Keep(temporary, file.ID); err != nil {
-		_ = admin.repository.FailDATFile(ctx, file.ID, cut(err.Error(), maxFailureReason))
+		_ = admin.repository.FailDATFile(ctx, file.ID, utf8cut.Bytes(err.Error(), maxFailureReason))
 		return FileDTO{}, err
 	}
 	kept = true

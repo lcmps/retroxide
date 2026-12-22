@@ -4,19 +4,18 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/lcmps/retroxide/application/live"
 	"io"
 	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
-	"unicode/utf8"
-
-	auditdomain "github.com/lcmps/retroxide/domain/audit"
-	jobsdomain "github.com/lcmps/retroxide/domain/jobs"
 
 	"github.com/lcmps/retroxide/application/fault"
+	"github.com/lcmps/retroxide/application/live"
+	"github.com/lcmps/retroxide/application/utf8cut"
+	auditdomain "github.com/lcmps/retroxide/domain/audit"
+	jobsdomain "github.com/lcmps/retroxide/domain/jobs"
 	romdomain "github.com/lcmps/retroxide/domain/rom"
 )
 
@@ -34,7 +33,7 @@ func (service *Service) recordCompression(ctx context.Context, before romdomain.
 	details := map[string]any{"rom_file_id": before.ID}
 	if err != nil {
 		event.Action = auditdomain.ActionDiscCompressionFailed
-		details["reason"] = truncateReason(err.Error(), 300)
+		details["reason"] = utf8cut.Bytes(err.Error(), 300)
 	} else {
 		event.Action = auditdomain.ActionDiscCompressed
 		details["bytes_before"] = before.Size
@@ -472,19 +471,7 @@ const maxFailureReason = 1000
 
 // failureReason is err's message, cut to maxFailureReason bytes without splitting a character.
 func failureReason(err error) string {
-	return truncateReason(err.Error(), maxFailureReason)
-}
-
-// truncateReason cuts reason to limit bytes without splitting a character.
-func truncateReason(reason string, limit int) string {
-	if len(reason) <= limit {
-		return reason
-	}
-	cut := limit
-	for cut > 0 && !utf8.RuneStart(reason[cut]) {
-		cut--
-	}
-	return reason[:cut]
+	return utf8cut.Bytes(err.Error(), maxFailureReason)
 }
 
 // RequestCompressionByID asks for the file romFileID to be compressed, as RequestCompression.
