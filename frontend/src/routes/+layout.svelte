@@ -9,9 +9,14 @@
 	import AppShell from '#lib/components/AppShell.svelte';
 	import { hasStoredSession } from '#lib/api/client.js';
 	import { bootstrapSession } from '#lib/session/bootstrap.svelte.js';
-	import '@fontsource/press-start-2p';
-	import '@fontsource/ubuntu/400.css';
-	import '@fontsource/ubuntu/700.css';
+	// Latin and Latin Extended only: they cover the interface's languages and most game titles,
+	// and anything else falls back to the system font.
+	import '@fontsource/press-start-2p/latin-400.css';
+	import '@fontsource/press-start-2p/latin-ext-400.css';
+	import '@fontsource/ubuntu/latin-400.css';
+	import '@fontsource/ubuntu/latin-ext-400.css';
+	import '@fontsource/ubuntu/latin-700.css';
+	import '@fontsource/ubuntu/latin-ext-700.css';
 	import { applyCachedAppearance, loadShownFont } from '#lib/appearance.js';
 	import { i18n } from '#lib/i18n/store.svelte.js';
 	import '#lib/styles/layout.css';
