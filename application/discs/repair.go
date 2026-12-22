@@ -77,5 +77,9 @@ func (service *Service) repairCHD(ctx context.Context, romFile romdomain.ROMFile
 	if err != nil {
 		return err
 	}
-	return service.repository.ReplaceROMFileContent(context.WithoutCancel(ctx), romFile.ID, hash, uint64(info.Size()), key, romFile.Format)
+	if err := service.repository.ReplaceROMFileContent(context.WithoutCancel(ctx), romFile.ID, hash, uint64(info.Size()), key, romFile.Format); err != nil {
+		return err
+	}
+	service.release(ctx, romFile.StoragePath)
+	return nil
 }
