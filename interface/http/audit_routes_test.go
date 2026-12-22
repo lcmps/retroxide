@@ -138,6 +138,25 @@ func TestAuditExportWritesSafeCSV(t *testing.T) {
 	}
 }
 
+func TestAuditExportIsNamedByTheReadersDay(t *testing.T) {
+	router, _ := newAuditRouter(t, auditdomain.Event{ID: 1, At: time.Now(), ActorKind: auditdomain.ActorSystem, Action: auditdomain.ActionROMUpdated})
+	// Fourteen hours ahead of UTC, the reader's day is often not the server's.
+	zone, err := time.LoadLocation("Pacific/Kiritimati")
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := time.Now().In(zone).Format(time.DateOnly)
+	response := sendAs(router, "admin", http.MethodGet, "/api/v1/audit/export.csv?tz=Pacific/Kiritimati", "")
+	after := time.Now().In(zone).Format(time.DateOnly)
+	disposition := response.Header().Get("Content-Disposition")
+	if !strings.Contains(disposition, "retroxide-audit-"+before+".csv") && !strings.Contains(disposition, "retroxide-audit-"+after+".csv") {
+		t.Fatalf("Content-Disposition = %q, want the day %s", disposition, after)
+	}
+	if response := sendAs(router, "admin", http.MethodGet, "/api/v1/audit/export.csv?tz=Mars/Olympus", ""); response.Code != http.StatusBadRequest {
+		t.Fatalf("unknown zone = %d, want 400", response.Code)
+	}
+}
+
 func TestAuditExportOfNothingStillHasAHeader(t *testing.T) {
 	router, _ := newAuditRouter(t)
 	response := sendAs(router, "admin", http.MethodGet, "/api/v1/audit/export.csv", "")

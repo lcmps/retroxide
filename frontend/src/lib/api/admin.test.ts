@@ -17,7 +17,7 @@ describe('audit filters', () => {
 	});
 	afterEach(() => vi.unstubAllGlobals());
 
-	it('sends the browser time zone with dates, so the server reads them as the reader’s days', async () => {
+	it('sends the browser time zone, so the server reads days and names exports as the reader’s', async () => {
 		const fetchMock = vi.fn<typeof fetch>(async () => new Response(JSON.stringify({ items: [], next_cursor: null }), { headers: { 'Content-Type': 'application/json' } }));
 		vi.stubGlobal('fetch', fetchMock);
 		const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -26,6 +26,6 @@ describe('audit filters', () => {
 		expect(lastQuery(fetchMock).get('tz')).toBe(zone);
 
 		await listAuditEvents({ action: 'rom.' });
-		expect(lastQuery(fetchMock).has('tz')).toBe(false);
+		expect(lastQuery(fetchMock).get('tz')).toBe(zone);
 	});
 });

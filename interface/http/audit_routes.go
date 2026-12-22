@@ -64,13 +64,15 @@ func (handler auditHandler) export(c *gin.Context) {
 		writeError(c, err)
 		return
 	}
+	// The file is named by the reader's day, like the dates it was filtered by.
+	zone, _ := readerZone(c)
 	writer := csv.NewWriter(c.Writer)
 	started := false
 	begin := func() error {
 		started = true
 		header := c.Writer.Header()
 		header.Set("Content-Type", "text/csv; charset=utf-8")
-		header.Set("Content-Disposition", `attachment; filename="retroxide-audit-`+time.Now().UTC().Format("2006-01-02")+`.csv"`)
+		header.Set("Content-Disposition", `attachment; filename="retroxide-audit-`+time.Now().In(zone).Format("2006-01-02")+`.csv"`)
 		header.Set("Cache-Control", "no-store")
 		c.Status(http.StatusOK)
 		return writer.Write(auditCSVColumns)
@@ -129,6 +131,19 @@ func neutralizeFormula(cell string) string {
 	return cell
 }
 
+// readerZone is the IANA time zone named by "tz", such as America/Sao_Paulo, or UTC without one.
+func readerZone(c *gin.Context) (*time.Location, error) {
+	name := strings.TrimSpace(c.Query("tz"))
+	if name == "" {
+		return time.UTC, nil
+	}
+	zone, err := time.LoadLocation(name)
+	if err != nil || name == "Local" {
+		return nil, fault.Validation("tz must be an IANA time zone, such as America/Sao_Paulo")
+	}
+	return zone, nil
+}
+
 // auditFilterFromQuery reads the filter from the query string. Dates are RFC 3339 times or
 // plain days (YYYY-MM-DD); a plain "to" day includes that whole day. Plain days are read in
 // the IANA time zone named by "tz", such as America/Sao_Paulo, or in UTC without one, so a
@@ -140,13 +155,9 @@ func auditFilterFromQuery(c *gin.Context) (auditdomain.Filter, error) {
 		TargetType: strings.TrimSpace(c.Query("target_type")),
 		TargetID:   strings.TrimSpace(c.Query("target_id")),
 	}
-	zone := time.UTC
-	if name := strings.TrimSpace(c.Query("tz")); name != "" {
-		loaded, err := time.LoadLocation(name)
-		if err != nil || name == "Local" {
-			return auditdomain.Filter{}, fault.Validation("tz must be an IANA time zone, such as America/Sao_Paulo")
-		}
-		zone = loaded
+	zone, err := readerZone(c)
+	if err != nil {
+		return auditdomain.Filter{}, err
 	}
 	for _, bound := range []struct {
 		name   string
