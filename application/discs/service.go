@@ -81,9 +81,24 @@ type Images interface {
 	// Check compares the content of the CHD in content, of any kind, with the hashes stored in
 	// it; "" when the content is not a CHD.
 	Check(ctx context.Context, content io.ReaderAt, size int64) (romdomain.CHDCheck, error)
+	// Scan reads a CHD once for what Check, Inspect and InspectDVD tell of it. A file that is no
+	// CHD gives the zero DiscScan.
+	Scan(ctx context.Context, content io.ReaderAt, size int64, base string) (DiscScan, error)
 	// WriteRepaired writes the CHD in content with the hashes stored in it corrected to those
 	// of its content, which has to be readable whole.
 	WriteRepaired(ctx context.Context, content io.ReaderAt, size int64, out io.Writer) error
+}
+
+// DiscScan is what reading a CHD once tells of it.
+type DiscScan struct {
+	// Check is as Images.Check returns it.
+	Check romdomain.CHDCheck
+	// Format is FormatCHD for a CD or GD-ROM, with its tracks, FormatDVD for a DVD, with its
+	// ISO image as its one track, and "" for anything else, a CHD that cannot be read included.
+	Format romdomain.FileFormat
+	Tracks []romdomain.DiscTrack
+	// ReadErr says why a CD or DVD CHD could not be read.
+	ReadErr error
 }
 
 // AddFile adds a file of size bytes, written by write, to an archive.
