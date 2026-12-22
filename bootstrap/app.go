@@ -52,10 +52,6 @@ func newApp(application *factory.Application) *App {
 	}
 }
 
-func (app *App) Router() http.Handler {
-	return app.router
-}
-
 func (app *App) Run(ctx context.Context) error {
 	listener, err := listen(app.config.Host, app.config.Port)
 	if err != nil {

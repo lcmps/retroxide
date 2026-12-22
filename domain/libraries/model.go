@@ -5,8 +5,3 @@ type Library struct {
 	UserID string
 	Name   string
 }
-
-type LibraryItem struct {
-	LibraryID string
-	ROMID     string
-}

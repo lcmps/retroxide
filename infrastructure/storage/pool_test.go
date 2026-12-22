@@ -244,7 +244,7 @@ func TestPlacement(t *testing.T) {
 	t.Run("room for new files", func(t *testing.T) {
 		fixture := newPoolFixture(t, full, 0)
 		room, ok := fixture.pool.RoomForNewFiles()
-		_, free, _ := DiskSpace(fixture.diskRoot)
+		_, free, _ := diskSpace(fixture.diskRoot)
 		// Free space moves as other processes write, so allow some slack; counting the main
 		// volume too would double it.
 		if diff := room - free; !ok || room <= 0 || diff > 64<<20 || diff < -(64<<20) {

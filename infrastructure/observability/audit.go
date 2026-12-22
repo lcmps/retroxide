@@ -25,13 +25,13 @@ func NewAuditLogger(logger *slog.Logger) *AuditLogger {
 }
 
 // WithRecorder passes upload events on to recorder as well.
-func (logger *AuditLogger) WithRecorder(recorder audit.Recorder) *AuditLogger {
-	logger.recorder = audit.OrNop(recorder)
-	return logger
+func (auditLogger *AuditLogger) WithRecorder(recorder audit.Recorder) *AuditLogger {
+	auditLogger.recorder = audit.OrNop(recorder)
+	return auditLogger
 }
 
-func (audit *AuditLogger) UploadAccepted(ctx context.Context, uploadID, romFileID, sha256 string, sizeBytes uint64) {
-	audit.logger.InfoContext(ctx, "audit event",
+func (auditLogger *AuditLogger) UploadAccepted(ctx context.Context, uploadID, romFileID, sha256 string, sizeBytes uint64) {
+	auditLogger.logger.InfoContext(ctx, "audit event",
 		"event", "audit",
 		"action", "upload_accepted",
 		"upload_id", uploadID,
@@ -39,7 +39,7 @@ func (audit *AuditLogger) UploadAccepted(ctx context.Context, uploadID, romFileI
 		"sha256_prefix", sha256Prefix(sha256),
 		"size_bytes", sizeBytes,
 	)
-	audit.recorder.Record(ctx, auditdomain.Event{
+	auditLogger.recorder.Record(ctx, auditdomain.Event{
 		Action:     auditdomain.ActionUploadAccepted,
 		TargetType: auditdomain.TargetROMFile,
 		TargetID:   romFileID,
@@ -47,14 +47,14 @@ func (audit *AuditLogger) UploadAccepted(ctx context.Context, uploadID, romFileI
 	})
 }
 
-func (audit *AuditLogger) DuplicateUpload(ctx context.Context, romFileID, sha256 string) {
-	audit.logger.InfoContext(ctx, "audit event",
+func (auditLogger *AuditLogger) DuplicateUpload(ctx context.Context, romFileID, sha256 string) {
+	auditLogger.logger.InfoContext(ctx, "audit event",
 		"event", "audit",
 		"action", "upload_rejected_duplicate_hash",
 		"rom_file_id", romFileID,
 		"sha256_prefix", sha256Prefix(sha256),
 	)
-	audit.recorder.Record(ctx, auditdomain.Event{
+	auditLogger.recorder.Record(ctx, auditdomain.Event{
 		Action:     auditdomain.ActionUploadDuplicate,
 		TargetType: auditdomain.TargetROMFile,
 		TargetID:   romFileID,
@@ -62,8 +62,8 @@ func (audit *AuditLogger) DuplicateUpload(ctx context.Context, romFileID, sha256
 	})
 }
 
-func (audit *AuditLogger) DownloadServed(ctx context.Context, romID, romFileID, sha256 string, sizeBytes uint64) {
-	audit.logger.InfoContext(ctx, "audit event",
+func (auditLogger *AuditLogger) DownloadServed(ctx context.Context, romID, romFileID, sha256 string, sizeBytes uint64) {
+	auditLogger.logger.InfoContext(ctx, "audit event",
 		"event", "audit",
 		"action", "download_served",
 		"rom_id", romID,

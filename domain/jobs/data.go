@@ -14,11 +14,6 @@ type Job struct {
 	Payload Payload
 }
 
-type DeadLetterJob struct {
-	Payload Payload
-	Reason  string
-}
-
 type DeadLetterJobRecord struct {
 	ID      string
 	Payload Payload

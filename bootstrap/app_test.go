@@ -66,7 +66,7 @@ func TestBuildCreatesSQLiteSchemaAndHealthRouter(t *testing.T) {
 	}()
 	request := httptest.NewRequest(http.MethodGet, "/health", nil)
 	response := httptest.NewRecorder()
-	app.Router().ServeHTTP(response, request)
+	app.router.ServeHTTP(response, request)
 	if response.Code != http.StatusOK || response.Body.String() != "ok" {
 		t.Fatalf("health = %d %q", response.Code, response.Body.String())
 	}
@@ -75,7 +75,7 @@ func TestBuildCreatesSQLiteSchemaAndHealthRouter(t *testing.T) {
 	loginRequest := httptest.NewRequest(http.MethodPost, "/api/v1/session", loginBody)
 	loginRequest.Header.Set("Content-Type", "application/json")
 	loginResponse := httptest.NewRecorder()
-	app.Router().ServeHTTP(loginResponse, loginRequest)
+	app.router.ServeHTTP(loginResponse, loginRequest)
 	if loginResponse.Code != http.StatusOK {
 		t.Fatalf("login = %d %s", loginResponse.Code, loginResponse.Body.String())
 	}
@@ -90,7 +90,7 @@ func TestBuildCreatesSQLiteSchemaAndHealthRouter(t *testing.T) {
 	listRequest := httptest.NewRequest(http.MethodGet, "/api/v1/rom", nil)
 	listRequest.Header.Set("Authorization", "Bearer "+session.AccessToken)
 	listResponse := httptest.NewRecorder()
-	app.Router().ServeHTTP(listResponse, listRequest)
+	app.router.ServeHTTP(listResponse, listRequest)
 	if listResponse.Code != http.StatusOK || !strings.Contains(listResponse.Body.String(), `"item":[]`) {
 		t.Fatalf("ROM list = %d %s", listResponse.Code, listResponse.Body.String())
 	}
@@ -111,7 +111,7 @@ func TestBuildCreatesSQLiteSchemaAndHealthRouter(t *testing.T) {
 	uploadRequest.Header.Set("Content-Type", multipartWriter.FormDataContentType())
 	uploadRequest.Header.Set("Authorization", "Bearer "+session.AccessToken)
 	uploadResponse := httptest.NewRecorder()
-	app.Router().ServeHTTP(uploadResponse, uploadRequest)
+	app.router.ServeHTTP(uploadResponse, uploadRequest)
 	if uploadResponse.Code != http.StatusAccepted {
 		t.Fatalf("upload = %d %s", uploadResponse.Code, uploadResponse.Body.String())
 	}
@@ -124,7 +124,7 @@ func TestBuildCreatesSQLiteSchemaAndHealthRouter(t *testing.T) {
 		statusRequest := httptest.NewRequest(http.MethodGet, "/api/v1/upload/"+accepted.UploadID, nil)
 		statusRequest.Header.Set("Authorization", "Bearer "+session.AccessToken)
 		statusResponse := httptest.NewRecorder()
-		app.Router().ServeHTTP(statusResponse, statusRequest)
+		app.router.ServeHTTP(statusResponse, statusRequest)
 		if statusResponse.Code != http.StatusOK {
 			t.Fatalf("upload status = %d %s", statusResponse.Code, statusResponse.Body.String())
 		}
@@ -142,7 +142,7 @@ func TestBuildCreatesSQLiteSchemaAndHealthRouter(t *testing.T) {
 	completedListRequest := httptest.NewRequest(http.MethodGet, "/api/v1/rom", nil)
 	completedListRequest.Header.Set("Authorization", "Bearer "+session.AccessToken)
 	completedListResponse := httptest.NewRecorder()
-	app.Router().ServeHTTP(completedListResponse, completedListRequest)
+	app.router.ServeHTTP(completedListResponse, completedListRequest)
 	if completedListResponse.Code != http.StatusOK || !strings.Contains(completedListResponse.Body.String(), "Super Mario World") {
 		t.Fatalf("identified ROM list = %d %s", completedListResponse.Code, completedListResponse.Body.String())
 	}
