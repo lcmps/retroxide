@@ -1,5 +1,5 @@
 import type { JobItem, JobKind, JobState, JobsSummary } from '#lib/api/types.js';
-import { JOB_KINDS, JOB_STATES } from '#lib/api/schemas.js';
+import { JobKindValues, JobStateValues } from '#lib/api/generated.js';
 
 type Translate = (key: string, fallback: string, values?: Record<string, string | number>) => string;
 
@@ -16,18 +16,18 @@ export function kindLabel(kind: JobKind, t: Translate): string {
 
 /** Reads the state from the URL, defaulting to queued. */
 export function stateFromParam(value: string | null): JobState {
-	return (JOB_STATES as readonly (string | null)[]).includes(value) ? (value as JobState) : 'queued';
+	return (JobStateValues as readonly (string | null)[]).includes(value) ? (value as JobState) : 'queued';
 }
 
 /** Reads the kind from the URL; without one, the first kind with work in state, else identify. */
 export function kindFromParam(value: string | null, state: JobState, summary: JobsSummary | null): JobKind {
-	if ((JOB_KINDS as readonly (string | null)[]).includes(value)) return value as JobKind;
-	return JOB_KINDS.find((kind) => (summary?.[state][kind] ?? 0) > 0) ?? 'identify';
+	if ((JobKindValues as readonly (string | null)[]).includes(value)) return value as JobKind;
+	return JobKindValues.find((kind) => (summary?.[state][kind] ?? 0) > 0) ?? 'identify';
 }
 
 /** Adds up a state's counts across kinds. */
 export function stateTotal(summary: JobsSummary | null, state: JobState): number {
-	return summary ? JOB_KINDS.reduce((total, kind) => total + summary[state][kind], 0) : 0;
+	return summary ? JobKindValues.reduce((total, kind) => total + summary[state][kind], 0) : 0;
 }
 
 export type JobActions = {

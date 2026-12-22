@@ -7,9 +7,6 @@ import type {
   LoginRequest,
   SessionResponse
 } from './types';
-import {
-  parseSessionResponse
-} from './schemas';
 import { persistStoredSession, clearStoredSession, hasStoredSession, requestJson, requestNoContent } from './http';
 
 export function getProfile(): Promise<Profile> {
@@ -44,13 +41,13 @@ export function getAppearance(): Promise<Appearance> {
 }
 
 export function createSession(payload: LoginRequest): Promise<SessionResponse> {
-  return requestJson<unknown>('/session', {
+  return requestJson<SessionResponse>('/session', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json'
     },
     body: JSON.stringify(payload)
-  }).then(parseSessionResponse);
+  });
 }
 
 export async function logoutSession(): Promise<void> {

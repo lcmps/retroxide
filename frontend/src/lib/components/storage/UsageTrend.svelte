@@ -78,7 +78,7 @@
 				{/if}
 			</svg>
 			{#if point && hovered !== null}
-				<div class="tooltip" style:left={`${x(hovered)}px`} class:tooltip--left={x(hovered) > width / 2} role="status">
+				<div style:left={`${x(hovered)}px`} class={['tooltip', { 'tooltip--left': x(hovered) > width / 2 }]} role="status">
 					<strong>{formatDay(point.day)}</strong>
 					<span>{t('storage.trend.used', 'Used')}: {formatBytes(point.used, i18n.locale)}</span>
 					<span>{t('storage.trend.total', 'Total size')}: {formatBytes(point.total, i18n.locale)}</span>

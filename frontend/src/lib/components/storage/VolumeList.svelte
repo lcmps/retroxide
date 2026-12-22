@@ -1,5 +1,6 @@
 <script lang="ts">
 	import ActionButton from '#lib/components/ActionButton.svelte';
+	import ConfirmDialog from '#lib/components/ui/ConfirmDialog.svelte';
 	import type { StorageVolume } from '#lib/api/types.js';
 	import { formatBytes } from '#lib/helpers/format.js';
 	import { useTranslate } from '#lib/i18n/helpers.js';
@@ -21,8 +22,9 @@
 	let { volumes, busy, onedit, onmove, ondrain, onundrain, onremove }: Props = $props();
 
 	const t = useTranslate(i18n);
-	let confirming = $state<string | null>(null);
-	let draining = $state<string | null>(null);
+	/** The volume asking to confirm its removal, or its emptying. */
+	let confirming = $state<StorageVolume | null>(null);
+	let draining = $state<StorageVolume | null>(null);
 
 	const several = $derived(volumes.length > 1);
 
@@ -85,31 +87,33 @@
 				{#if volume.state === 'draining'}
 					<ActionButton variant="secondary" disabled={busy} onclick={() => onundrain(volume)}>{t('storage.volume.undrain', 'Stop emptying')}</ActionButton>
 				{:else if several}
-					{#if draining === volume.id}
-						<span class="confirm" role="group" aria-label={t('storage.volume.confirmDrain', 'Move every file off {name}?', { name: volume.name })}>
-							<span>{t('storage.volume.confirmDrain', 'Move every file off {name}?', { name: volume.name })}</span>
-							<ActionButton disabled={busy} onclick={() => { draining = null; ondrain(volume); }}>{t('storage.volume.drainYes', 'Move files')}</ActionButton>
-							<ActionButton variant="secondary" onclick={() => (draining = null)}>{t('storage.volume.keep', 'Keep')}</ActionButton>
-						</span>
-					{:else}
-						<ActionButton variant="secondary" disabled={busy} onclick={() => (draining = volume.id)}>{t('storage.volume.drain', 'Empty')}</ActionButton>
-					{/if}
+					<ActionButton variant="secondary" disabled={busy} aria-haspopup="dialog" onclick={() => (draining = volume)}>{t('storage.volume.drain', 'Empty')}</ActionButton>
 				{/if}
 				{#if removable(volume)}
-					{#if confirming === volume.id}
-						<span class="confirm" role="group" aria-label={t('storage.volume.confirmRemove', 'Remove {name}? Its folder is left as it is.', { name: volume.name })}>
-							<span>{t('storage.volume.confirmRemove', 'Remove {name}? Its folder is left as it is.', { name: volume.name })}</span>
-							<ActionButton variant="danger" disabled={busy} onclick={() => { confirming = null; onremove(volume); }}>{t('storage.volume.removeYes', 'Remove')}</ActionButton>
-							<ActionButton variant="secondary" onclick={() => (confirming = null)}>{t('storage.volume.keep', 'Keep')}</ActionButton>
-						</span>
-					{:else}
-						<ActionButton variant="danger" disabled={busy} onclick={() => (confirming = volume.id)}>{t('storage.volume.remove', 'Remove')}</ActionButton>
-					{/if}
+					<ActionButton variant="danger" disabled={busy} aria-haspopup="dialog" onclick={() => (confirming = volume)}>{t('storage.volume.remove', 'Remove')}</ActionButton>
 				{/if}
 			</div>
 		</li>
 	{/each}
 </ol>
+
+<ConfirmDialog
+	bind:open={() => draining !== null, (open) => { if (!open) draining = null; }}
+	title={t('storage.volume.confirmDrain', 'Move every file off {name}?', { name: draining?.name ?? '' })}
+	confirmLabel={t('storage.volume.drainYes', 'Move files')}
+	cancelLabel={t('storage.volume.keep', 'Keep')}
+	variant="primary"
+	confirmDisabled={busy}
+	onconfirm={() => { const volume = draining; draining = null; if (volume) ondrain(volume); }}
+/>
+<ConfirmDialog
+	bind:open={() => confirming !== null, (open) => { if (!open) confirming = null; }}
+	title={t('storage.volume.confirmRemove', 'Remove {name}? Its folder is left as it is.', { name: confirming?.name ?? '' })}
+	confirmLabel={t('storage.volume.removeYes', 'Remove')}
+	cancelLabel={t('storage.volume.keep', 'Keep')}
+	confirmDisabled={busy}
+	onconfirm={() => { const volume = confirming; confirming = null; if (volume) onremove(volume); }}
+/>
 
 <style>
 	.volumes {
@@ -170,15 +174,10 @@
 		color: var(--pixel-danger-text);
 	}
 
-	.actions,
-	.confirm {
+	.actions {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 0.5rem;
-	}
-
-	.confirm > span {
-		font-size: 0.5rem;
 	}
 </style>

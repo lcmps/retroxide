@@ -34,7 +34,7 @@
 	</span>
 	{#if !compact}
 		{#each verification.flags as flag (flag)}
-			<span class="flag" class:flag--bad={flag === 'bad'}>{flagLabel(flag, t)}</span>
+			<span class={['flag', { 'flag--bad': flag === 'bad' }]}>{flagLabel(flag, t)}</span>
 		{/each}
 	{/if}
 </span>

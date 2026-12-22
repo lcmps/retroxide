@@ -61,8 +61,8 @@ describe('RomFiles', () => {
 	it('lists every disc of a title with its own format and size, and the total', () => {
 		render(RomFiles, {
 			files: [
-				file(1, 'Game (Disc 1).chd', 400 * 1024 * 1024, { disc: { format: 'chd', tracks: [], can_compress: false, compression_requested: false } }),
-				file(2, 'Game (Disc 2).cue', 600 * 1024 * 1024, { disc: { format: 'tracks', tracks: [], can_compress: false, compression_requested: false } })
+				file(1, 'Game (Disc 1).chd', 400 * 1024 * 1024, { disc: { format: 'chd', tracks: [], can_compress: false, can_recompress: false, compression_requested: false } }),
+				file(2, 'Game (Disc 2).cue', 600 * 1024 * 1024, { disc: { format: 'tracks', tracks: [], can_compress: false, can_recompress: false, compression_requested: false } })
 			],
 			selected: 2
 		});

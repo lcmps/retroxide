@@ -2,6 +2,7 @@
 	import { resolve } from '$app/paths';
 	import { onMount } from 'svelte';
 	import ActionButton from '#lib/components/ActionButton.svelte';
+	import ConfirmDialog from '#lib/components/ui/ConfirmDialog.svelte';
 	import { createLibrary, deleteLibrary, listLibraries, renameLibrary } from '#lib/api/client.js';
 	import type { Library } from '#lib/api/types.js';
 	import { getValidationAwareErrorMessage } from '#lib/helpers/error.js';
@@ -82,11 +83,11 @@
 		try {
 			await deleteLibrary(libraryId);
 			libraries = libraries.filter((library) => library.library_id !== libraryId);
-			editing = null;
 		} catch (caught) {
 			error = getValidationAwareErrorMessage(caught, 'libraries.errors.delete', 'Failed to delete the library', t);
 		} finally {
 			busy = false;
+			editing = null;
 		}
 	}
 
@@ -130,27 +131,27 @@
 				{:else}
 					<a class="libraries-item__name" href={resolve(`/library?library=${encodeURIComponent(library.library_id)}`)}>{library.name}</a>
 					<span class="libraries-item__count">{countLabel(library.rom_count)}</span>
-					{#if editing?.id === library.library_id && editing.mode === 'delete'}
-						<span class="libraries-item__confirm" role="group" aria-label={t('libraries.delete.ask', 'Delete {name}? Its ROMs stay in your catalog.', { name: library.name })}>
-							<span>{t('libraries.delete.ask', 'Delete {name}? Its ROMs stay in your catalog.', { name: library.name })}</span>
-							<ActionButton type="button" variant="danger" disabled={busy} onclick={() => void remove(library.library_id)}>{t('libraries.delete.confirm', 'Delete')}</ActionButton>
-							<ActionButton type="button" variant="secondary" disabled={busy} onclick={() => (editing = null)}>{t('common.actions.cancel', 'Cancel')}</ActionButton>
-						</span>
-					{:else}
-						<span class="libraries-item__actions">
-							<ActionButton type="button" variant="secondary" disabled={busy} aria-label={t('libraries.rename.named', 'Rename {name}', { name: library.name })} onclick={() => start(library, 'rename')}>
-								{t('libraries.rename.action', 'Rename')}
-							</ActionButton>
-							<ActionButton type="button" variant="danger" disabled={busy} aria-label={t('libraries.delete.named', 'Delete {name}', { name: library.name })} onclick={() => start(library, 'delete')}>
-								{t('libraries.delete.action', 'Delete')}
-							</ActionButton>
-						</span>
-					{/if}
+					<span class="libraries-item__actions">
+						<ActionButton type="button" variant="secondary" disabled={busy} aria-label={t('libraries.rename.named', 'Rename {name}', { name: library.name })} onclick={() => start(library, 'rename')}>
+							{t('libraries.rename.action', 'Rename')}
+						</ActionButton>
+						<ActionButton type="button" variant="danger" disabled={busy} aria-label={t('libraries.delete.named', 'Delete {name}', { name: library.name })} onclick={() => start(library, 'delete')} aria-haspopup="dialog">
+							{t('libraries.delete.action', 'Delete')}
+						</ActionButton>
+					</span>
 				{/if}
 			</li>
 		{/each}
 	</ul>
 {/if}
+
+<ConfirmDialog
+	bind:open={() => editing?.mode === 'delete', (next) => { if (!next) editing = null; }}
+	title={t('libraries.delete.ask', 'Delete {name}? Its ROMs stay in your catalog.', { name: libraries.find((library) => library.library_id === editing?.id)?.name ?? '' })}
+	confirmLabel={t('libraries.delete.confirm', 'Delete')}
+	busy={busy}
+	onconfirm={() => { if (editing) void remove(editing.id); }}
+/>
 
 <style>
 	.libraries-create,
@@ -218,17 +219,11 @@
 		color: var(--pixel-muted);
 	}
 
-	.libraries-item__actions,
-	.libraries-item__confirm {
+	.libraries-item__actions {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 0.5rem;
-	}
-
-	.libraries-item__confirm > span {
-		font-size: 0.55rem;
-		line-height: 1.6;
 	}
 
 	.libraries-item__edit {

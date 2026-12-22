@@ -1,4 +1,6 @@
 <script lang="ts">
+	import Select from '#lib/components/ui/Select.svelte';
+	import Checkbox from '#lib/components/ui/Checkbox.svelte';
 	import ActionButton from '#lib/components/ActionButton.svelte';
 	import type { BiosUploadOptions, Platform } from '#lib/api/types.js';
 	import { useTranslate } from '#lib/i18n/helpers.js';
@@ -100,7 +102,7 @@
 </script>
 
 <form class="upload-form" onsubmit={submit}>
-	<label class="upload-picker" class:dragging ondragover={dragOver} ondragleave={() => (dragging = false)} ondrop={drop}>
+	<label class={['upload-picker', { dragging }]} ondragover={dragOver} ondragleave={() => (dragging = false)} ondrop={drop}>
 		<span>{t('uploads.pick_file', 'Choose ROM files')}</span>
 		<span class="upload-picker__drop">{t('uploads.form.drop', 'or drop them here')}</span>
 		<!-- BIOS files come in types beyond the game list; the server checks them against its list. -->
@@ -111,7 +113,7 @@
 
 	{#if compression?.available}
 		<label class="compress">
-			<input type="checkbox" bind:checked={compressDiscs} onchange={() => (touched = true)} aria-describedby="compress-hint" />
+			<Checkbox bind:checked={compressDiscs} onchange={() => (touched = true)} aria-describedby="compress-hint" />
 			<span>{t('uploads.form.compress', 'Compress discs to CHD')}</span>
 		</label>
 		<p class="muted hint" id="compress-hint">
@@ -122,18 +124,18 @@
 	{/if}
 
 	<label class="compress">
-		<input type="checkbox" bind:checked={biosMode} aria-describedby="bios-hint" />
+		<Checkbox bind:checked={biosMode} aria-describedby="bios-hint" />
 		<span>{t('uploads.form.bios', 'These are BIOS files')}</span>
 	</label>
 	{#if biosMode}
 		<label class="bios-platform">
 			<span>{t('uploads.form.biosPlatform', 'Platform')}</span>
-			<select bind:value={biosPlatform} required>
-				<option value="" disabled>{t('uploads.form.biosPlatformPick', 'Choose a platform')}</option>
-				{#each biosPlatforms as platform (platform.key)}
-					<option value={platform.key}>{platform.name}</option>
-				{/each}
-			</select>
+			<Select
+				bind:value={biosPlatform}
+				required
+				placeholder={t('uploads.form.biosPlatformPick', 'Choose a platform')}
+				items={biosPlatforms.map((platform) => ({ value: platform.key, label: platform.name }))}
+			/>
 		</label>
 	{/if}
 	<p class="muted hint" id="bios-hint">
@@ -156,11 +158,6 @@
 		cursor: pointer;
 	}
 
-	.compress input {
-		width: 1.1rem;
-		height: 1.1rem;
-		accent-color: var(--pixel-accent);
-	}
 
 	.bios-platform {
 		display: grid;
@@ -168,7 +165,7 @@
 		font-size: 0.6rem;
 	}
 
-	.bios-platform select {
+	.bios-platform :global(.pixel-select) {
 		max-width: 100%;
 		padding: 0.4rem;
 		font: inherit;

@@ -19,7 +19,7 @@ type ROMSummaryDTO struct {
 	// DiscCount is how many discs the ROM has.
 	DiscCount int `json:"disc_count"`
 	// Verification is the first disc's check against its platform's DAT; absent until checked.
-	Verification string `json:"verification,omitempty"`
+	Verification string `json:"verification,omitempty" ts:"DatStatus"`
 }
 
 type ROMListResponseDTO struct {
@@ -60,16 +60,16 @@ type ROMDetailDTO struct {
 type VerificationDATDTO struct {
 	Name    string `json:"name"`
 	Version string `json:"version"`
-	Source  string `json:"source"`
+	Source  string `json:"source" ts:"DatSource"`
 	// Tracks is "first" when the DAT lists only a disc's first track, "all" otherwise.
-	Tracks string `json:"tracks"`
+	Tracks string `json:"tracks" ts:"DatTracks"`
 }
 
 // FileVerification is the last check of one file against its platform's DAT.
 type FileVerification struct {
-	Status     string              `json:"status"`
+	Status     string              `json:"status" ts:"DatStatus"`
 	Game       string              `json:"dat_game,omitempty"`
-	Flags      []string            `json:"flags"`
+	Flags      []string            `json:"flags" ts:"DatFlag"`
 	DAT        *VerificationDATDTO `json:"dat,omitempty"`
 	VerifiedAt *time.Time          `json:"verified_at,omitempty"`
 }
@@ -92,7 +92,7 @@ type DiscEntryDTO struct {
 	Serial string `json:"serial,omitempty"`
 	// CHDCheck is how a CHD compares with the hashes stored in it: ok, mismatch, repairing
 	// (a mismatch being corrected), damaged, or unavailable when it stores none. It is absent for other files and until checked.
-	CHDCheck string `json:"chd_check,omitempty"`
+	CHDCheck string `json:"chd_check,omitempty" ts:"CHDCheck"`
 	// Verification is this disc's own check; absent until it was checked.
 	Verification *FileVerification `json:"verification,omitempty"`
 	// Disc describes a CD or GD-ROM image's tracks; absent for other files.
@@ -102,22 +102,27 @@ type DiscEntryDTO struct {
 
 // DownloadOptionDTO is one format a ROM downloads in.
 type DownloadOptionDTO struct {
-	Format DownloadFormat `json:"format"`
+	Format DownloadFormat `json:"format" ts:"DownloadFormat"`
 	// Extension is the downloaded file's: .chd, .iso, .zip (for a disc's sheet and tracks), or
 	// the uploaded file's own (.sfc, .gba...).
 	Extension string `json:"extension"`
 	// Sheet says what a .zip holds: cue or gdi.
-	Sheet string `json:"sheet,omitempty"`
+	Sheet string `json:"sheet,omitempty" ts:"SheetKind"`
 }
 
-// DiscFormatISO is DiscDTO.Format for an ISO image kept as uploaded.
-const DiscFormatISO = "iso"
+// DiscDTO.Format values: a CHD image (CD or DVD), a sheet and track files, or an ISO image kept
+// as uploaded.
+const (
+	DiscFormatCHD    = "chd"
+	DiscFormatTracks = "tracks"
+	DiscFormatISO    = "iso"
+)
 
 // DiscDTO is a disc image's storage and tracks.
 type DiscDTO struct {
 	// Format is chd for a CHD image (CD or DVD), tracks for a sheet and track files, iso for an
 	// ISO image kept as uploaded.
-	Format string         `json:"format"`
+	Format string         `json:"format" ts:"DiscFormat"`
 	Tracks []DiscTrackDTO `json:"tracks"`
 	// CanCompress says the disc can be compressed to CHD now (it is kept as tracks and has a CUE
 	// sheet, or it is an ISO image); CompressionRequested that it is waiting for, or being,

@@ -3,19 +3,14 @@ import type {
   DatFile,
   DatListing,
   MissingPage,
-  PlatformCompleteness
+  PlatformCompleteness,
+  CompletenessResponse
 } from './types';
-import {
-  parseCompleteness,
-  parseDatFile,
-  parseDatListing,
-  parseMissingPage
-} from './schemas';
 import { requestResponse, requestJson, requestNoContent } from './http';
 
 /** Every DAT, with the platforms in use that have none; administrators only. */
 export function getDatFiles(): Promise<DatListing> {
-  return requestJson<unknown>('/dat', { withAuth: true }).then(parseDatListing);
+  return requestJson<DatListing>('/dat', { withAuth: true });
 }
 
 /**
@@ -27,7 +22,7 @@ export function uploadDat(file: File, platform?: string): Promise<DatFile> {
   // The platform goes first: the server reads the form in order and imports the file as it arrives.
   if (platform) formData.append('platform', platform);
   formData.append('file', file, file.name);
-  return requestJson<unknown>('/dat', { method: 'POST', withAuth: true, body: formData }).then(parseDatFile);
+  return requestJson<DatFile>('/dat', { method: 'POST', withAuth: true, body: formData });
 }
 
 /** Deletes an uploaded DAT; its platform goes back to libretro's. */
@@ -50,7 +45,7 @@ function completenessParams(filters: CompletenessFilters): URLSearchParams {
 /** How much of each platform's DAT the library holds: all of it for administrators, your own uploads otherwise. */
 export function getCompleteness(filters: CompletenessFilters = {}): Promise<PlatformCompleteness[]> {
   const params = completenessParams(filters);
-  return requestJson<unknown>(`/dat/completeness${params.size ? `?${params}` : ''}`, { withAuth: true }).then(parseCompleteness);
+  return requestJson<CompletenessResponse>(`/dat/completeness${params.size ? `?${params}` : ''}`, { withAuth: true }).then((response) => response.items);
 }
 
 /** A page of the titles a platform's library lacks, by title. */
@@ -60,7 +55,7 @@ export function getMissingGames(platform: string, filters: CompletenessFilters &
   if (filters.q) params.set('q', filters.q);
   if (filters.cursor) params.set('cursor', filters.cursor);
   if (filters.limit) params.set('limit', String(filters.limit));
-  return requestJson<unknown>(`/dat/missing?${params}`, { withAuth: true }).then(parseMissingPage);
+  return requestJson<MissingPage>(`/dat/missing?${params}`, { withAuth: true });
 }
 
 /** A platform's whole missing list, with the same filters and search as the list, as a CSV file. */

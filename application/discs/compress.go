@@ -296,7 +296,15 @@ func (service *Service) Compress(ctx context.Context, romFileID string) error {
 		return err
 	}
 	// Once adopted the CHD is kept: a cancel arriving now is too late, and is ignored.
-	return service.repository.ReplaceROMFileContent(context.WithoutCancel(ctx), romFile.ID, hash, uint64(info.Size()), key, romdomain.FormatCHD)
+	if err := service.repository.ReplaceROMFileContent(context.WithoutCancel(ctx), romFile.ID, hash, uint64(info.Size()), key, romdomain.FormatCHD); err != nil {
+		return err
+	}
+	replaced := []string{romFile.StoragePath}
+	for _, track := range tracks {
+		replaced = append(replaced, *track.StoragePath)
+	}
+	service.release(ctx, replaced...)
+	return nil
 }
 
 // refuseHeldISO reports a duplicate when a file other than romFileID holds the ISO image of
@@ -379,7 +387,11 @@ func (service *Service) compressISO(ctx context.Context, romFile romdomain.ROMFi
 		return err
 	}
 	// Once adopted the CHD is kept: a cancel arriving now is too late, and is ignored.
-	return service.repository.ReplaceROMFileDisc(context.WithoutCancel(ctx), romFile.ID, hash, uint64(info.Size()), key, format, romdomain.DiscIdentity(tracks), tracks)
+	if err := service.repository.ReplaceROMFileDisc(context.WithoutCancel(ctx), romFile.ID, hash, uint64(info.Size()), key, format, romdomain.DiscIdentity(tracks), tracks); err != nil {
+		return err
+	}
+	service.release(ctx, romFile.StoragePath)
+	return nil
 }
 
 // compressISOAsCD makes a CD CHD at output from the ISO image at source, as one MODE1/2048

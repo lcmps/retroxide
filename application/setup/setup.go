@@ -17,6 +17,14 @@ const (
 	MinAdminPasswordLength = 8
 )
 
+// Request fields an environment variable can fix, as Status.Locked names them.
+const (
+	LockedDBDriver    = "db_driver"
+	LockedSQLitePath  = "sqlite_path"
+	LockedMySQL       = "mysql"
+	LockedStorageRoot = "storage_root"
+)
+
 type MySQLConnection struct {
 	Host     string `json:"host"`
 	Port     uint16 `json:"port"`
@@ -26,16 +34,16 @@ type MySQLConnection struct {
 }
 
 type Request struct {
-	DBDriver      string          `json:"db_driver"`
-	SQLitePath    string          `json:"sqlite_path"`
-	MySQL         MySQLConnection `json:"mysql"`
-	StorageRoot   string          `json:"storage_root"`
-	AdminEmail    string          `json:"admin_email"`
-	AdminPassword string          `json:"admin_password"`
+	DBDriver      string          `json:"db_driver" ts:"DatabaseDriver,required"`
+	SQLitePath    string          `json:"sqlite_path" ts:",required"`
+	MySQL         MySQLConnection `json:"mysql" ts:",required"`
+	StorageRoot   string          `json:"storage_root" ts:",required"`
+	AdminEmail    string          `json:"admin_email" ts:",required"`
+	AdminPassword string          `json:"admin_password" ts:",required"`
 }
 
 type Defaults struct {
-	DBDriver    string          `json:"db_driver"`
+	DBDriver    string          `json:"db_driver" ts:"DatabaseDriver"`
 	SQLitePath  string          `json:"sqlite_path"`
 	MySQL       MySQLConnection `json:"mysql"`
 	StorageRoot string          `json:"storage_root"`
@@ -45,7 +53,7 @@ type Status struct {
 	Required bool      `json:"required"`
 	Defaults *Defaults `json:"defaults,omitempty"`
 	// Locked lists request fields fixed by process environment variables.
-	Locked []string `json:"locked,omitempty"`
+	Locked []string `json:"locked,omitempty" ts:"SetupLockedField"`
 }
 
 type Service interface {

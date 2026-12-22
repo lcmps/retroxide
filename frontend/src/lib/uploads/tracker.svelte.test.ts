@@ -6,7 +6,8 @@ const status = (state: UploadState, rom_id: string | null = null): UploadStatusR
 	upload_id: 'upl_1',
 	status: state,
 	rom_id,
-	error: null
+	error: null,
+	bios_id: null
 });
 
 describe('UploadTracker', () => {

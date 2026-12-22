@@ -12,8 +12,8 @@ import (
 // ItemDTO is one piece of background work, as the jobs page shows it.
 type ItemDTO struct {
 	ID         string  `json:"id"`
-	Kind       string  `json:"kind"`
-	State      string  `json:"state"`
+	Kind       string  `json:"kind" ts:"JobKind"`
+	State      string  `json:"state" ts:"JobState"`
 	ROMID      string  `json:"rom_id,omitempty"`
 	ROMTitle   string  `json:"rom_title,omitempty"`
 	Platform   string  `json:"platform,omitempty"`

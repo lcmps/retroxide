@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Hint from '#lib/components/ui/Hint.svelte';
 	import { ArrowDown, ArrowUp, ArrowUpDown, Building2, CalendarDays, CaseSensitive, Tag } from '@lucide/svelte';
 	import type { RomSortField } from '#lib/api/client.js';
 	import { useTranslate } from '#lib/i18n/helpers.js';
@@ -51,14 +52,13 @@
 
 <div class="library-sort" role="group" aria-label={t('library.sort.label', 'Sort the library')}>
 	{#each SORT_FIELDS as field (field)}
-		{@const Icon = icons[field]}
-		{@const active = sort?.field === field}
-		<button
+		{const Icon = $derived(icons[field])}
+		{const active = $derived(sort?.field === field)}
+		<Hint
 			type="button"
-			class="library-sort__button"
-			class:library-sort__button--active={active}
+			class={['library-sort__button', { 'library-sort__button--active': active }]}
 			aria-label={label(field)}
-			title={label(field)}
+			hint={label(field)}
 			onclick={() => select(field)}
 		>
 			<Icon size={16} strokeWidth={2.5} aria-hidden="true" />
@@ -71,7 +71,7 @@
 					<ArrowUpDown size={12} strokeWidth={2.5} />
 				{/if}
 			</span>
-		</button>
+		</Hint>
 	{/each}
 	<span class="app-shell__assistive" role="status">{announcement}</span>
 </div>
@@ -85,7 +85,7 @@
 		gap: 0.5rem;
 	}
 
-	.library-sort__button {
+	.library-sort :global(.library-sort__button) {
 		display: inline-flex;
 		align-items: center;
 		gap: 0.2rem;
@@ -99,17 +99,17 @@
 		cursor: pointer;
 	}
 
-	.library-sort__button:hover {
+	.library-sort :global(.library-sort__button:hover) {
 		border-color: var(--pixel-border-strong);
 		color: var(--pixel-text);
 	}
 
-	.library-sort__button:focus-visible {
+	.library-sort :global(.library-sort__button:focus-visible) {
 		outline: 3px solid var(--pixel-focus);
 		outline-offset: 2px;
 	}
 
-	.library-sort__button--active {
+	.library-sort :global(.library-sort__button--active) {
 		border-color: var(--pixel-border-strong);
 		background: var(--pixel-panel-strong);
 		color: var(--pixel-text);
@@ -120,12 +120,12 @@
 		opacity: 0.55;
 	}
 
-	.library-sort__button--active .library-sort__direction {
+	.library-sort :global(.library-sort__button--active .library-sort__direction) {
 		opacity: 1;
 	}
 
 	@media (prefers-reduced-motion: no-preference) {
-		.library-sort__button {
+		.library-sort :global(.library-sort__button) {
 			transition: background-color 120ms, border-color 120ms, color 120ms;
 		}
 	}

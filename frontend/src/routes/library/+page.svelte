@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Select from '#lib/components/ui/Select.svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
@@ -207,17 +208,12 @@
 			{/if}
 			<label class="library-filter">
 				<span class="visually-hidden">{t('library.verification.label', 'Verification')}</span>
-				<select
-					class:active={Boolean(verification)}
+				<Select
+					class={verification ? 'library-filter__select active' : 'library-filter__select'}
 					value={verification ?? ''}
-					title={t('library.verification.label', 'Verification')}
-					onchange={(event) => changeVerification(event.currentTarget.value)}
-				>
-					<option value="">{t('library.verification.any', 'Any verification')}</option>
-					{#each VERIFICATION_FILTERS as filter (filter)}
-						<option value={filter}>{filterLabel(filter, t)}</option>
-					{/each}
-				</select>
+					onchange={changeVerification}
+					items={[{ value: '', label: t('library.verification.any', 'Any verification') }, ...VERIFICATION_FILTERS.map((filter) => ({ value: filter, label: filterLabel(filter, t) }))]}
+				/>
 			</label>
 			<LibrarySort {sort} onchange={changeSort} />
 		</div>
@@ -245,17 +241,17 @@
 	{:else}
 		<ul class="rom-gallery" aria-label={t('library.roms.title', 'ROM Catalog')} aria-busy={pager.loading}>
 			{#each pager.items as rom, index (rom.rom_id)}
-				{@const badge = platformBadge(rom.platform)}
-				{@const discs = rom.disc_count > 1 ? t('library.discCount', '{count} discs', { count: rom.disc_count }) : ''}
-				{@const mark = display.coverBadges ? coverMark(rom.verification, t) : null}
-				{@const label = [rom.title, rom.platform_name, discs, mark?.label].filter(Boolean).join(", ")}
+				{const badge = $derived(platformBadge(rom.platform))}
+				{const discs = $derived(rom.disc_count > 1 ? t('library.discCount', '{count} discs', { count: rom.disc_count }) : '')}
+				{const mark = $derived(display.coverBadges ? coverMark(rom.verification, t) : null)}
+				{const label = $derived([rom.title, rom.platform_name, discs, mark?.label].filter(Boolean).join(", "))}
 				{#snippet face()}
 					<div class="rom-cover" aria-hidden="true">
 						<RomCover romId={rom.rom_id} coverArtUrl={rom.cover_art_url} coverThumbUrl={rom.cover_thumb_url} />
 						{#if badge}<div class="rom-platform">{badge}</div>{/if}
 						{#if discs}<div class="rom-discs">{discs}</div>{/if}
 						{#if mark && !selection.active}<div class="rom-check-mark rom-check-mark--{mark.tone}">{mark.icon}</div>{/if}
-						{#if selection.active}<div class="rom-check" class:rom-check--on={selection.has(rom.rom_id)}></div>{/if}
+						{#if selection.active}<div class={['rom-check', { 'rom-check--on': selection.has(rom.rom_id) }]}></div>{/if}
 					</div>
 					<Tooltip.Root>
 						<Tooltip.Trigger>
@@ -344,7 +340,7 @@
 	}
 
 	/* Drawn like the sort buttons beside it. */
-	.library-filter select {
+	.library-filter :global(.library-filter__select) {
 		min-height: 2.25rem;
 		padding: 0.35rem 0.5rem;
 		border: 2px solid var(--pixel-border);
@@ -355,13 +351,13 @@
 		cursor: pointer;
 	}
 
-	.library-filter select:hover,
-	.library-filter select.active {
+	.library-filter :global(.library-filter__select:hover),
+	.library-filter :global(.library-filter__select.active) {
 		border-color: var(--pixel-border-strong);
 		color: var(--pixel-text);
 	}
 
-	.library-filter select.active {
+	.library-filter :global(.library-filter__select.active) {
 		background: var(--pixel-panel-strong);
 	}
 

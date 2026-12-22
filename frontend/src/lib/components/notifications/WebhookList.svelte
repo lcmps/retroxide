@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Checkbox from '#lib/components/ui/Checkbox.svelte';
 	import type { Webhook } from '#lib/api/types.js';
 	import { formatName } from '#lib/notifications/webhooks.js';
 	import { useTranslate } from '#lib/i18n/helpers.js';
@@ -33,13 +34,13 @@
 
 <ul class="webhooks">
 	{#each webhooks as webhook (webhook.id)}
-		<li class="webhook" class:webhook--selected={webhook.id === selectedId}>
+		<li class={['webhook', { 'webhook--selected': webhook.id === selectedId }]}>
 			<button type="button" class="webhook__main" onclick={() => onselect(webhook.id)} aria-pressed={webhook.id === selectedId}>
 				<span class="webhook__name">{webhook.name}</span>
 				<span class="webhook__meta">
 					{formatName(webhook.format, t)} · {webhook.host} · {t('notifications.list.events', '{count} events', { count: webhook.events.length })}
 				</span>
-				<span class="webhook__status" class:webhook__status--failed={webhook.last_delivery?.status === 'failed'}>{lastDelivery(webhook)}</span>
+				<span class={['webhook__status', { 'webhook__status--failed': webhook.last_delivery?.status === 'failed' }]}>{lastDelivery(webhook)}</span>
 			</button>
 			{#if !webhook.readable}
 				<span class="badge" title={t('notifications.list.unreadableHint', 'The server secret changed, so its address must be entered again.')}>
@@ -47,10 +48,9 @@
 				</span>
 			{/if}
 			<label class="toggle">
-				<input
-					type="checkbox"
+				<Checkbox
 					checked={webhook.enabled}
-					onchange={(event) => ontoggle(webhook, event.currentTarget.checked)}
+					onchange={(checked) => ontoggle(webhook, checked)}
 					aria-label={t('notifications.list.enabledFor', 'Send to {name}', { name: webhook.name })}
 				/>
 				<span>{webhook.enabled ? t('notifications.list.on', 'On') : t('notifications.list.off', 'Off')}</span>

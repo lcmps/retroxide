@@ -1,7 +1,8 @@
 <script lang="ts">
+	import Hint from '#lib/components/ui/Hint.svelte';
 	import { tick } from 'svelte';
-	import { Dialog } from 'bits-ui';
 	import ActionButton from '#lib/components/ActionButton.svelte';
+	import ConfirmDialog from '#lib/components/ui/ConfirmDialog.svelte';
 	import UserForm from '#lib/components/users/UserForm.svelte';
 	import { deleteUser, endUserSessions } from '#lib/api/client.js';
 	import type { DeleteUserResponse, ManagedUser } from '#lib/api/types.js';
@@ -82,7 +83,7 @@
 				<h2 id={`${id}-name`}>{user.username ?? user.email}</h2>
 				{#if user.username}<p class="muted">{user.email}</p>{/if}
 			</div>
-			<span class="role-badge" class:role-badge--admin={user.role === 'admin'}>{roleLabel}</span>
+			<span class={['role-badge', { 'role-badge--admin': user.role === 'admin' }]}>{roleLabel}</span>
 		</header>
 		{#if user.is_self}<p class="muted self">{t('users.labels.self', 'This is you.')}</p>{/if}
 
@@ -110,37 +111,29 @@
 			<button bind:this={editButton} type="button" class="small-button" onclick={() => (editing = true)} disabled={busy !== null}>
 				{t('users.actions.edit', 'Edit')}
 			</button>
-			<button
+			<Hint
 				type="button"
 				class="small-button"
 				onclick={signOut}
 				disabled={busy !== null || user.active_sessions === 0}
 				aria-busy={busy === 'signout'}
-				title={t('users.actions.signOutHint', 'End every session of this user')}
+				hint={t('users.actions.signOutHint', 'End every session of this user')}
 			>
 				{t('users.actions.signOut', 'Sign out everywhere')}
-			</button>
+			</Hint>
 			{#if !user.is_self}
-				<Dialog.Root bind:open={deleteOpen}>
-					<button type="button" class="small-button small-button--danger" aria-haspopup="dialog" disabled={busy !== null} onclick={() => (deleteOpen = true)}>
-						{t('users.actions.delete', 'Delete')}
-					</button>
-					<Dialog.Portal>
-						<Dialog.Overlay class="user-delete-overlay" />
-						<Dialog.Content class="user-delete-dialog" onEscapeKeydown={(event) => { if (busy) event.preventDefault(); }} onInteractOutside={(event) => { if (busy) event.preventDefault(); }}>
-							<Dialog.Title class="user-delete-title">{t('users.delete.title', 'Delete {name}?', { name: user.username ?? user.email })}</Dialog.Title>
-							<Dialog.Description class="user-delete-description">
-								{t('users.delete.description', 'The account, its API clients, and its sessions are deleted. Its {roms} ROMs, libraries, and uploads move to your account, so nothing is lost. This cannot be undone.', { roms: number(user.rom_count) })}
-							</Dialog.Description>
-							<div class="user-delete-actions">
-								<ActionButton type="button" variant="secondary" disabled={busy !== null} onclick={() => (deleteOpen = false)}>{t('common.actions.cancel', 'Cancel')}</ActionButton>
-								<ActionButton type="button" variant="danger" disabled={busy !== null} aria-busy={busy === 'delete'} onclick={remove}>
-									{busy === 'delete' ? t('users.delete.deleting', 'Deleting...') : t('users.delete.confirm', 'Delete user')}
-								</ActionButton>
-							</div>
-						</Dialog.Content>
-					</Dialog.Portal>
-				</Dialog.Root>
+				<button type="button" class="small-button small-button--danger" aria-haspopup="dialog" disabled={busy !== null} onclick={() => (deleteOpen = true)}>
+					{t('users.actions.delete', 'Delete')}
+				</button>
+				<ConfirmDialog
+					bind:open={deleteOpen}
+					title={t('users.delete.title', 'Delete {name}?', { name: user.username ?? user.email })}
+					description={t('users.delete.description', 'The account, its API clients, and its sessions are deleted. Its {roms} ROMs, libraries, and uploads move to your account, so nothing is lost. This cannot be undone.', { roms: number(user.rom_count) })}
+					confirmLabel={t('users.delete.confirm', 'Delete user')}
+					busyLabel={t('users.delete.deleting', 'Deleting...')}
+					busy={busy === 'delete'}
+					onconfirm={remove}
+				/>
 			{/if}
 		</div>
 	{/if}
@@ -153,11 +146,6 @@
 </li>
 
 <style>
-	:global(.user-delete-overlay) { position: fixed; inset: 0; z-index: 50; background: rgb(0 0 0 / 75%); }
-	:global(.user-delete-dialog) { position: fixed; inset: 50% auto auto 50%; transform: translate(-50%, -50%); z-index: 51; width: min(32rem, calc(100% - 2rem)); max-height: calc(100dvh - 2rem); overflow-y: auto; padding: 1.5rem; border-radius: 0.4rem; background: var(--pixel-window, var(--pixel-panel)); color: var(--pixel-text); box-shadow: var(--pixel-window-frame, none); }
-	:global(.user-delete-title) { margin: 0; font-size: 0.85rem; line-height: 1.6; overflow-wrap: anywhere; }
-	:global(.user-delete-description) { margin: 1rem 0; font-size: 0.6rem; line-height: 1.8; }
-	.user-delete-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.75rem; }
 
 	.user-card {
 		--layout-gap: 1rem;
@@ -278,7 +266,7 @@
 		gap: 0.5rem;
 	}
 
-	.small-button {
+	.user-card :global(.small-button) {
 		min-height: 2rem;
 		padding: 0.45rem 0.8rem;
 		border: 2px solid var(--pixel-border-strong);
@@ -291,7 +279,7 @@
 		cursor: pointer;
 	}
 
-	.small-button:hover:not(:disabled) {
+	.user-card :global(.small-button:hover:not(:disabled)) {
 		background: var(--pixel-panel-strong);
 	}
 
@@ -303,7 +291,7 @@
 		background: var(--pixel-danger);
 	}
 
-	.small-button:disabled {
+	.user-card :global(.small-button:disabled) {
 		opacity: 0.6;
 		cursor: not-allowed;
 	}

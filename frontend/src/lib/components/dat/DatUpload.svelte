@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Select from '#lib/components/ui/Select.svelte';
 	import { onMount } from 'svelte';
 	import ActionButton from '#lib/components/ActionButton.svelte';
 	import { listPlatformCatalog, uploadDat } from '#lib/api/client.js';
@@ -83,12 +84,12 @@
 	</label>
 	<label class="field">
 		<span>{t('dat.upload.platform', 'Platform')}</span>
-		<select bind:value={platform} disabled={sending} aria-invalid={needsPlatform && !platform}>
-			<option value="">{t('dat.upload.platformGuess', "Tell from the DAT's name")}</option>
-			{#each catalog as entry (entry.key)}
-				<option value={entry.key}>{entry.name}</option>
-			{/each}
-		</select>
+		<Select
+			bind:value={platform}
+			disabled={sending}
+			aria-invalid={needsPlatform && !platform}
+			items={[{ value: '', label: t('dat.upload.platformGuess', "Tell from the DAT's name") }, ...catalog.map((entry) => ({ value: entry.key, label: entry.name }))]}
+		/>
 	</label>
 	<ActionButton type="submit" disabled={!file || sending} aria-busy={sending}>
 		{sending ? t('dat.upload.sending', 'Uploading...') : t('dat.upload.submit', 'Upload DAT')}
@@ -118,11 +119,12 @@
 	}
 
 	.field input,
-	.field select {
+	.field :global(.pixel-select) {
 		font-size: 0.6rem;
 	}
 
-	.field select[aria-invalid='true'] {
+	.field :global(.pixel-select:has([aria-invalid='true'])),
+	.field :global(.pixel-select[aria-invalid='true']) {
 		border-color: var(--pixel-danger-text);
 	}
 

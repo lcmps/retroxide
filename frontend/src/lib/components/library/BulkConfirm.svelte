@@ -1,8 +1,9 @@
 <script lang="ts">
-	import { Dialog } from 'bits-ui';
+	import { AlertDialog } from 'bits-ui';
 	import { untrack } from 'svelte';
 	import ActionButton from '#lib/components/ActionButton.svelte';
 	import TextInput from '#lib/components/TextInput.svelte';
+	import Select from '#lib/components/ui/Select.svelte';
 	import { downloadSelection, previewSelection, runBulkAction } from '#lib/api/client.js';
 	import type { BulkPreview, BulkResult, BulkSkipCode, Library, RomSelection } from '#lib/api/types.js';
 	import { getErrorMessage } from '#lib/helpers/error.js';
@@ -187,13 +188,13 @@
 	}
 </script>
 
-<Dialog.Root bind:open>
-	<Dialog.Portal>
-		<Dialog.Overlay class="bulk-dialog-overlay" />
-		<Dialog.Content class="bulk-dialog">
-			<Dialog.Title class="bulk-dialog-title">{title}</Dialog.Title>
+<AlertDialog.Root bind:open={() => open, (next) => { if (!running) open = next; }}>
+	<AlertDialog.Portal>
+		<AlertDialog.Overlay class="pixel-dialog-overlay" />
+		<AlertDialog.Content class="pixel-dialog bulk-dialog" onEscapeKeydown={(event) => { if (running) event.preventDefault(); }} onInteractOutside={(event) => { if (running) event.preventDefault(); }}>
+			<AlertDialog.Title class="pixel-dialog__title">{title}</AlertDialog.Title>
 			{#if result}
-				<div class="bulk-dialog-body" role="status">
+				<div class="pixel-dialog__description bulk-dialog-result" role="status">
 					<p>{t('library.bulk.result.done', 'Done for {count}.', { count: result.done })}</p>
 					{#if result.skipped.length > 0}
 						<ul>
@@ -203,11 +204,11 @@
 						</ul>
 					{/if}
 				</div>
-				<div class="bulk-dialog-actions">
+				<div class="pixel-dialog__actions">
 					<ActionButton type="button" onclick={() => (open = false)}>{t('common.actions.close', 'Close')}</ActionButton>
 				</div>
 			{:else}
-				<Dialog.Description class="bulk-dialog-body">
+				<AlertDialog.Description class="pixel-dialog__description">
 					{#if preview}
 						{description}
 						{#if preview.skipped > 0}
@@ -216,16 +217,16 @@
 					{:else if !error}
 						{t('library.bulk.checking', 'Checking the selection…')}
 					{/if}
-				</Dialog.Description>
+				</AlertDialog.Description>
 				{#if action === 'library_add' && targets.length > 0}
 					<label class="bulk-dialog-typed">
 						<span>{t('library.bulk.library', 'Library')}</span>
-						<select bind:value={target} disabled={running}>
-							{#if targets.length > 1}<option value="" disabled>{t('library.bulk.pickLibrary', 'Pick a library')}</option>{/if}
-							{#each targets as library (library.library_id)}
-								<option value={library.library_id}>{library.name}</option>
-							{/each}
-						</select>
+						<Select
+							bind:value={target}
+							disabled={running}
+							placeholder={t('library.bulk.pickLibrary', 'Pick a library')}
+							items={targets.map((library) => ({ value: library.library_id, label: library.name }))}
+						/>
 					</label>
 				{/if}
 				{#if needsTyping}
@@ -235,7 +236,7 @@
 					</label>
 				{/if}
 				{#if error}<p class="bulk-dialog-error" role="alert">{error}</p>{/if}
-				<div class="bulk-dialog-actions">
+				<div class="pixel-dialog__actions">
 					<ActionButton type="button" variant="secondary" disabled={running} onclick={() => (open = false)}>
 						{t('common.actions.cancel', 'Cancel')}
 					</ActionButton>
@@ -244,44 +245,16 @@
 					</ActionButton>
 				</div>
 			{/if}
-		</Dialog.Content>
-	</Dialog.Portal>
-</Dialog.Root>
+		</AlertDialog.Content>
+	</AlertDialog.Portal>
+</AlertDialog.Root>
 
 <style>
-	:global(.bulk-dialog-overlay) {
-		position: fixed;
-		inset: 0;
-		z-index: 50;
-		background: rgb(0 0 0 / 75%);
-	}
-
-	:global(.bulk-dialog) {
-		position: fixed;
-		inset: 50% auto auto 50%;
-		transform: translate(-50%, -50%);
-		z-index: 51;
+	:global(.pixel-dialog.bulk-dialog) {
 		width: min(34rem, calc(100% - 2rem));
-		padding: 1.5rem;
-		border-radius: 0.4rem;
-		background: var(--pixel-window, var(--pixel-panel));
-		color: var(--pixel-text);
-		box-shadow: var(--pixel-window-frame, none);
 	}
 
-	:global(.bulk-dialog-title) {
-		margin: 0;
-		font-size: 0.85rem;
-		line-height: 1.6;
-	}
-
-	:global(.bulk-dialog-body) {
-		margin: 1rem 0;
-		font-size: 0.6rem;
-		line-height: 1.8;
-	}
-
-	.bulk-dialog-body ul {
+	.bulk-dialog-result ul {
 		margin: 0.5rem 0 0;
 		padding-left: 1.2rem;
 	}
@@ -301,12 +274,5 @@
 		margin: 0 0 1rem;
 		color: var(--pixel-danger, #e06c5a);
 		font-size: 0.6rem;
-	}
-
-	.bulk-dialog-actions {
-		display: flex;
-		flex-wrap: wrap;
-		justify-content: flex-end;
-		gap: 0.75rem;
 	}
 </style>

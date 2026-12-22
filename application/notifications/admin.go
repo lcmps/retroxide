@@ -70,7 +70,7 @@ type API interface {
 // keeps its value; an empty token removes the token.
 type EndpointInput struct {
 	Name    *string   `json:"name"`
-	Format  *string   `json:"format"`
+	Format  *string   `json:"format" ts:"WebhookFormat"`
 	URL     *string   `json:"url"`
 	Token   *string   `json:"token"`
 	Events  *[]string `json:"events"`
@@ -81,7 +81,7 @@ type EndpointInput struct {
 type EndpointDTO struct {
 	ID       string   `json:"id"`
 	Name     string   `json:"name"`
-	Format   string   `json:"format"`
+	Format   string   `json:"format" ts:"WebhookFormat"`
 	Host     string   `json:"host"`
 	Events   []string `json:"events"`
 	Enabled  bool     `json:"enabled"`
@@ -97,7 +97,7 @@ type EndpointDTO struct {
 }
 
 type LastDeliveryDTO struct {
-	Status string    `json:"status"`
+	Status string    `json:"status" ts:"WebhookDeliveryStatus"`
 	At     time.Time `json:"at"`
 }
 
@@ -105,7 +105,7 @@ type DeliveryDTO struct {
 	ID          uint64     `json:"id"`
 	Event       string     `json:"event"`
 	Subject     string     `json:"subject,omitempty"`
-	Status      string     `json:"status"`
+	Status      string     `json:"status" ts:"WebhookDeliveryStatus"`
 	Attempt     uint8      `json:"attempt"`
 	LastStatus  *int       `json:"last_status"`
 	LastError   string     `json:"last_error,omitempty"`

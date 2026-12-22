@@ -9,6 +9,7 @@ const client = vi.hoisted(() => ({
 }));
 vi.mock('#lib/api/client.js', () => client);
 
+import { choose, shown } from '#lib/test/bits.js';
 import BulkConfirm from './BulkConfirm.svelte';
 
 function preview(overrides: Partial<BulkPreview> = {}): BulkPreview {
@@ -106,8 +107,13 @@ describe('BulkConfirm', () => {
 		render(BulkConfirm, { props: { open: true, action: 'library_add', count: 3, selection, libraries, currentLibrary: libraries[0], onfinished } });
 		expect(await screen.findByRole('heading', { name: 'Add 3 ROMs to a library?' })).toBeTruthy();
 		// The library being viewed is not offered; the only other one is picked already.
-		const picker = screen.getByRole('combobox', { name: 'Library' }) as HTMLSelectElement;
-		expect([...picker.options].map((option) => option.textContent)).toEqual(['Favourites']);
+		const picker = screen.getByRole('combobox', { name: 'Library' });
+		expect(shown(picker)).toBe('Favourites');
+		picker.focus();
+		await fireEvent.keyDown(picker, { key: 'ArrowDown' });
+		expect(await screen.findAllByRole('option')).toHaveLength(1);
+		expect(screen.getByRole('option', { name: 'Favourites' })).toBeTruthy();
+		await fireEvent.keyDown(document.activeElement ?? picker, { key: 'Escape' });
 		await fireEvent.click(screen.getByRole('button', { name: 'Add' }));
 		await waitFor(() => expect(client.runBulkAction).toHaveBeenCalledWith('library_add', selection, 'lib_fav'));
 		expect(onfinished).toHaveBeenCalledWith('library_add', { done: 3, skipped: [] });
@@ -123,7 +129,7 @@ describe('BulkConfirm', () => {
 		const add = (await screen.findByRole('button', { name: 'Add' })) as HTMLButtonElement;
 		await screen.findByText(/added to the library you pick/);
 		expect(add.disabled).toBe(true);
-		await fireEvent.change(screen.getByRole('combobox', { name: 'Library' }), { target: { value: 'lib_rpg' } });
+		await choose(screen.getByRole('combobox', { name: 'Library' }), 'RPGs');
 		expect(add.disabled).toBe(false);
 		unmount();
 

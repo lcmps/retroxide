@@ -42,7 +42,7 @@
 
 <!-- The button joins the page's action row; the link and messages take a row of their own below it. -->
 <div class="share">
-	<ActionButton type="button" onclick={create} disabled={creating} aria-busy={creating} title={t('share.hint', 'Anyone signed in can use this link once.')}>
+	<ActionButton type="button" onclick={create} disabled={creating} aria-busy={creating} hint={t('share.hint', 'Anyone signed in can use this link once.')}>
 		{creating ? t('share.creating', 'Creating link...') : t('share.button', 'Share')}
 	</ActionButton>
 	{#if link || message}

@@ -77,9 +77,9 @@
 		</thead>
 		<tbody>
 			{#each events as event (event.id)}
-				{@const href = targetHref(event)}
-				{@const hasDetails = Boolean(event.details && Object.keys(event.details).length > 0) || Boolean(event.request_id)}
-				<tr class:audit-row--failed={event.action === 'auth.login_failed'}>
+				{const href = $derived(targetHref(event))}
+				{const hasDetails = $derived(Boolean(event.details && Object.keys(event.details).length > 0) || Boolean(event.request_id))}
+				<tr class={{ 'audit-row--failed': event.action === 'auth.login_failed' }}>
 					<td><time datetime={event.at} title={event.at}>{timeFormat.format(new Date(event.at))}</time></td>
 					<td>{actorLabel(event)}</td>
 					<td class="audit-action">{actionLabel(event.action, t)}</td>

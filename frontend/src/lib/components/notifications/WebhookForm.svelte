@@ -1,8 +1,11 @@
 <script lang="ts">
+	import Checkbox from '#lib/components/ui/Checkbox.svelte';
+	import Select from '#lib/components/ui/Select.svelte';
 	import ActionButton from '#lib/components/ActionButton.svelte';
+	import ConfirmDialog from '#lib/components/ui/ConfirmDialog.svelte';
 	import { createWebhook, deleteWebhook, rotateWebhookSecret, testWebhook, updateWebhook } from '#lib/api/client.js';
 	import type { Webhook, WebhookFormat, WebhookTestResult } from '#lib/api/types.js';
-	import { WEBHOOK_FORMATS } from '#lib/api/schemas.js';
+	import { WebhookFormatValues } from '#lib/api/generated.js';
 	import { actionLabel } from '#lib/audit/labels.js';
 	import { getValidationAwareErrorMessage } from '#lib/helpers/error.js';
 	import {
@@ -143,11 +146,12 @@
 
 	<div class="field">
 		<label for={`${formId}-format`}>{t('notifications.form.format', 'Format')}</label>
-		<select id={`${formId}-format`} bind:value={values.format} aria-describedby={`${formId}-format-hint`}>
-			{#each WEBHOOK_FORMATS as format (format)}
-				<option value={format}>{formatName(format as WebhookFormat, t)}</option>
-			{/each}
-		</select>
+		<Select
+			id={`${formId}-format`}
+			bind:value={values.format}
+			aria-describedby={`${formId}-format-hint`}
+			items={WebhookFormatValues.map((format) => ({ value: format, label: formatName(format, t) }))}
+		/>
 		<p class="field__hint" id={`${formId}-format-hint`}>{formatHint(values.format, t)}</p>
 	</div>
 
@@ -181,7 +185,7 @@
 			/>
 			{#if editing && webhook?.has_token && webhook.readable && values.format === 'ntfy'}
 				<label class="check">
-					<input type="checkbox" bind:checked={values.removeToken} />
+					<Checkbox bind:checked={values.removeToken} />
 					{t('notifications.form.removeToken', 'Remove the stored token')}
 				</label>
 			{/if}
@@ -193,7 +197,7 @@
 		<legend>{t('notifications.form.events', 'Send these events')}</legend>
 		{#each NOTIFIABLE_EVENTS as event (event.action)}
 			<label class="check check--event">
-				<input type="checkbox" checked={values.events.includes(event.action)} onchange={(change) => toggleEvent(event.action, change.currentTarget.checked)} />
+				<Checkbox checked={values.events.includes(event.action)} onchange={(checked) => toggleEvent(event.action, checked)} />
 				<span>
 					<span class="check__label">{actionLabel(event.action, t)}</span>
 					<span class="check__description">{t(`notifications.events.${event.action}`, event.description)}</span>
@@ -204,14 +208,14 @@
 	</fieldset>
 
 	<label class="check">
-		<input type="checkbox" bind:checked={values.enabled} />
+		<Checkbox bind:checked={values.enabled} />
 		{t('notifications.form.enabled', 'Send notifications to this webhook')}
 	</label>
 
 	{#if error}<p class="message message--error" role="alert">{error}</p>{/if}
 	{#if message}<p class="message" role="status">{message}</p>{/if}
 	{#if testResult}
-		<p class="message" class:message--error={!testResult.ok} role="status" data-testid="test-result">
+		<p class={['message', { 'message--error': !testResult.ok }]} role="status" data-testid="test-result">
 			{testResult.ok
 				? t('notifications.form.testOk', 'The test was delivered (HTTP {status}).', { status: testResult.status ?? '' })
 				: t('notifications.form.testFailed', 'The test failed: {error}', { error: testResult.error ?? '' })}
@@ -232,15 +236,15 @@
 		{/if}
 		<ActionButton variant="secondary" onclick={oncancel}>{t('notifications.form.close', 'Close')}</ActionButton>
 		{#if webhook}
-			{#if confirmingDelete}
-				<span class="confirm" role="group" aria-label={t('notifications.form.confirmDelete', 'Delete {name} and its history?', { name: webhook.name })}>
-					<span>{t('notifications.form.confirmDelete', 'Delete {name} and its history?', { name: webhook.name })}</span>
-					<ActionButton variant="danger" disabled={saving} onclick={remove}>{t('notifications.form.confirmYes', 'Delete')}</ActionButton>
-					<ActionButton variant="secondary" onclick={() => (confirmingDelete = false)}>{t('notifications.form.confirmNo', 'Keep')}</ActionButton>
-				</span>
-			{:else}
-				<ActionButton variant="danger" onclick={() => (confirmingDelete = true)}>{t('notifications.form.delete', 'Delete')}</ActionButton>
-			{/if}
+			<ActionButton variant="danger" aria-haspopup="dialog" onclick={() => (confirmingDelete = true)}>{t('notifications.form.delete', 'Delete')}</ActionButton>
+			<ConfirmDialog
+				bind:open={confirmingDelete}
+				title={t('notifications.form.confirmDelete', 'Delete {name} and its history?', { name: webhook.name })}
+				confirmLabel={t('notifications.form.confirmYes', 'Delete')}
+				cancelLabel={t('notifications.form.confirmNo', 'Keep')}
+				busy={saving}
+				onconfirm={remove}
+			/>
 		{/if}
 	</div>
 </form>
@@ -264,8 +268,9 @@
 		font-size: 0.55rem;
 	}
 
-	input:not([type='checkbox']),
-	select {
+	input,
+	.webhook-form :global(.pixel-select) {
+		display: flex;
 		width: 100%;
 		min-width: 0;
 		min-height: 2.4rem;
@@ -277,17 +282,17 @@
 		font-size: 0.7rem;
 	}
 
-	input:not([type='checkbox']) {
+	input {
 		font-family: ui-monospace, monospace;
 	}
 
-	select {
+	.webhook-form :global(.pixel-select) {
 		font-family: inherit;
 		font-size: 0.6rem;
 	}
 
 	input:focus-visible,
-	select:focus-visible {
+	.webhook-form :global(.pixel-select:focus-visible) {
 		outline: 2px solid var(--pixel-focus);
 		outline-offset: 2px;
 	}
@@ -326,7 +331,7 @@
 		cursor: pointer;
 	}
 
-	.check input {
+	.check :global(.pixel-checkbox) {
 		margin-top: 0.1rem;
 	}
 
@@ -356,15 +361,10 @@
 		color: var(--pixel-danger-text);
 	}
 
-	.actions,
-	.confirm {
+	.actions {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 0.6rem;
-	}
-
-	.confirm > span {
-		font-size: 0.5rem;
 	}
 </style>

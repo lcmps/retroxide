@@ -8,6 +8,7 @@ import (
 	"path"
 	"strings"
 
+	"github.com/lcmps/retroxide/application/discs"
 	"github.com/lcmps/retroxide/application/fault"
 	"github.com/lcmps/retroxide/application/jobs"
 	"github.com/lcmps/retroxide/application/uploads"
@@ -73,12 +74,12 @@ func (identifier *Identifier) Identify(ctx context.Context, uploadID, romFileID 
 	if identifier.discs != nil && !isBIOS {
 		// Indexing reads the whole image, so it runs before, not inside, the transaction below:
 		// holding its locks for minutes would stall every other write.
-		duplicate, err := identifier.indexDisc(ctx, uploadID, romFileID)
+		duplicate, kept, err := identifier.indexDisc(ctx, uploadID, romFileID)
 		if err != nil {
 			return err
 		}
 		if duplicate {
-			return identifier.refuseDuplicateDisc(ctx, uploadID, romFileID)
+			return identifier.refuseDuplicateDisc(ctx, uploadID, romFileID, kept)
 		}
 	}
 	return identifier.inTransaction(ctx, uploadID, romFileID, func(service *uploads.IdentifyService) error {
@@ -201,27 +202,29 @@ func (identifier *Identifier) recordIdentified(ctx context.Context, uploadID str
 }
 
 // indexDisc indexes the uploaded file if it may be a disc image, reporting a disc the library
-// already holds in another file.
-func (identifier *Identifier) indexDisc(ctx context.Context, uploadID, romFileID string) (bool, error) {
+// already holds in another file, and whether this upload's CHD now holds it in place of a larger
+// copy.
+func (identifier *Identifier) indexDisc(ctx context.Context, uploadID, romFileID string) (duplicate, kept bool, err error) {
 	repositories := NewRepositories(identifier.database)
 	romFile, err := repositories.FindROMFileByID(ctx, romFileID)
 	if err != nil || romFile == nil {
-		return false, err
+		return false, false, err
 	}
 	upload, err := repositories.FindUpload(ctx, uploadID)
 	if err != nil || upload == nil || upload.Status != uploadsdomain.UploadStatusProcessing {
-		return false, err
+		return false, false, err
 	}
 	base := strings.TrimSuffix(upload.OriginalFilename, path.Ext(upload.OriginalFilename))
 	err = identifier.discs.Index(ctx, *romFile, base)
 	if fault.IsCode(err, fault.CodeROMAlreadyExists) {
-		return true, nil
+		return true, errors.Is(err, discs.ErrKeptAsUpload), nil
 	}
-	return false, err
+	return false, false, err
 }
 
-// refuseDuplicateDisc fails an upload whose disc the library already has, and forgets its file.
-func (identifier *Identifier) refuseDuplicateDisc(ctx context.Context, uploadID, romFileID string) error {
+// refuseDuplicateDisc fails an upload whose disc the library already has, and forgets its file;
+// kept says the upload's CHD now holds that disc, in place of the larger copy.
+func (identifier *Identifier) refuseDuplicateDisc(ctx context.Context, uploadID, romFileID string, kept bool) error {
 	err := identifier.database.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		repositories := NewRepositories(tx)
 		upload, err := repositories.FindUpload(ctx, uploadID)
@@ -232,6 +235,9 @@ func (identifier *Identifier) refuseDuplicateDisc(ctx context.Context, uploadID,
 			return fault.Internal(err)
 		}
 		message := "This disc is already in the library."
+		if kept {
+			message = "This disc was already in the library. It is now stored as this CHD, which is smaller."
+		}
 		upload.ErrorMessage = &message
 		if err := repositories.SaveUpload(ctx, *upload); err != nil {
 			return err

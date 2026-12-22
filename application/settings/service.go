@@ -104,8 +104,8 @@ type SettingDTO struct {
 
 // AppearanceResponse is the presentation configuration every visitor needs, signed in or not.
 type AppearanceResponse struct {
-	Font  string `json:"font"`
-	Theme string `json:"theme"`
+	Font  string `json:"font" ts:"UIFont"`
+	Theme string `json:"theme" ts:"UITheme"`
 }
 
 // DefaultAppearance is the presentation used before anything is configured.

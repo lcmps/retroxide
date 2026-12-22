@@ -23,6 +23,14 @@ func (repositories *Repositories) UpsertROMFile(ctx context.Context, romFile rom
 		if lookupErr == nil && existing != nil {
 			return romdomain.ROMFile{}, classifyROMFileConflict(existing.ID, existing.Hash, romFile.Hash)
 		}
+		// File IDs are made from their content's hash, and a file keeps its ID when a disc is
+		// compressed or a CHD takes its place. A taken ID is so this very content, kept since in
+		// another form: the disc is already in the library.
+		if lookupErr == nil && isUniqueViolation(err) {
+			if held, findErr := repositories.FindROMFileByID(ctx, model.ID); findErr == nil && held != nil {
+				return romdomain.ROMFile{}, fault.ROMAlreadyExists(held.ID, romFile.Hash.SHA256)
+			}
+		}
 		return romdomain.ROMFile{}, databaseError("upserting rom file", err)
 	}
 	// The row is exactly the model just written; reading it back would be a wasted round trip.

@@ -29,10 +29,10 @@ import (
 const mysqlTestTimeout = 5 * time.Second
 
 var setupLockableKeys = []struct{ field, key string }{
-	{field: "db_driver", key: "RETROXIDE_DB_DRIVER"},
-	{field: "sqlite_path", key: "RETROXIDE_SQLITE_PATH"},
-	{field: "mysql", key: "RETROXIDE_MYSQL_URL"},
-	{field: "storage_root", key: "RETROXIDE_STORAGE_ROOT"},
+	{field: setup.LockedDBDriver, key: "RETROXIDE_DB_DRIVER"},
+	{field: setup.LockedSQLitePath, key: "RETROXIDE_SQLITE_PATH"},
+	{field: setup.LockedMySQL, key: "RETROXIDE_MYSQL_URL"},
+	{field: setup.LockedStorageRoot, key: "RETROXIDE_STORAGE_ROOT"},
 }
 
 type SetupService struct {

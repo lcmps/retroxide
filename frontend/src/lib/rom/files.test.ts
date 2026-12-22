@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { RomDisc, RomDiscEntry } from '#lib/api/types.js';
 import { fileFormat, totalSize } from './files.js';
 
-const hash = { sha256: '', sha1: '', md5: '' };
-const disc = (format: RomDisc['format']): RomDisc => ({ format, tracks: [], can_compress: false, compression_requested: false });
+const hash = { sha256: '', sha1: '', md5: '', crc32: '00000000' };
+const disc = (format: RomDisc['format']): RomDisc => ({ format, tracks: [], can_compress: false, can_recompress: false, compression_requested: false });
 const entry = (filename: string, extra: Partial<RomDiscEntry> = {}): RomDiscEntry => ({ number: 1, rom_file_id: 'rf', filename, size: 10, hash, ...extra });
 
 describe('fileFormat', () => {

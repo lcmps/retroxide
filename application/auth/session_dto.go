@@ -5,9 +5,9 @@ import "strings"
 // LoginRequest signs in with an email or a username in Login; Email is still accepted for clients
 // that predate usernames.
 type LoginRequest struct {
-	Login    string `json:"login"`
+	Login    string `json:"login" ts:",required"`
 	Email    string `json:"email"`
-	Password string `json:"password"`
+	Password string `json:"password" ts:",required"`
 }
 
 // Identifier is the email or username to sign in with.

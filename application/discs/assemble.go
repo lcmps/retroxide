@@ -33,40 +33,43 @@ func (service *Service) Index(ctx context.Context, romFile romdomain.ROMFile, ba
 	if err != nil {
 		return err
 	}
-	if err := service.checkCHD(ctx, romFile, random, content.Size); err != nil {
+	// One read tells how the CHD compares with its own hashes, and gives its tracks.
+	scan, err := service.images.Scan(ctx, random, content.Size, base)
+	if err != nil {
 		return err
 	}
-	tracks, ok, err := service.images.Inspect(ctx, random, content.Size, base)
-	if err != nil {
-		// A damaged or unsupported CHD stays a plain file: it can still be downloaded.
-		slog.WarnContext(ctx, "could not read disc image", "rom_file_id", romFile.ID, "error", err)
-		ok = false
+	if err := service.recordCHDCheck(ctx, romFile, scan.Check); err != nil {
+		return err
 	}
-	format := romdomain.FormatCHD
-	if !ok {
-		track, dvd, err := service.images.InspectDVD(ctx, random, content.Size)
-		if err != nil {
-			if ctx.Err() != nil {
-				return ctx.Err()
-			}
-			slog.WarnContext(ctx, "could not read DVD image", "rom_file_id", romFile.ID, "error", err)
-			dvd = false
+	if scan.ReadErr != nil {
+		if ctx.Err() != nil {
+			return ctx.Err()
 		}
-		if !dvd {
-			if content.Size > 0 && content.Size%romdomain.ISOSectorBytes == 0 {
-				// An ISO whose CHD the library holds is that disc again.
-				if err := service.refuseHeldISO(ctx, romFile.ID, content.Size, romFile.Hash); err != nil {
-					return err
-				}
+		// A damaged or unsupported CHD stays a plain file: it can still be downloaded.
+		slog.WarnContext(ctx, "could not read disc image", "rom_file_id", romFile.ID, "error", scan.ReadErr)
+	}
+	format, tracks := scan.Format, scan.Tracks
+	if format == "" {
+		if content.Size > 0 && content.Size%romdomain.ISOSectorBytes == 0 {
+			// An ISO whose CHD the library holds is that disc again.
+			if err := service.refuseHeldISO(ctx, romFile.ID, content.Size, romFile.Hash); err != nil {
+				return err
 			}
-			return service.repository.SaveDisc(ctx, romFile.ID, romdomain.FormatFile, nil, nil)
 		}
-		format, tracks = romdomain.FormatDVD, []romdomain.DiscTrack{track}
+		return service.repository.SaveDisc(ctx, romFile.ID, romdomain.FormatFile, nil, nil)
 	}
 	identity := romdomain.DiscIdentity(tracks)
-	if existing, err := service.repository.FindROMFileByDiscIdentity(ctx, identity); err != nil {
+	existing, err := service.repository.FindROMFileByDiscIdentity(ctx, identity)
+	if err == nil && existing == nil && len(tracks) == 1 {
+		existing, err = service.heldISO(ctx, tracks[0])
+	}
+	if err != nil {
 		return err
-	} else if existing != nil && existing.ID != romFile.ID {
+	}
+	if existing != nil && existing.ID != romFile.ID {
+		if taken, err := service.takeOver(ctx, romFile, scan, *existing); err != nil || taken {
+			return errors.Join(fault.ROMAlreadyExists(existing.ID, identity), err, ifTaken(taken))
+		}
 		return fault.ROMAlreadyExists(existing.ID, identity)
 	}
 	if err := service.repository.SaveDisc(ctx, romFile.ID, format, &identity, tracks); err != nil {

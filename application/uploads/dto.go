@@ -17,12 +17,12 @@ type UploadInput struct {
 
 type UploadAcceptedDTO struct {
 	UploadID string `json:"upload_id"`
-	Status   string `json:"status"`
+	Status   string `json:"status" ts:"UploadState"`
 }
 
 type UploadStatusDTO struct {
 	UploadID string  `json:"upload_id"`
-	Status   string  `json:"status"`
+	Status   string  `json:"status" ts:"UploadState"`
 	ROMID    *string `json:"rom_id"`
 	Error    *string `json:"error"`
 	// BIOSID and BIOS are set when the upload became a BIOS file.

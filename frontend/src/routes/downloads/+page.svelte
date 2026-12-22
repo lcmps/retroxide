@@ -91,7 +91,7 @@
 				<h2 id="download-queue-title">{t('downloads.queue.title', 'Download Queue')}</h2>
 				<div class="download-section__actions">
 					{#if pending > 0}
-						<ActionButton type="button" onclick={() => void startAll()} disabled={downloadingAll} aria-busy={downloadingAll} title={t('downloads.actions.allHint', 'Download every queued ROM, one after another')}>
+						<ActionButton type="button" onclick={() => void startAll()} disabled={downloadingAll} aria-busy={downloadingAll} hint={t('downloads.actions.allHint', 'Download every queued ROM, one after another')}>
 							{t('downloads.actions.all', 'Download all')}
 						</ActionButton>
 					{/if}
@@ -108,7 +108,7 @@
 						<div>
 							<strong>{item.title}</strong>
 							<span>{item.platform}</span>
-							<span class="download-status" class:download-status--failed={item.status === 'failed'}>
+							<span class={['download-status', { 'download-status--failed': item.status === 'failed' }]}>
 								{statusLabel(item.status)}{#if item.status === 'completed' && item.filename} · {item.filename}{/if}
 							</span>
 							{#if item.status === 'failed' && item.error}<span class="download-status download-status--failed" role="alert">{item.error}</span>{/if}
@@ -130,7 +130,7 @@
 		{:else}
 			<ul class="download-list">
 				{#each catalog.items as rom (rom.rom_id)}
-					{@const queued = queue.has(rom.rom_id)}
+					{const queued = $derived(queue.has(rom.rom_id))}
 					<li class="download-row">
 						<div><strong>{rom.title}</strong><span>{rom.platform_name}</span></div>
 						<ActionButton
@@ -139,7 +139,7 @@
 							disabled={queued}
 							onclick={() => addToQueue(rom)}
 							aria-label={queued ? t('downloads.actions.queuedFor', '{title} is in the queue', { title: rom.title }) : t('downloads.actions.addFor', 'Add {title} to the download queue', { title: rom.title })}
-							title={queued ? undefined : t('downloads.actions.addFor', 'Add {title} to the download queue', { title: rom.title })}
+							hint={queued ? undefined : t('downloads.actions.addFor', 'Add {title} to the download queue', { title: rom.title })}
 						>{queued ? t('downloads.actions.queued', 'Queued') : t('downloads.actions.add', 'Add to queue')}</ActionButton>
 					</li>
 				{/each}

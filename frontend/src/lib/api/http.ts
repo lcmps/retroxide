@@ -6,9 +6,6 @@ import type {
   SessionResponse
 } from './types';
 import { ApiClientError, parseApiErrorPayload } from './errors';
-import {
-  parseSessionResponse
-} from './schemas';
 
 export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '/api/v1').replace(/\/$/, '');
 const SESSION_STORAGE_KEY = 'retroxide.session';
@@ -179,7 +176,7 @@ async function refreshUnlessRotated(expectedRefreshToken: string): Promise<boole
       return false;
     }
 
-    persistStoredSession(parseSessionResponse(await response.json()));
+    persistStoredSession((await response.json()) as SessionResponse);
     return true;
   } catch {
     return false;

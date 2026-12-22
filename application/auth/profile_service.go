@@ -20,13 +20,13 @@ type ProfileResponse struct {
 	Email  string `json:"email"`
 	// Username is the optional sign-in name; null when the user signs in by email only.
 	Username *string `json:"username"`
-	Role     string  `json:"role"`
+	Role     string  `json:"role" ts:"UserRole"`
 	// Locale is the chosen interface language; null follows the browser.
 	Locale *string `json:"locale"`
 	// Font is the chosen interface font; null uses the application default.
-	Font *string `json:"font"`
+	Font *string `json:"font" ts:"UIFont"`
 	// Theme is the chosen interface colour theme; null uses the application default.
-	Theme *string `json:"theme"`
+	Theme *string `json:"theme" ts:"UITheme"`
 	// CoverBadges is whether library covers show the verification badge.
 	CoverBadges bool `json:"cover_badges"`
 	// ServerVersion is the release the server is, such as v0.18.4, or "dev" for other builds.

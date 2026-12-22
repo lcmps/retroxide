@@ -3,7 +3,7 @@ import { ApiClientError } from '#lib/api/errors.js';
 import type { Bootstrap, Profile } from '#lib/api/types.js';
 import { BootstrapSession } from './bootstrap.svelte.js';
 
-const profile: Profile = { user_id: 'usr_1', email: 'mario@example.com', username: null, role: 'user', locale: null, font: 'ubuntu', theme: null };
+const profile: Profile = { user_id: 'usr_1', email: 'mario@example.com', username: null, role: 'user', locale: null, font: 'ubuntu', theme: null, cover_badges: true, server_version: 'dev' };
 const ready: Bootstrap = { setup_required: false, appearance: { font: 'pixel', theme: 'classic' }, profile };
 
 describe('BootstrapSession', () => {

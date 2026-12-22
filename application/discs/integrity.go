@@ -31,8 +31,16 @@ func (service *Service) CheckCHD(ctx context.Context, romFileID string) error {
 // only reported: it can still be downloaded, and may be the only copy there is.
 func (service *Service) checkCHD(ctx context.Context, romFile romdomain.ROMFile, content io.ReaderAt, size int64) error {
 	check, err := service.images.Check(ctx, content, size)
-	if err != nil || check == "" || check == romFile.CHDCheck {
+	if err != nil {
 		return err
+	}
+	return service.recordCHDCheck(ctx, romFile, check)
+}
+
+// recordCHDCheck records check, unless it is no news.
+func (service *Service) recordCHDCheck(ctx context.Context, romFile romdomain.ROMFile, check romdomain.CHDCheck) error {
+	if check == "" || check == romFile.CHDCheck {
+		return nil
 	}
 	if check == romdomain.CHDCheckMismatch || check == romdomain.CHDCheckDamaged {
 		slog.WarnContext(ctx, "a CHD failed its own check", "rom_file_id", romFile.ID, "check", string(check))

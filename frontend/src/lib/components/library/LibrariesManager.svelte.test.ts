@@ -65,12 +65,14 @@ describe('LibrariesManager', () => {
 		client.listLibraries.mockResolvedValue([favourites, rpgs]);
 		client.deleteLibrary.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(undefined);
 		render(LibrariesManager);
-		await fireEvent.click(await screen.findByRole('button', { name: 'Delete RPGs' }));
-		const ask = screen.getByRole('group', { name: 'Delete RPGs? Its ROMs stay in your catalog.' });
-		await fireEvent.click(within(ask).getByRole('button', { name: 'Delete' }));
+		const ask = async () => {
+			await fireEvent.click(await screen.findByRole('button', { name: 'Delete RPGs' }));
+			return screen.getByRole('alertdialog', { name: 'Delete RPGs? Its ROMs stay in your catalog.' });
+		};
+		await fireEvent.click(within(await ask()).getByRole('button', { name: 'Delete' }));
 		expect(await screen.findByRole('alert')).toBeTruthy();
 		expect(names()).toEqual(['Favourites', 'RPGs']);
-		await fireEvent.click(within(ask).getByRole('button', { name: 'Delete' }));
+		await fireEvent.click(within(await ask()).getByRole('button', { name: 'Delete' }));
 		await waitFor(() => expect(names()).toEqual(['Favourites']));
 		expect(client.deleteLibrary).toHaveBeenCalledWith('lib_rpg');
 		expect(screen.queryByRole('alert')).toBeNull();

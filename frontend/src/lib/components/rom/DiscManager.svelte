@@ -1,8 +1,9 @@
 <script lang="ts">
+	import { Combobox } from 'bits-ui';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { Dialog } from 'bits-ui';
 	import ActionButton from '#lib/components/ActionButton.svelte';
+	import ConfirmDialog from '#lib/components/ui/ConfirmDialog.svelte';
 	import { getRom, listRoms, mergeRom, removeDisc, reorderDiscs, splitDisc } from '#lib/api/client.js';
 	import { ApiClientError } from '#lib/api/errors.js';
 	import type { RomDetail, RomDiscEntry, RomSummary } from '#lib/api/types.js';
@@ -45,12 +46,19 @@
 	let mergeError = $state('');
 
 	let term = $state('');
+	/** The results list is shown, until a pick, Escape or a click elsewhere closes it. */
+	let listOpen = $state(false);
 	let results = $state<RomSummary[]>([]);
 	let searching = $state(false);
 	let searched = $state(false);
 	let searchError = $state('');
 	let searchRound = 0;
 	let searchTimer: ReturnType<typeof setTimeout> | undefined;
+
+	function chooseMerge(romId: string): void {
+		const source = results.find((entry) => entry.rom_id === romId);
+		if (source) pending = { kind: 'merge', source };
+	}
 
 	// Nothing is fetched until a term is typed; a newer search makes an older answer stale.
 	$effect(() => {
@@ -170,10 +178,40 @@
 
 	<div class="disc-merge">
 		<h3 id="{id}-merge">{t('rom.manage.mergeTitle', 'Merge another title into this one')}</h3>
-		<label class="disc-merge__field">
-			<span>{t('rom.manage.mergeLabel', 'Find a title')}</span>
-			<input type="search" bind:value={term} disabled={busy} autocomplete="off" aria-describedby="{id}-merge-hint" />
-		</label>
+		<Combobox.Root
+			type="single"
+			bind:value={() => '', (picked) => chooseMerge(picked)}
+			bind:open={() => listOpen && results.length > 0, (open) => (listOpen = open)}
+			items={results.map((entry) => ({ value: entry.rom_id, label: entry.title }))}
+			disabled={busy}
+		>
+			<label class="disc-merge__field">
+				<span>{t('rom.manage.mergeLabel', 'Find a title')}</span>
+				<Combobox.Input
+					class="disc-merge__input"
+					autocomplete="off"
+					aria-describedby="{id}-merge-hint"
+					oninput={(event) => {
+						term = event.currentTarget.value;
+						listOpen = true;
+					}}
+				/>
+			</label>
+			<Combobox.Portal>
+				<Combobox.Content class="pixel-select__content" sideOffset={4}>
+					<Combobox.Viewport class="pixel-select__viewport">
+						{#each results as entry (entry.rom_id)}
+							<Combobox.Item class="pixel-select__item" value={entry.rom_id} label={entry.title}>
+								<span class="disc-merge__option">
+									<span class="disc-merge__name">{entry.title}</span>
+									<span class="disc-merge__meta">{entry.platform_name} · {discCount(entry)}</span>
+								</span>
+							</Combobox.Item>
+						{/each}
+					</Combobox.Viewport>
+				</Combobox.Content>
+			</Combobox.Portal>
+		</Combobox.Root>
 		<p class="hint" id="{id}-merge-hint">{t('rom.manage.mergeHint', 'Its discs are added to this title. Search by title.')}</p>
 		<div role="status" aria-live="polite">
 			{#if searching}
@@ -183,51 +221,28 @@
 			{/if}
 		</div>
 		{#if searchError}<p class="disc-manager__error" role="alert">{searchError}</p>{/if}
-		{#if results.length}
-			<ul class="disc-merge__results">
-				{#each results as entry (entry.rom_id)}
-					<li>
-						<button type="button" class="disc-merge__result" disabled={busy} aria-haspopup="dialog" onclick={() => (pending = { kind: 'merge', source: entry })}>
-							<span class="disc-merge__name">{entry.title}</span>
-							<span class="disc-merge__meta">{entry.platform_name || entry.platform} · {discCount(entry)}</span>
-						</button>
-					</li>
-				{/each}
-			</ul>
-		{/if}
 		{#if mergeError}<p class="disc-manager__error" role="alert">{mergeError}</p>{/if}
 	</div>
 </section>
 
-<!-- The overlay and dialog classes are the ones Delete ROM uses, defined in the ROM page. -->
-<Dialog.Root open={pending !== null} onOpenChange={(open) => { if (!open && !working) pending = null; }}>
-	<Dialog.Portal>
-		<Dialog.Overlay class="rom-delete-overlay" />
-		<Dialog.Content class="rom-delete-dialog" onEscapeKeydown={(event) => { if (working) event.preventDefault(); }} onInteractOutside={(event) => { if (working) event.preventDefault(); }}>
-			{#if pending?.kind === 'remove'}
-				<Dialog.Title class="rom-delete-title">{t('rom.manage.removeTitle', 'Remove disc {number}?', { number: pending.disc.number })}</Dialog.Title>
-				<Dialog.Description class="rom-delete-description">
-					{t('rom.manage.removeDescription', 'Permanently delete the files of disc {number} ({filename})? Files still used by other ROMs will be kept. This cannot be undone.', { number: pending.disc.number, filename: pending.disc.filename })}
-				</Dialog.Description>
-			{:else if pending?.kind === 'merge'}
-				<Dialog.Title class="rom-delete-title">{t('rom.manage.mergeConfirmTitle', 'Merge {source} into {title}?', { source: pending.source.title, title: rom.title })}</Dialog.Title>
-				<Dialog.Description class="rom-delete-description">
-					{t('rom.manage.mergeDescription', 'The discs of {source} are added to {title}, which keeps its own details. {source} is then deleted, with its details and cover. This cannot be undone.', { source: pending.source.title, title: rom.title })}
-				</Dialog.Description>
-			{/if}
-			<div class="disc-manager__dialog-actions">
-				<ActionButton variant="secondary" disabled={busy} onclick={() => (pending = null)}>{t('common.actions.cancel', 'Cancel')}</ActionButton>
-				<ActionButton variant="danger" disabled={busy} aria-busy={working} onclick={confirm}>
-					{#if pending?.kind === 'merge'}
-						{working ? t('rom.manage.merging', 'Merging...') : t('rom.manage.mergeConfirm', 'Merge titles')}
-					{:else}
-						{working ? t('rom.manage.removing', 'Removing...') : t('rom.manage.removeConfirm', 'Remove permanently')}
-					{/if}
-				</ActionButton>
-			</div>
-		</Dialog.Content>
-	</Dialog.Portal>
-</Dialog.Root>
+<ConfirmDialog
+	bind:open={() => pending !== null, (open) => { if (!open) pending = null; }}
+	title={pending?.kind === 'merge'
+		? t('rom.manage.mergeConfirmTitle', 'Merge {source} into {title}?', { source: pending.source.title, title: rom.title })
+		: pending?.kind === 'remove'
+			? t('rom.manage.removeTitle', 'Remove disc {number}?', { number: pending.disc.number })
+			: ''}
+	description={pending?.kind === 'merge'
+		? t('rom.manage.mergeDescription', 'The discs of {source} are added to {title}, which keeps its own details. {source} is then deleted, with its details and cover. This cannot be undone.', { source: pending.source.title, title: rom.title })
+		: pending?.kind === 'remove'
+			? t('rom.manage.removeDescription', 'Permanently delete the files of disc {number} ({filename})? Files still used by other ROMs will be kept. This cannot be undone.', { number: pending.disc.number, filename: pending.disc.filename })
+			: ''}
+	confirmLabel={pending?.kind === 'merge' ? t('rom.manage.mergeConfirm', 'Merge titles') : t('rom.manage.removeConfirm', 'Remove permanently')}
+	busyLabel={pending?.kind === 'merge' ? t('rom.manage.merging', 'Merging...') : t('rom.manage.removing', 'Removing...')}
+	busy={working}
+	confirmDisabled={busy}
+	onconfirm={confirm}
+/>
 
 <style>
 	.disc-manager {
@@ -249,8 +264,7 @@
 		font-size: 0.6rem;
 	}
 
-	.disc-list,
-	.disc-merge__results {
+	.disc-list {
 		display: grid;
 		gap: 0.6rem;
 		margin: 0;
@@ -283,16 +297,10 @@
 		color: var(--pixel-muted);
 	}
 
-	.disc-row__actions,
-	.disc-manager__dialog-actions {
+	.disc-row__actions {
 		display: flex;
 		flex-wrap: wrap;
 		gap: 0.5rem;
-	}
-
-	.disc-manager__dialog-actions {
-		justify-content: flex-end;
-		gap: 0.75rem;
 	}
 
 	.disc-merge {
@@ -312,7 +320,7 @@
 		color: var(--pixel-muted);
 	}
 
-	input {
+	.disc-merge :global(.disc-merge__input) {
 		width: 100%;
 		min-width: 0;
 		min-height: 2.4rem;
@@ -325,8 +333,7 @@
 		font-size: 0.6rem;
 	}
 
-	input:focus-visible,
-	.disc-merge__result:focus-visible {
+	.disc-merge :global(.disc-merge__input:focus-visible) {
 		outline: 2px solid var(--pixel-focus);
 		outline-offset: 2px;
 	}
@@ -338,29 +345,13 @@
 		color: var(--pixel-muted);
 	}
 
-	.disc-merge__result {
+
+
+
+	.disc-merge__option {
 		display: grid;
 		gap: 0.2rem;
-		width: 100%;
-		padding: 0.6rem 0.75rem;
-		border: 2px solid var(--pixel-border-strong);
-		border-radius: 0.4rem;
-		background: transparent;
-		color: var(--pixel-text);
-		font: inherit;
-		text-align: start;
-		cursor: pointer;
 	}
-
-	.disc-merge__result:hover:not(:disabled) {
-		background: var(--pixel-panel-strong);
-	}
-
-	.disc-merge__result:disabled {
-		opacity: 0.6;
-		cursor: not-allowed;
-	}
-
 	.disc-merge__name {
 		font-size: 0.6rem;
 		line-height: 1.5;

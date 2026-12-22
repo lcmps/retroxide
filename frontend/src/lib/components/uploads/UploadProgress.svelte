@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { useTranslate } from '#lib/i18n/helpers.js';
 	import { i18n } from '#lib/i18n/store.svelte.js';
+	import ProgressBar from '#lib/components/ui/ProgressBar.svelte';
 
 	/** Transfer progress as a percentage from 0 to 100. */
 	let { percent }: { percent: number } = $props();
@@ -10,8 +11,8 @@
 </script>
 
 <div class="progress-block" aria-live="polite">
-	<label for={id}>{t('uploads.progress.label', 'Upload progress')}</label>
-	<progress {id} max="100" value={percent}></progress>
+	<span id={id} class="progress-block__label">{t('uploads.progress.label', 'Upload progress')}</span>
+	<ProgressBar aria-labelledby={id} value={percent} />
 	<span>{percent}%</span>
 </div>
 
@@ -25,14 +26,8 @@
 		min-width: 0;
 	}
 
-	label {
+	.progress-block__label {
 		grid-column: 1 / -1;
-	}
-
-	progress {
-		width: 100%;
-		height: 1rem;
-		accent-color: var(--pixel-accent-strong);
 	}
 
 	@media (max-width: 640px) {
@@ -40,11 +35,11 @@
 			grid-template-columns: minmax(0, 1fr);
 		}
 
-		label {
+		.progress-block__label {
 			grid-column: auto;
 		}
 
-		span {
+		span:last-child {
 			justify-self: end;
 		}
 	}

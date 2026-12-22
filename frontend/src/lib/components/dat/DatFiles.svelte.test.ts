@@ -12,6 +12,7 @@ const client = vi.hoisted(() => ({
 }));
 vi.mock('#lib/api/client.js', () => client);
 
+import { choose } from '#lib/test/bits.js';
 import DatFiles from './DatFiles.svelte';
 
 function datFile(overrides: Partial<DatFile> = {}): DatFile {
@@ -70,8 +71,7 @@ describe('DatFiles', () => {
 		await fireEvent.change(input, { target: { files: [file] } });
 		await fireEvent.click(screen.getByRole('button', { name: 'Upload DAT' }));
 		expect(await screen.findByText('Choose the platform this DAT is for.')).toBeTruthy();
-		await screen.findByRole('option', { name: 'Game Boy' });
-		await fireEvent.change(screen.getByLabelText('Platform'), { target: { value: 'gb' } });
+		await choose(screen.getByLabelText('Platform'), 'Game Boy');
 		await fireEvent.click(screen.getByRole('button', { name: 'Upload DAT' }));
 		await waitFor(() => expect(client.uploadDat).toHaveBeenLastCalledWith(file, 'gb'));
 		expect(await screen.findByText('The DAT for Game Boy is being imported.')).toBeTruthy();

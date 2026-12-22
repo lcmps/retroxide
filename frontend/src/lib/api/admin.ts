@@ -1,4 +1,6 @@
 import type {
+  DuplicateDiscs,
+  MergedDuplicates,
   Webhook,
   WebhookDeliveryPage,
   WebhookInput,
@@ -17,21 +19,12 @@ import type {
   DeleteUserResponse,
   ManagedUser,
   UpdateUserRequest,
-  SettingsResponse
+  SettingsResponse,
+  CancelResponse,
+  CountResponse,
+  StorageHistoryResponse,
+  WebhookListResponse
 } from './types';
-import {
-  parseAuditPage,
-  parseCancelOutcome,
-  parseCount,
-  parseJobsPage,
-  parseJobsSummary,
-  parseWebhook,
-  parseWebhookDeliveryPage,
-  parseWebhookList,
-  parseWebhookTestResult,
-  parseStorageHistory,
-  parseStorageSnapshot
-} from './schemas';
 import { requestResponse, requestJson, requestNoContent } from './http';
 
 /** Lists every account (administrators only). */
@@ -100,7 +93,7 @@ export function listAuditEvents(filters: AuditFilters = {}, cursor?: string, lim
   if (cursor) {
     params.set('cursor', cursor);
   }
-  return requestJson<unknown>(`/audit?${params.toString()}`, { withAuth: true }).then(parseAuditPage);
+  return requestJson<AuditPage>(`/audit?${params.toString()}`, { withAuth: true });
 }
 
 /**
@@ -120,7 +113,7 @@ export async function downloadAuditCsv(filters: AuditFilters = {}): Promise<{ bl
 
 /** Counts the background work by state and kind (administrators only). */
 export function getJobsSummary(): Promise<JobsSummary> {
-  return requestJson<unknown>('/jobs/summary', { withAuth: true }).then(parseJobsSummary);
+  return requestJson<JobsSummary>('/jobs/summary', { withAuth: true });
 }
 
 /** Lists the background work of kind in state (administrators only). */
@@ -129,7 +122,7 @@ export function listJobs(state: JobState, kind: JobKind, cursor?: string, limit 
   if (cursor) {
     params.set('cursor', cursor);
   }
-  return requestJson<unknown>(`/jobs?${params.toString()}`, { withAuth: true }).then(parseJobsPage);
+  return requestJson<JobsPage>(`/jobs?${params.toString()}`, { withAuth: true });
 }
 
 /** Queues a failed piece of work again. */
@@ -139,7 +132,7 @@ export function retryJob(id: string): Promise<void> {
 
 /** Stops work that has not finished; the outcome says whether it was in time. */
 export function cancelJob(id: string): Promise<CancelOutcome> {
-  return requestJson<unknown>(`/jobs/${encodeURIComponent(id)}/cancel`, { method: 'POST', withAuth: true }).then(parseCancelOutcome);
+  return requestJson<CancelResponse>(`/jobs/${encodeURIComponent(id)}/cancel`, { method: 'POST', withAuth: true }).then((response) => response.outcome);
 }
 
 /** Forgets one failure without retrying it. */
@@ -149,37 +142,37 @@ export function dismissJob(id: string): Promise<void> {
 
 /** Queues every failure of kind again, and returns how many. */
 export function retryFailedJobs(kind: JobKind): Promise<number> {
-  return requestJson<unknown>(`/jobs/failed/retry?kind=${kind}`, { method: 'POST', withAuth: true }).then(parseCount);
+  return requestJson<CountResponse>(`/jobs/failed/retry?kind=${kind}`, { method: 'POST', withAuth: true }).then((response) => response.count);
 }
 
 /** Forgets every failure of kind, and returns how many. */
 export function clearFailedJobs(kind: JobKind): Promise<number> {
-  return requestJson<unknown>(`/jobs/failed?kind=${kind}`, { method: 'DELETE', withAuth: true }).then(parseCount);
+  return requestJson<CountResponse>(`/jobs/failed?kind=${kind}`, { method: 'DELETE', withAuth: true }).then((response) => response.count);
 }
 
 /** Lists the webhooks; administrators only. */
 export function listWebhooks(): Promise<Webhook[]> {
-  return requestJson<unknown>('/webhooks', { withAuth: true }).then(parseWebhookList);
+  return requestJson<WebhookListResponse>('/webhooks', { withAuth: true }).then((response) => response.items);
 }
 
 /** Adds a webhook; a generic one comes back with its signing secret, this once. */
 export function createWebhook(input: WebhookInput): Promise<Webhook> {
-  return requestJson<unknown>('/webhooks', {
+  return requestJson<Webhook>('/webhooks', {
     method: 'POST',
     withAuth: true,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(input)
-  }).then(parseWebhook);
+  });
 }
 
 /** Changes the fields input names. */
 export function updateWebhook(id: string, input: WebhookInput): Promise<Webhook> {
-  return requestJson<unknown>(`/webhooks/${encodeURIComponent(id)}`, {
+  return requestJson<Webhook>(`/webhooks/${encodeURIComponent(id)}`, {
     method: 'PATCH',
     withAuth: true,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(input)
-  }).then(parseWebhook);
+  });
 }
 
 export function deleteWebhook(id: string): Promise<void> {
@@ -188,12 +181,12 @@ export function deleteWebhook(id: string): Promise<void> {
 
 /** Gives a generic webhook a new signing secret, returned this once. */
 export function rotateWebhookSecret(id: string): Promise<Webhook> {
-  return requestJson<unknown>(`/webhooks/${encodeURIComponent(id)}/rotate-secret`, { method: 'POST', withAuth: true }).then(parseWebhook);
+  return requestJson<Webhook>(`/webhooks/${encodeURIComponent(id)}/rotate-secret`, { method: 'POST', withAuth: true });
 }
 
 /** Sends a test notification now and says how it went. */
 export function testWebhook(id: string): Promise<WebhookTestResult> {
-  return requestJson<unknown>(`/webhooks/${encodeURIComponent(id)}/test`, { method: 'POST', withAuth: true }).then(parseWebhookTestResult);
+  return requestJson<WebhookTestResult>(`/webhooks/${encodeURIComponent(id)}/test`, { method: 'POST', withAuth: true });
 }
 
 export function listWebhookDeliveries(id: string, cursor?: string, limit = 20): Promise<WebhookDeliveryPage> {
@@ -201,7 +194,7 @@ export function listWebhookDeliveries(id: string, cursor?: string, limit = 20): 
   if (cursor) {
     params.set('cursor', cursor);
   }
-  return requestJson<unknown>(`/webhooks/${encodeURIComponent(id)}/deliveries?${params.toString()}`, { withAuth: true }).then(parseWebhookDeliveryPage);
+  return requestJson<WebhookDeliveryPage>(`/webhooks/${encodeURIComponent(id)}/deliveries?${params.toString()}`, { withAuth: true });
 }
 
 /** Sends a failed delivery again. */
@@ -211,20 +204,30 @@ export function retryWebhookDelivery(id: number): Promise<void> {
 
 /** The storage volumes and what fills them; administrators only. */
 export function getStorage(): Promise<StorageSnapshot> {
-  return requestJson<unknown>('/storage', { withAuth: true }).then(parseStorageSnapshot);
+  return requestJson<StorageSnapshot>('/storage', { withAuth: true });
 }
 
 /** Each volume's space on each of the last days, oldest first. */
 export function getStorageHistory(days = 90): Promise<StorageHistoryPoint[]> {
-  return requestJson<unknown>(`/storage/history?days=${days}`, { withAuth: true }).then(parseStorageHistory);
+  return requestJson<StorageHistoryResponse>(`/storage/history?days=${days}`, { withAuth: true }).then((response) => response.items);
+}
+
+/** The discs stored twice, and the space merging them frees; administrators only. */
+export function getDuplicateDiscs(): Promise<DuplicateDiscs> {
+  return requestJson<DuplicateDiscs>('/storage/duplicates', { withAuth: true });
+}
+
+/** Keeps one copy of each disc stored twice, and deletes the other. */
+export function mergeDuplicateDiscs(): Promise<MergedDuplicates> {
+  return requestJson<MergedDuplicates>('/storage/duplicates/merge', { method: 'POST', withAuth: true });
 }
 
 function sendStorage(path: string, method: string, input?: StorageVolumeInput): Promise<StorageSnapshot> {
-  return requestJson<unknown>(path, {
+  return requestJson<StorageSnapshot>(path, {
     method,
     withAuth: true,
     ...(input ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input) } : {})
-  }).then(parseStorageSnapshot);
+  });
 }
 
 /** Adds a mounted folder as storage; it must be empty, or have been storage here before. */

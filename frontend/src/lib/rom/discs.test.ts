@@ -3,11 +3,11 @@ import type { RomDisc, RomDiscEntry } from '#lib/api/types.js';
 import { compressionOutcome, pickDisc, rememberRequested } from './discs.js';
 
 function disc(format: RomDisc['format'], requested = false): RomDisc {
-	return { format, tracks: [], can_compress: false, compression_requested: requested };
+	return { format, tracks: [], can_compress: false, can_recompress: false, compression_requested: requested };
 }
 
 function entry(number: number, d: RomDisc | null = null): RomDiscEntry {
-	return { number, rom_file_id: `file-${number}`, filename: `Disc ${number}.cue`, size: 1, hash: { sha256: '', sha1: '', md5: '' }, disc: d };
+	return { number, rom_file_id: `file-${number}`, filename: `Disc ${number}.cue`, size: 1, hash: { sha256: '', sha1: '', md5: '', crc32: '00000000' }, disc: d };
 }
 
 describe('pickDisc', () => {

@@ -1,11 +1,14 @@
 <script lang="ts">
 	import { Button } from 'bits-ui';
+	import Hint from '#lib/components/ui/Hint.svelte';
 	import type { Snippet } from 'svelte';
 	import type { HTMLButtonAttributes } from 'svelte/elements';
 
 	type Props = Omit<HTMLButtonAttributes, 'children'> & {
 		children?: Snippet;
 		variant?: 'primary' | 'secondary' | 'danger';
+		/** Shown on hover and focus. */
+		hint?: string;
 	};
 
 	let {
@@ -14,20 +17,23 @@
 		variant = 'primary',
 		type = 'button',
 		disabled = false,
+		hint,
 		...rest
 	}: Props = $props();
+
+	// The trigger's types are bits-ui's own; these attributes are a button's, which it takes as they are.
+	const triggerRest = $derived(rest as Record<string, unknown>);
 </script>
 
-<Button.Root
-	{type}
-	{disabled}
-	class={`action-button action-button--${variant} ${className}`.trim()}
-	{...rest}
->
-	{#if children}
-		{@render children()}
-	{/if}
-</Button.Root>
+{#if hint}
+	<Hint {hint} {type} {disabled} class={`action-button action-button--${variant} ${className}`.trim()} {...triggerRest}>
+		{@render children?.()}
+	</Hint>
+{:else}
+	<Button.Root {type} {disabled} class={`action-button action-button--${variant} ${className}`.trim()} {...rest}>
+		{@render children?.()}
+	</Button.Root>
+{/if}
 
 <style>
 	:global(.action-button) {

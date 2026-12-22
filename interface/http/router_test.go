@@ -2,6 +2,7 @@ package http
 
 import (
 	"bytes"
+	"compress/gzip"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -101,15 +102,40 @@ func TestRouterAllowsPublicSessionPathPastAuthMiddleware(t *testing.T) {
 
 func TestRouterServesPublicLocaleWithCacheHeader(t *testing.T) {
 	gin.SetMode(gin.TestMode)
-	router := NewRouter(Dependencies{Locales: map[string][]byte{"en": []byte(`{"message":"ok"}`)}}, Options{})
-	request := httptest.NewRequest(http.MethodGet, "/api/v1/i18n/en", nil)
-	response := httptest.NewRecorder()
-	router.ServeHTTP(response, request)
-	if response.Code != http.StatusOK || response.Body.String() != `{"message":"ok"}` {
-		t.Fatalf("locale response = %d %q", response.Code, response.Body.String())
+	catalog := `{"message":"` + strings.Repeat("ok ", 1000) + `"}`
+	router := NewRouter(Dependencies{Locales: map[string][]byte{"en": []byte(catalog)}}, Options{})
+	get := func(headers map[string]string) *httptest.ResponseRecorder {
+		request := httptest.NewRequest(http.MethodGet, "/api/v1/i18n/en", nil)
+		for name, value := range headers {
+			request.Header.Set(name, value)
+		}
+		response := httptest.NewRecorder()
+		router.ServeHTTP(response, request)
+		return response
 	}
-	if response.Header().Get("Cache-Control") != "public, max-age=3600" || response.Header().Get("Content-Type") != "application/json" {
-		t.Fatalf("locale headers = %#v", response.Header())
+	plain := get(nil)
+	etag := plain.Header().Get("ETag")
+	if plain.Code != http.StatusOK || plain.Body.String() != catalog || etag == "" {
+		t.Fatalf("locale response = %d %q, etag %q", plain.Code, plain.Body.String()[:20], etag)
+	}
+	if plain.Header().Get("Cache-Control") != "no-cache" || plain.Header().Get("Content-Type") != "application/json" {
+		t.Fatalf("locale headers = %#v", plain.Header())
+	}
+	// A browser holding this catalog is told it still holds, without the body.
+	if kept := get(map[string]string{"If-None-Match": etag}); kept.Code != http.StatusNotModified || kept.Body.Len() != 0 {
+		t.Fatalf("revalidating = %d, %d bytes", kept.Code, kept.Body.Len())
+	}
+	// One that accepts gzip gets the catalog compressed once, not again by the middleware.
+	zipped := get(map[string]string{"Accept-Encoding": "gzip"})
+	if zipped.Header().Get("Content-Encoding") != "gzip" || zipped.Body.Len() >= len(catalog)/4 {
+		t.Fatalf("gzipped = %q, %d bytes", zipped.Header().Get("Content-Encoding"), zipped.Body.Len())
+	}
+	reader, err := gzip.NewReader(zipped.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if body, err := io.ReadAll(reader); err != nil || string(body) != catalog {
+		t.Fatalf("the gzipped catalog differs: %v", err)
 	}
 }
 
@@ -235,7 +261,7 @@ func TestRouterRegistersEveryMountedRustRoute(t *testing.T) {
 		"POST /api/v1/webhooks/:id/rotate-secret", "POST /api/v1/webhooks/:id/test", "GET /api/v1/webhooks/:id/deliveries",
 		"POST /api/v1/webhooks/deliveries/:id/retry",
 		"GET /api/v1/storage", "GET /api/v1/storage/history", "POST /api/v1/storage/volumes", "PATCH /api/v1/storage/volumes/:id",
-		"DELETE /api/v1/storage/volumes/:id", "POST /api/v1/storage/volumes/:id/drain", "POST /api/v1/storage/volumes/:id/undrain",
+		"DELETE /api/v1/storage/volumes/:id", "POST /api/v1/storage/volumes/:id/drain", "POST /api/v1/storage/volumes/:id/undrain", "GET /api/v1/storage/duplicates", "POST /api/v1/storage/duplicates/merge",
 		"GET /api/v1/dat", "POST /api/v1/dat", "GET /api/v1/dat/completeness", "GET /api/v1/dat/missing", "GET /api/v1/dat/missing.csv", "POST /api/v1/dat/refresh", "DELETE /api/v1/dat/:id",
 		"GET /api/v1/me", "PATCH /api/v1/me", "GET /api/v1/settings", "PATCH /api/v1/settings", "GET /api/v1/appearance",
 	}

@@ -62,7 +62,7 @@
 						{/each}
 					</ul>
 					{#if hasFinished}
-						<ActionButton type="button" onclick={() => queue.clearFinished()} title={t('uploads.queue.clearHint', 'Remove completed and failed uploads from this list')}>
+						<ActionButton type="button" onclick={() => queue.clearFinished()} hint={t('uploads.queue.clearHint', 'Remove completed and failed uploads from this list')}>
 							{t('uploads.queue.clearFinished', 'Clear finished')}
 						</ActionButton>
 					{/if}

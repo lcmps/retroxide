@@ -82,7 +82,7 @@ type VolumeUsage struct {
 	Path     string `json:"path"`
 	Main     bool   `json:"main"`
 	Position int    `json:"position"`
-	State    string `json:"state"`
+	State    string `json:"state" ts:"StorageVolumeState"`
 	Online   bool   `json:"online"`
 	// Reason says why an offline volume is offline.
 	Reason   string `json:"reason,omitempty"`

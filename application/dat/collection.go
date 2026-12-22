@@ -38,7 +38,7 @@ type Owner = *string
 type MissingGame struct {
 	Name    string   `json:"name"`
 	Regions []string `json:"regions"`
-	Flags   []string `json:"flags"`
+	Flags   []string `json:"flags" ts:"DatFlag"`
 	// Disc is the game's disc number, or 0 for a game of one file.
 	Disc int `json:"disc,omitempty"`
 }
@@ -66,8 +66,8 @@ type CollectionRepository interface {
 type DATSummary struct {
 	Name    string `json:"name"`
 	Version string `json:"version"`
-	Source  string `json:"source"`
-	Tracks  string `json:"tracks"`
+	Source  string `json:"source" ts:"DatSource"`
+	Tracks  string `json:"tracks" ts:"DatTracks"`
 }
 
 // PlatformCompleteness is how much of a platform's DAT the library holds.

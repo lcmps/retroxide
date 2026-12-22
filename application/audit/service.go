@@ -20,7 +20,7 @@ const (
 type EventDTO struct {
 	ID         uint64         `json:"id"`
 	At         string         `json:"at"`
-	ActorKind  string         `json:"actor_kind"`
+	ActorKind  string         `json:"actor_kind" ts:"ActorKind"`
 	ActorID    string         `json:"actor_id,omitempty"`
 	ActorName  string         `json:"actor_name,omitempty"`
 	Action     string         `json:"action"`

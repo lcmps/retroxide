@@ -17,6 +17,8 @@
 	import { setUserAppearance } from "#lib/appearance.js";
 	import { platforms } from "#lib/platforms/catalog.svelte.js";
 	import { librarySearchTarget } from "#lib/library/search.js";
+	import Select from "#lib/components/ui/Select.svelte";
+	import Hint from "#lib/components/ui/Hint.svelte";
 
 	type Props = {
 		activePath: string;
@@ -57,6 +59,10 @@
 		}
 		return options;
 	});
+	/** The URL's platform as its option spells it, which may differ in case. */
+	const platformValue = $derived(
+		platformOptions.find((option) => option.value.toLowerCase() === selectedPlatform.toLowerCase())?.value ?? selectedPlatform,
+	);
 	const translate = useTranslate(i18n);
 	const navLinks = $derived([
 		{ path: "/library" as const, label: translate("nav.library", "Library") },
@@ -75,8 +81,8 @@
 		await goto(target.href, { replace: target.replace, reset: false });
 	}
 
-	function changePlatform(event: Event): void {
-		selectedPlatform = (event.currentTarget as HTMLSelectElement).value;
+	function changePlatform(platform: string): void {
+		selectedPlatform = platform;
 		void updateLibrarySearchParams(selectedPlatform, searchText);
 	}
 
@@ -205,22 +211,15 @@
 				<span class="app-shell__assistive"
 					>{translate("rom.fields.platform", "Platform")}</span
 				>
-				<span class="app-shell__control-icon" aria-hidden="true"
-					><Gamepad2 size={15} strokeWidth={2.5} /></span
-				>
-				<select
-					value={selectedPlatform}
+				<Select
+					value={platformValue}
 					onchange={changePlatform}
-					onfocus={() => void platforms.refresh({ force: true })}
+					onopen={() => void platforms.refresh({ force: true })}
+					items={[{ value: "", label: translate("rom.fields.platform", "Platform") }, ...platformOptions]}
 					aria-label={translate("rom.fields.platform", "Platform")}
 				>
-					<option value=""
-						>{translate("rom.fields.platform", "Platform")}</option
-					>
-					{#each platformOptions as platform (platform.value)}
-						<option value={platform.value} selected={platform.value.toLowerCase() === selectedPlatform.toLowerCase()}>{platform.label}</option>
-					{/each}
-				</select>
+					{#snippet icon()}<Gamepad2 size={15} strokeWidth={2.5} aria-hidden="true" />{/snippet}
+				</Select>
 			</label>
 
 			<label
@@ -258,31 +257,44 @@
 		aria-label={translate("app.shell.navigation", "Primary navigation")}
 	>
 		<!-- The same links on every page; the current one is marked. -->
-		{#each navLinks as link (link.path)}
+		{#snippet navLink(link: (typeof navLinks)[number], busy: boolean, props: Record<string, unknown> = {})}
 			<a
+				{...props}
 				href={resolve(link.path)}
-				class:current={inSection(link.path)}
+				class={{ current: inSection(link.path) }}
 				aria-current={activePath === link.path ? "page" : undefined}
-				aria-label={link.path === "/uploads" && uploadQueue.transferring ? uploadsInProgress : undefined}
-				title={link.path === "/uploads" && uploadQueue.transferring ? uploadsInProgress : undefined}
+				aria-label={busy ? uploadsInProgress : undefined}
 			>
 				{link.label}
-				{#if link.path === "/uploads" && uploadQueue.transferring}
+				{#if busy}
 					<span class="app-shell__nav-count" aria-hidden="true">{uploadQueue.transferringCount}</span>
 				{/if}
 			</a>
+		{/snippet}
+		{#each navLinks as link (link.path)}
+			{#if link.path === "/uploads" && uploadQueue.transferring}
+				<Hint hint={uploadsInProgress}>
+					{#snippet child({ props })}{@render navLink(link, true, props)}{/snippet}
+				</Hint>
+			{:else}
+				{@render navLink(link, false)}
+			{/if}
 		{/each}
 		<DropdownMenu.Root>
-			<DropdownMenu.Trigger
-				class={`app-shell__profile${isActive("/profile") || isActive("/users") || isActive("/audit") || isActive("/jobs") ? " current" : ""}`}
-				aria-label={translate("nav.profile", "Profile and settings")}
-				title={translate("nav.profile", "Profile and settings")}
-			>
-				<img src="/components/btns/user.png" alt="" aria-hidden="true" />
-				{#if isAdmin && failedJobs > 0}
-					<span class="app-shell__nav-count app-shell__nav-count--alert" aria-hidden="true">{failedJobs}</span>
-				{/if}
-			</DropdownMenu.Trigger>
+			<Hint hint={translate("nav.profile", "Profile and settings")}>
+				{#snippet child({ props })}
+					<DropdownMenu.Trigger
+						{...props}
+						class={`app-shell__profile${isActive("/profile") || isActive("/users") || isActive("/audit") || isActive("/jobs") ? " current" : ""}`}
+						aria-label={translate("nav.profile", "Profile and settings")}
+					>
+						<img src="/components/btns/user.png" alt="" aria-hidden="true" />
+						{#if isAdmin && failedJobs > 0}
+							<span class="app-shell__nav-count app-shell__nav-count--alert" aria-hidden="true">{failedJobs}</span>
+						{/if}
+					</DropdownMenu.Trigger>
+				{/snippet}
+			</Hint>
 			<DropdownMenu.Portal>
 				<!-- preventScroll is off: locking the page would remove its scrollbar and shift it sideways. -->
 				<DropdownMenu.Content class="app-shell__menu" align="end" sideOffset={6} collisionPadding={8} preventScroll={false}>

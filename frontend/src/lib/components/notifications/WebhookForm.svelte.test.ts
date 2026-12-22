@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Webhook } from '#lib/api/types.js';
 
@@ -11,6 +11,7 @@ const client = vi.hoisted(() => ({
 }));
 vi.mock('#lib/api/client.js', () => client);
 
+import { ticked } from '#lib/test/bits.js';
 import WebhookForm from './WebhookForm.svelte';
 
 function webhook(overrides: Partial<Webhook> = {}): Webhook {
@@ -30,8 +31,8 @@ describe('WebhookForm', () => {
 
 	it('starts with the default events ticked and checks the fields before saving', async () => {
 		render(WebhookForm, { props: { webhook: null, ...handlers() } });
-		expect((screen.getByRole('checkbox', { name: /Disc compressed/ }) as HTMLInputElement).checked).toBe(true);
-		expect((screen.getByRole('checkbox', { name: /Failed sign-in/ }) as HTMLInputElement).checked).toBe(false);
+		expect(ticked(screen.getByRole('checkbox', { name: /Disc compressed/ }))).toBe(true);
+		expect(ticked(screen.getByRole('checkbox', { name: /Failed sign-in/ }))).toBe(false);
 		await fireEvent.click(screen.getByRole('button', { name: 'Add webhook' }));
 		expect(screen.getByText('Give the webhook a name.')).toBeTruthy();
 		expect(screen.getByText('Enter the address to send to.')).toBeTruthy();
@@ -75,8 +76,8 @@ describe('WebhookForm', () => {
 		render(WebhookForm, { props: { webhook: webhook(), ...props } });
 		await fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
 		expect(client.deleteWebhook).not.toHaveBeenCalled();
-		expect(screen.getAllByText('Delete Phone and its history?').length).toBeGreaterThan(0);
-		await fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+		const ask = screen.getByRole('alertdialog', { name: 'Delete Phone and its history?' });
+		await fireEvent.click(within(ask).getByRole('button', { name: 'Delete' }));
 		await waitFor(() => expect(props.ondeleted).toHaveBeenCalledWith('whk_1'));
 	});
 

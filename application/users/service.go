@@ -75,7 +75,7 @@ type UserDTO struct {
 	ID             string        `json:"id"`
 	Email          string        `json:"email"`
 	Username       *string       `json:"username"`
-	Role           string        `json:"role"`
+	Role           string        `json:"role" ts:"UserRole"`
 	ROMCount       uint64        `json:"rom_count"`
 	StorageBytes   uint64        `json:"storage_bytes"`
 	UploadCount    uint64        `json:"upload_count"`
@@ -90,10 +90,10 @@ type ListResponse struct {
 }
 
 type CreateRequest struct {
-	Email    string  `json:"email"`
+	Email    string  `json:"email" ts:",required"`
 	Username *string `json:"username"`
-	Password string  `json:"password"`
-	Role     string  `json:"role"`
+	Password string  `json:"password" ts:",required"`
+	Role     string  `json:"role" ts:"UserRole,required"`
 }
 
 // UpdateRequest changes only the fields present. An empty username clears it; a password resets
@@ -101,7 +101,7 @@ type CreateRequest struct {
 type UpdateRequest struct {
 	Email    *string `json:"email"`
 	Username *string `json:"username"`
-	Role     *string `json:"role"`
+	Role     *string `json:"role" ts:"UserRole"`
 	Password *string `json:"password"`
 }
 

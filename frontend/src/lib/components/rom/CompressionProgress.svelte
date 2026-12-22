@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { useTranslate } from '#lib/i18n/helpers.js';
 	import { i18n } from '#lib/i18n/store.svelte.js';
+	import ProgressBar from '#lib/components/ui/ProgressBar.svelte';
 
 	type Props = {
 		/** Percent compressed; null while waiting its turn, 100 while the result is being checked. */
@@ -21,12 +22,7 @@
 
 <div class="compression-progress">
 	<span {id}>{label}</span>
-	<!-- Without a value the bar shows activity with no amount, for the steps that have none. -->
-	{#if measurable}
-		<progress aria-labelledby={id} max="100" value={percent}></progress>
-	{:else}
-		<progress aria-labelledby={id}></progress>
-	{/if}
+	<ProgressBar aria-labelledby={id} value={measurable ? percent : null} />
 </div>
 
 <style>
@@ -42,12 +38,5 @@
 
 	span {
 		overflow-wrap: anywhere;
-	}
-
-	progress {
-		display: block;
-		width: 100%;
-		height: 1rem;
-		accent-color: var(--pixel-accent-strong);
 	}
 </style>

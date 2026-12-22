@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Button } from 'bits-ui';
+	import Hint from '#lib/components/ui/Hint.svelte';
 	import type { HTMLButtonAttributes } from 'svelte/elements';
 
 	type Props = Omit<HTMLButtonAttributes, 'children'> & {
@@ -19,18 +19,15 @@
 		disabled = false,
 		...rest
 	}: Props = $props();
+
+	// The trigger's types are bits-ui's own; these attributes are a button's, which it takes as they are.
+	const triggerRest = $derived(rest as Record<string, unknown>);
 </script>
 
-<Button.Root
-	{type}
-	{disabled}
-	aria-label={label}
-	title={label}
-	class={`icon-button ${className}`.trim()}
-	{...rest}
->
+<!-- An icon alone says little, so its name is shown on hover and focus too. -->
+<Hint hint={label} {type} {disabled} aria-label={label} class={`icon-button ${className}`.trim()} {...triggerRest}>
 	<img src={active && activeIcon ? activeIcon : icon} alt="" aria-hidden="true" />
-</Button.Root>
+</Hint>
 
 <style>
 	:global(.icon-button) {

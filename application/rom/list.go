@@ -115,7 +115,7 @@ func Summarize(row romdomain.ROMWithFile, sign ImageSign) ROMSummaryDTO {
 		SHA256:        row.SHA256,
 		CoverArtURL:   imageURL(row.ROM.ID, "cover", row.ROM.Identity.CoverArtPath, token),
 		CoverThumbURL: coverThumbURL(row.ROM, token),
-		DiscCount:     row.DiscCount,
+		DiscCount:     max(row.DiscCount, 1),
 		Verification:  row.DATStatus,
 	}
 }

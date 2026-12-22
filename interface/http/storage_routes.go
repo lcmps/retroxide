@@ -26,6 +26,18 @@ func registerStorageRoutes(api *gin.RouterGroup, service appstorage.API) {
 	group.DELETE("/volumes/:id", handler.remove)
 	group.POST("/volumes/:id/drain", handler.drain)
 	group.POST("/volumes/:id/undrain", handler.undrain)
+	group.GET("/duplicates", handler.duplicates)
+	group.POST("/duplicates/merge", handler.mergeDuplicates)
+}
+
+func (handler storageHandler) duplicates(c *gin.Context) {
+	found, err := handler.storage.Duplicates(c.Request.Context(), requesterFromContext(c))
+	respondJSON(c, http.StatusOK, found, err)
+}
+
+func (handler storageHandler) mergeDuplicates(c *gin.Context) {
+	merged, err := handler.storage.MergeDuplicates(c.Request.Context(), requesterFromContext(c))
+	respondJSON(c, http.StatusOK, merged, err)
 }
 
 func (handler storageHandler) snapshot(c *gin.Context) {

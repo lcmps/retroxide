@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Select from '#lib/components/ui/Select.svelte';
 	import ActionButton from '#lib/components/ActionButton.svelte';
 	import { updateSettings } from '#lib/api/client.js';
 	import { setDefaultFont, setDefaultTheme } from '#lib/appearance.js';
@@ -117,24 +118,21 @@
 			<fieldset class="stack">
 				<legend>{t(...(GROUP_LABELS[group] ?? [`settings.groups.${group}`, group]))}</legend>
 				{#each items as setting (setting.key)}
-					{@const id = `setting-${setting.key}`}
+					{const id = $derived(`setting-${setting.key}`)}
 					<div class="setting">
 						<div class="setting__heading">
 							<label for={id}>{label(setting)}</label>
 							<code>{setting.key}</code>
 						</div>
 						{#if setting.editable && setting.options?.length}
-							<select
+							<Select
 								{id}
 								class="setting__input setting__select"
 								value={drafts[setting.key] ?? nextValue(setting)}
-								onchange={(event) => (drafts[setting.key] = event.currentTarget.value)}
+								onchange={(value) => (drafts[setting.key] = value)}
 								aria-describedby={`${id}-description`}
-							>
-								{#each setting.options as option (option.value)}
-									<option value={option.value}>{optionLabel(setting, option.value, option.label)}</option>
-								{/each}
-							</select>
+								items={setting.options.map((option) => ({ value: option.value, label: optionLabel(setting, option.value, option.label) }))}
+							/>
 						{:else if setting.editable}
 							<input
 								{id}
@@ -266,6 +264,7 @@
 	}
 
 	.setting__input,
+	.setting :global(.setting__select),
 	.setting__value {
 		display: block;
 		width: 100%;
@@ -287,7 +286,8 @@
 	}
 
 	/* Choices read better in the interface font than in the monospaced value font. */
-	.setting__select {
+	.setting :global(.setting__select) {
+		display: flex;
 		font-family: inherit;
 		font-size: 0.6rem;
 	}

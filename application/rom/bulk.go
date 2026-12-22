@@ -141,7 +141,7 @@ type BulkResultDTO struct {
 
 type SkippedDTO struct {
 	ID   string `json:"id"`
-	Code string `json:"code"`
+	Code string `json:"code" ts:"BulkSkipCode"`
 }
 
 // RescrapeQueue queues fetching a ROM's metadata again in the background.

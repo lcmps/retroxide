@@ -1,4 +1,6 @@
 <script lang="ts">
+	import Checkbox from '#lib/components/ui/Checkbox.svelte';
+	import Select from '#lib/components/ui/Select.svelte';
 	import { onMount } from 'svelte';
 	import CompletenessList from '#lib/components/dat/CompletenessList.svelte';
 	import DatFiles from '#lib/components/dat/DatFiles.svelte';
@@ -81,19 +83,14 @@
 		<div class="collection-filters">
 			<label class="collection-filter">
 				<span>{t('collection.region', 'Region')}</span>
-				<select bind:value={region}>
-					<option value="">{t('collection.regionAny', 'Any region')}</option>
-					{#each REGIONS as name (name)}
-						<option value={name}>{name}</option>
-					{/each}
-				</select>
+				<Select bind:value={region} items={[{ value: '', label: t('collection.regionAny', 'Any region') }, ...REGIONS.map((name) => ({ value: name, label: name }))]} />
 			</label>
 			<fieldset class="collection-filter collection-flags">
 				<legend>{t('collection.include', 'Also count')}</legend>
 				<div class="collection-flags__options">
 					{#each HIDDEN_BY_DEFAULT as flag (flag)}
 						<label class="collection-flag">
-							<input type="checkbox" checked={include.includes(flag)} onchange={(event) => toggle(flag, event.currentTarget.checked)} />
+							<Checkbox checked={include.includes(flag)} onchange={(checked) => toggle(flag, checked)} />
 							{flagLabel(flag, t)}
 						</label>
 					{/each}
@@ -158,7 +155,7 @@
 		color: var(--pixel-muted);
 	}
 
-	.collection-filter select {
+	.collection-filter :global(.pixel-select) {
 		font-size: 0.6rem;
 	}
 

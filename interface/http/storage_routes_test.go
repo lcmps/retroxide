@@ -54,6 +54,14 @@ func (stub *stubStorage) DrainVolume(_ context.Context, _ identity.Requester, id
 func (stub *stubStorage) UndrainVolume(_ context.Context, _ identity.Requester, id string) (appstorage.SnapshotDTO, error) {
 	return stub.snapshot(), stub.find(id)
 }
+func (stub *stubStorage) Duplicates(context.Context, identity.Requester) (appstorage.DuplicatesDTO, error) {
+	return appstorage.DuplicatesDTO{Items: []appstorage.DuplicateDiscDTO{}}, nil
+}
+
+func (stub *stubStorage) MergeDuplicates(context.Context, identity.Requester) (appstorage.MergedDTO, error) {
+	return appstorage.MergedDTO{}, nil
+}
+
 func (stub *stubStorage) RemoveVolume(_ context.Context, _ identity.Requester, id string) (appstorage.SnapshotDTO, error) {
 	if id == "main" {
 		return appstorage.SnapshotDTO{}, fault.ConflictBecause("the main storage cannot be removed")
