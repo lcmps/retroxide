@@ -34,45 +34,39 @@ func NewCompressor() Compressor {
 // Compress makes a CHD at output from the CUE sheet at sheetPath and the track files beside it.
 // progress, if set, is told how many bytes of the disc are done. The library runs inside the
 // server, so a panic in it is returned as an error.
-func (compressor Compressor) Compress(ctx context.Context, sheetPath, output string, progress func(done, total uint64)) (err error) {
-	defer func() {
-		if value := recover(); value != nil {
-			err = fmt.Errorf("chd compression panicked: %v", value)
-		}
-	}()
-	result, err := compressor.createCD(ctx, sheetPath, output, chdman.CreateOptions{Workers: backgroundWorkers(), Progress: progress})
-	if err != nil {
-		return fmt.Errorf("createcd: %w", err)
-	}
-	logWarnings(ctx, result)
-	return nil
+func (compressor Compressor) Compress(ctx context.Context, sheetPath, output string, progress func(done, total uint64)) error {
+	return create(ctx, "createcd", compressor.createCD, sheetPath, output, progress)
 }
 
 // CompressDVD makes a DVD CHD at output from the ISO image at isoPath, as chdman createdvd
 // does. progress, if set, is told how many bytes of the image are done. A panic in the library
 // is returned as an error.
-func (compressor Compressor) CompressDVD(ctx context.Context, isoPath, output string, progress func(done, total uint64)) (err error) {
-	defer func() {
-		if value := recover(); value != nil {
-			err = fmt.Errorf("chd compression panicked: %v", value)
-		}
-	}()
-	result, err := compressor.createDVD(ctx, isoPath, output, chdman.CreateOptions{Workers: backgroundWorkers(), Progress: progress})
+func (compressor Compressor) CompressDVD(ctx context.Context, isoPath, output string, progress func(done, total uint64)) error {
+	return create(ctx, "createdvd", compressor.createDVD, isoPath, output, progress)
+}
+
+// create runs one of chdman's create commands, named command in its errors, and logs its warnings.
+func create(ctx context.Context, command string, run func(context.Context, string, string, chdman.CreateOptions) (chdman.CreateResult, error), input, output string, progress func(done, total uint64)) (err error) {
+	defer recoverPanic(&err)
+	result, err := run(ctx, input, output, chdman.CreateOptions{Workers: backgroundWorkers(), Progress: progress})
 	if err != nil {
-		return fmt.Errorf("createdvd: %w", err)
+		return fmt.Errorf("%s: %w", command, err)
 	}
 	logWarnings(ctx, result)
 	return nil
 }
 
+// recoverPanic turns a panic in the library into the returned error.
+func recoverPanic(err *error) {
+	if value := recover(); value != nil {
+		*err = fmt.Errorf("chd compression panicked: %v", value)
+	}
+}
+
 // Recompress makes a CHD at output from the CD or DVD CHD at source, as chdman copy does with its
 // default codecs. A panic in the library is returned as an error.
 func (compressor Compressor) Recompress(ctx context.Context, source, output string, progress func(done, total uint64)) (err error) {
-	defer func() {
-		if value := recover(); value != nil {
-			err = fmt.Errorf("chd compression panicked: %v", value)
-		}
-	}()
+	defer recoverPanic(&err)
 	before, err := chdman.Open(source)
 	if err != nil {
 		return fmt.Errorf("copy: %w", err)
