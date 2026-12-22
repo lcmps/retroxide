@@ -33,11 +33,6 @@ export function volumeSegments(volume: StorageVolume): Segment[] {
 	];
 }
 
-/** Used space: everything that is not free. */
-export function usedBytes(volume: StorageVolume): number {
-	return Math.max(0, volume.total_bytes - volume.free_bytes);
-}
-
 const OFFLINE_REASONS: Record<string, string> = {
 	missing: 'Its folder is missing.',
 	no_marker: 'It is not mounted: its folder does not hold this storage.',

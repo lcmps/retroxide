@@ -1,5 +1,4 @@
 import type {
-  Appearance,
   Bootstrap,
   Profile,
   UpdateProfileRequest,
@@ -33,11 +32,6 @@ export async function updateProfile(payload: UpdateProfileRequest): Promise<Prof
  */
 export function getBootstrap(): Promise<Bootstrap> {
   return requestJson<Bootstrap>('/bootstrap', { withAuth: hasStoredSession() });
-}
-
-/** The presentation settings, such as the interface font; available without signing in. */
-export function getAppearance(): Promise<Appearance> {
-  return requestJson<Appearance>('/appearance');
 }
 
 export function createSession(payload: LoginRequest): Promise<SessionResponse> {

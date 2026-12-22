@@ -6,12 +6,6 @@ export function collapsedSummary(entries: Bios[]): { count: number; needsLabel: 
 	return { count: entries.length, needsLabel };
 }
 
-/** A short name for a BIOS file: its labels, or its filename when it has none. */
-export function biosLabel(entry: Bios): string {
-	const labels = [entry.region, entry.version, entry.model].filter(Boolean);
-	return labels.length > 0 ? labels.join(' · ') : entry.filename;
-}
-
 /** The parts of an upload's result message: "Added as {platform} BIOS ({details})". */
 export function uploadResultLabel(result: BiosUploadResult): { platform: string; details: string; recognized: boolean } {
 	return {

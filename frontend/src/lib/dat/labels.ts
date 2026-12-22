@@ -1,7 +1,7 @@
 import type { DatFlag, DatStatus, FileVerification, RomVerification } from '#lib/api/types.js';
 import type { TranslateFunction } from '#lib/i18n/helpers.js';
 
-export const DAT_FLAGS: readonly DatFlag[] = ['bad', 'unlicensed', 'aftermarket', 'pirate', 'prototype', 'beta', 'demo', 'sample', 'hack'];
+const DAT_FLAGS: readonly DatFlag[] = ['bad', 'unlicensed', 'aftermarket', 'pirate', 'prototype', 'beta', 'demo', 'sample', 'hack'];
 
 /** Flags whose games completeness leaves out unless asked for; aftermarket games count. */
 export const HIDDEN_BY_DEFAULT: readonly DatFlag[] = DAT_FLAGS.filter((flag) => flag !== 'aftermarket');

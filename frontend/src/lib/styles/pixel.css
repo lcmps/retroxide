@@ -438,10 +438,6 @@ input::placeholder {
 	width: 9rem;
 }
 
-.app-shell__control-group--locale {
-	display: none;
-}
-
 .app-shell__nav {
 	position: absolute;
 	top: 1.25rem;
@@ -452,8 +448,7 @@ input::placeholder {
 }
 
 .app-shell__nav a,
-.app-shell__nav button,
-.pixel-button {
+.app-shell__nav button {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
@@ -474,8 +469,6 @@ input::placeholder {
 	text-decoration: none;
 	border-radius: 0;
 }
-
-
 
 /* The profile menu's button: the pixel-art user icon, always the rightmost header item. */
 .app-shell__nav a {
@@ -583,8 +576,7 @@ input::placeholder {
 }
 
 .app-shell__nav a:hover,
-.app-shell__nav button:hover,
-.pixel-button:hover:not(:disabled) {
+.app-shell__nav button:hover {
 	color: var(--pixel-focus);
 }
 
@@ -623,8 +615,7 @@ input::placeholder {
 	max-width: 60rem;
 }
 
-.app-shell__content > .page-shell .panel,
-.app-shell__content > .page-shell .accordion-shell {
+.app-shell__content > .page-shell .panel {
 	border: 0;
 	background: transparent;
 	border-radius: 0;
@@ -660,8 +651,7 @@ input::placeholder {
 	}
 
 	.app-shell__nav a,
-	.app-shell__nav button,
-	.pixel-button {
+	.app-shell__nav button {
 		font-size: 0.65rem;
 	}
 }
@@ -717,15 +707,12 @@ input::placeholder {
 	}
 
 	.app-shell__nav a,
-	.app-shell__nav button,
-	.pixel-button {
+	.app-shell__nav button {
 		/* Keep a comfortable touch target while the label shrinks. */
 		min-height: 2.25rem;
 		font-size: 0.5rem;
 		letter-spacing: 0.05em;
 	}
-
-
 
 	.app-shell__content > .page-shell h1 {
 		margin-inline: auto;
@@ -782,14 +769,11 @@ input::placeholder {
 	}
 
 	.app-shell__nav a,
-	.app-shell__nav button,
-	.pixel-button {
+	.app-shell__nav button {
 		min-height: 1.9rem;
 		font-size: 0.5rem;
 		letter-spacing: 0.05em;
 	}
-
-
 
 	.app-shell__content {
 		grid-column: 1 / -1;
@@ -988,8 +972,7 @@ input::placeholder {
 	color: var(--pixel-muted);
 }
 
-.pixel-checkbox,
-.pixel-radio {
+.pixel-checkbox {
 	display: inline-grid;
 	place-items: center;
 	flex: none;
@@ -1005,16 +988,6 @@ input::placeholder {
 
 .pixel-checkbox[data-state='checked'] {
 	border-color: var(--pixel-accent);
-	background: var(--pixel-accent);
-}
-
-.pixel-radio {
-	border-radius: 50%;
-}
-
-.pixel-radio[data-state='checked'] {
-	border-color: var(--pixel-accent);
-	box-shadow: inset 0 0 0 0.2rem var(--pixel-field);
 	background: var(--pixel-accent);
 }
 

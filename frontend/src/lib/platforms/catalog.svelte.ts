@@ -3,7 +3,7 @@ import type { Platform } from '#lib/api/types.js';
 import { logger } from '#lib/utils/logger.js';
 
 /** A list younger than this is kept as it is by an unforced refresh. */
-export const STALE_AFTER_MS = 5_000;
+const STALE_AFTER_MS = 5_000;
 
 /**
  * The platforms present in the library, shared by the platform filter and page titles. Refreshes

@@ -10,13 +10,13 @@
   import RomEditForm from '#lib/components/rom/RomEditForm.svelte';
   import { platforms } from '#lib/platforms/catalog.svelte.js';
   import { tick, untrack } from 'svelte';
-  import { deleteRom, downloadRom, getRom, i18n, scrapeRom } from '#lib';
+  import { deleteRom, downloadRom, getRom, requestChdRepair, requestCompression, scrapeRom, uploadRomCover } from '#lib/api/client.js';
+  import { i18n } from '#lib/i18n/store.svelte.js';
   import CompressionProgress from '#lib/components/rom/CompressionProgress.svelte';
   import DiscTracks from '#lib/components/rom/DiscTracks.svelte';
   import RomFiles from '#lib/components/rom/RomFiles.svelte';
   import RomMedia from '#lib/components/rom/RomMedia.svelte';
   import SignedImage from '#lib/components/SignedImage.svelte';
-  import { requestChdRepair, requestCompression, uploadRomCover } from '#lib/api/client.js';
   import DiscSwitcher from '#lib/components/rom/DiscSwitcher.svelte';
   import DiscManager from '#lib/components/rom/DiscManager.svelte';
   import { compressionOutcome, pickDisc, rememberRequested } from '#lib/rom/discs.js';
@@ -25,7 +25,7 @@
   import { ApiClientError } from '#lib/api/errors.js';
   import { getErrorMessage, getValidationAwareErrorMessage } from '#lib/helpers/error.js';
   import { useTranslate } from '#lib/i18n/helpers.js';
-  import type { RomDetail } from '#lib';
+  import type { RomDetail } from '#lib/api/types.js';
   import VerificationBadge from '#lib/components/dat/VerificationBadge.svelte';
   import { plainTitle } from '#lib/dat/labels.js';
 

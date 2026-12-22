@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import LibrariesManager from '#lib/components/library/LibrariesManager.svelte';
-	import { i18n } from '#lib';
+	import { i18n } from '#lib/i18n/store.svelte.js';
 	import { useTranslate } from '#lib/i18n/helpers.js';
 
 	const t = useTranslate(i18n);

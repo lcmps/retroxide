@@ -21,7 +21,7 @@ export function defaultEvents(): string[] {
 	return NOTIFIABLE_EVENTS.filter((event) => event.byDefault).map((event) => event.action);
 }
 
-export const FORMAT_NAMES: Record<WebhookFormat, string> = {
+const FORMAT_NAMES: Record<WebhookFormat, string> = {
 	generic: 'JSON (signed)',
 	discord: 'Discord',
 	ntfy: 'ntfy',
@@ -29,7 +29,7 @@ export const FORMAT_NAMES: Record<WebhookFormat, string> = {
 };
 
 /** Where to find each format's address. */
-export const FORMAT_HINTS: Record<WebhookFormat, string> = {
+const FORMAT_HINTS: Record<WebhookFormat, string> = {
 	generic: 'Any address that accepts a JSON POST. Each request is signed so the receiver can check it came from here.',
 	discord: 'In Discord: Server Settings → Integrations → Webhooks → Copy Webhook URL.',
 	ntfy: 'The topic address, such as https://ntfy.sh/my-topic. Add an access token if the topic is protected.',

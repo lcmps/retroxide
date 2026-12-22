@@ -1,4 +1,4 @@
-import { interpolateTranslation, type Locale, type TranslationValues } from './catalog';
+import { interpolateTranslation, type TranslationValues } from './catalog';
 
 /**
  * Translation function that checks if a key has a translation.
@@ -29,19 +29,4 @@ export function useTranslate(i18n: {
 	};
 }
 
-/**
- * Hook for managing common translation initialization.
- * Ensures i18n is ready before rendering translated content.
- */
-export function useI18nReady(i18n: {
-	initialized: boolean;
-	initialize(): Promise<void>;
-}): {
-	isReady: boolean;
-	initialize: () => Promise<void>;
-} {
-	return {
-		isReady: i18n.initialized,
-		initialize: () => i18n.initialize()
-	};
-}
+

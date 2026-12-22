@@ -14,7 +14,7 @@ export type DownloadQueueItem = {
 export const DOWNLOAD_QUEUE_STORAGE_KEY = 'retroxide.download-queue';
 
 /** How long "Download all" waits between files, so the browser keeps up. */
-export const DOWNLOAD_GAP_MS = 1000;
+const DOWNLOAD_GAP_MS = 1000;
 
 type QueueStorage = Pick<Storage, 'getItem' | 'setItem'>;
 

@@ -4,7 +4,7 @@
 	import ActionButton from '#lib/components/ActionButton.svelte';
 	import ConfirmDialog from '#lib/components/ui/ConfirmDialog.svelte';
 	import { createWebhook, deleteWebhook, rotateWebhookSecret, testWebhook, updateWebhook } from '#lib/api/client.js';
-	import type { Webhook, WebhookFormat, WebhookTestResult } from '#lib/api/types.js';
+	import type { Webhook, WebhookTestResult } from '#lib/api/types.js';
 	import { WebhookFormatValues } from '#lib/api/generated.js';
 	import { actionLabel } from '#lib/audit/labels.js';
 	import { getValidationAwareErrorMessage } from '#lib/helpers/error.js';

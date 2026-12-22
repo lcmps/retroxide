@@ -6,16 +6,6 @@ import type {
 import { parseTranslationCatalog, type Locale, type TranslationCatalog } from '#lib/i18n/catalog.js';
 import { requestJson, requestNoContent } from './http';
 
-export async function checkHealth(): Promise<boolean> {
-  const response = await fetch('/health', { method: 'GET' });
-  if (!response.ok) {
-    return false;
-  }
-
-  const body = await response.text();
-  return body.trim().toLowerCase() === 'ok';
-}
-
 export function getSetupStatus(): Promise<SetupStatus> {
   return requestJson<SetupStatus>('/setup');
 }

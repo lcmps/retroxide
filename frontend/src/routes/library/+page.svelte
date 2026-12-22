@@ -9,7 +9,7 @@
 	import { startsOpen } from '#lib/bios/panel.js';
 	import LoadMoreSentinel from '#lib/components/LoadMoreSentinel.svelte';
 	import RomCover from '#lib/components/RomCover.svelte';
-	import { i18n } from '#lib';
+	import { i18n } from '#lib/i18n/store.svelte.js';
 	import { useTranslate } from '#lib/i18n/helpers.js';
 	import { getErrorMessage } from '#lib/helpers/error.js';
 	import { platformBadge } from '#lib/platforms/badges.js';

@@ -26,28 +26,8 @@ export function getErrorMessage(
 	return apiGetLocalizedErrorMessage(error, translate, fallbackKey, fallback);
 }
 
-/**
- * Safely extract error code from error object.
- */
-export function getErrorCode(error: unknown): string | undefined {
-	if (error instanceof ApiClientError) {
-		return error.code;
-	}
-	return undefined;
-}
-
-/**
- * Safely extract HTTP status from error object.
- */
-export function getErrorStatus(error: unknown): number | undefined {
-	if (error instanceof ApiClientError) {
-		return error.status;
-	}
-	return undefined;
-}
-
 // Re-export commonly used error utilities
-export { getLocalizedErrorMessage, getUploadStatusRetryMessage, getUploadProcessingErrorMessage } from '#lib/api/errors.js';
+export { getUploadStatusRetryMessage, getUploadProcessingErrorMessage } from '#lib/api/errors.js';
 
 /**
  * Like getErrorMessage, but surfaces the server's own message for validation errors, which

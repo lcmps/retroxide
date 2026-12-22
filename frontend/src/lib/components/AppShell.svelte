@@ -6,7 +6,9 @@
 	import { DropdownMenu } from "bits-ui";
 	import { onMount, untrack } from "svelte";
 	import type { Snippet } from "svelte";
-	import { getProfile, i18n, logger, logoutSession } from "#lib";
+	import { getProfile, logoutSession } from '#lib/api/client.js';
+	import { i18n } from '#lib/i18n/store.svelte.js';
+	import { logger } from '#lib/utils/logger.js';
 	import { getJobsSummary } from "#lib/api/client.js";
 	import { bootstrapSession } from "#lib/session/bootstrap.svelte.js";
 	import { uploadQueue } from "#lib/uploads/shared.js";

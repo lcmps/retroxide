@@ -115,7 +115,7 @@ export function parseApiErrorPayload(payload: unknown): ApiError | null {
 	};
 }
 
-export function isLocaleNeutralMessage(message: string): boolean {
+function isLocaleNeutralMessage(message: string): boolean {
 	const normalizedMessage = message.trim();
 	if (!normalizedMessage) {
 		return false;

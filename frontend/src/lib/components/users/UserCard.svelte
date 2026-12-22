@@ -1,7 +1,6 @@
 <script lang="ts">
 	import Hint from '#lib/components/ui/Hint.svelte';
 	import { tick } from 'svelte';
-	import ActionButton from '#lib/components/ActionButton.svelte';
 	import ConfirmDialog from '#lib/components/ui/ConfirmDialog.svelte';
 	import UserForm from '#lib/components/users/UserForm.svelte';
 	import { deleteUser, endUserSessions } from '#lib/api/client.js';

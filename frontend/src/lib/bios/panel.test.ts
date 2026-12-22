@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Bios } from '#lib/api/types.js';
-import { biosLabel, biosLibraryLink, collapsedSummary, rowFile, startsOpen, uploadResultLabel } from './panel.js';
+import { biosLibraryLink, collapsedSummary, rowFile, startsOpen, uploadResultLabel } from './panel.js';
 
 const entry = (overrides: Partial<Bios>): Bios => ({
 	bios_id: 'bio_1',
@@ -30,13 +30,6 @@ describe('collapsedSummary', () => {
 			count: 3,
 			needsLabel: 1
 		});
-	});
-});
-
-describe('biosLabel', () => {
-	it('names a file by its labels, or by its filename when it has none', () => {
-		expect(biosLabel(entry({}))).toBe('Europe · 1.60');
-		expect(biosLabel(entry({ region: null, version: null, filename: 'dump.bin', recognized: false }))).toBe('dump.bin');
 	});
 });
 

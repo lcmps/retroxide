@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { interpolateTranslation } from '#lib/i18n/catalog.js';
 import type { JobItem, JobsSummary } from '#lib/api/types.js';
 import { actionsFor, formatAge, kindFromParam, stateFromParam, stateTotal } from './jobs';
