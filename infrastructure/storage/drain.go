@@ -101,13 +101,19 @@ func (pool *Pool) step(name string) error {
 }
 
 // copyInto copies the file at sourcePath into target under key, through a staged file that is
-// flushed and checked against the key before it is renamed into place.
+// flushed and checked against the key before it is renamed into place. Where the filesystem can,
+// the copy shares the source's blocks instead, and is still checked. Large files are kept out of
+// the page cache, which a drain would otherwise fill with files read once.
 func (pool *Pool) copyInto(ctx context.Context, sourcePath string, target *member, key string) error {
 	source, err := os.Open(sourcePath)
 	if err != nil {
 		return err
 	}
 	defer source.Close()
+	info, err := source.Stat()
+	if err != nil {
+		return err
+	}
 	staged, err := os.CreateTemp(target.root, stagedPrefix+"*"+stagedSuffix)
 	if err != nil {
 		return storageError("creating a copy", err)
@@ -120,10 +126,21 @@ func (pool *Pool) copyInto(ctx context.Context, sourcePath string, target *membe
 		}
 	}()
 	digest := sha256.New()
-	_, copyErr := copyInBlocks(ctx, staged, io.TeeReader(source, digest))
+	var copyErr error
+	if cloneInto(staged, source) {
+		readThrough(staged)
+		copyErr = hashInBlocks(ctx, digest, staged)
+	} else if copyErr = reserve(staged, info.Size(), false); copyErr == nil {
+		readThrough(source)
+		_, copyErr = copyInBlocks(ctx, staged, io.TeeReader(source, digest))
+	}
 	syncErr := error(nil)
 	if copyErr == nil {
 		syncErr = staged.Sync()
+	}
+	if info.Size() >= uncachedSize {
+		dropFromCache(staged)
+		dropFromCache(source)
 	}
 	if err := errors.Join(copyErr, syncErr, staged.Close()); err != nil {
 		return storageError("copying a file", err)
@@ -148,6 +165,8 @@ func verifyContent(path, key string) error {
 		return err
 	}
 	defer file.Close()
+	readThrough(file)
+	defer dropFromCache(file)
 	digest := sha256.New()
 	if _, err := io.Copy(digest, file); err != nil {
 		return err
@@ -326,5 +345,23 @@ func (drainer *Drainer) drain(ctx context.Context, volume storagedomain.Volume) 
 	})
 	if finished && drainer.finished != nil {
 		drainer.finished(ctx, volume, moved, movedBytes)
+	}
+}
+
+// hashInBlocks reads content into digest in writeBufferSize reads, checking ctx between them.
+func hashInBlocks(ctx context.Context, digest io.Writer, content io.Reader) error {
+	buffer := make([]byte, writeBufferSize)
+	for {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		filled, err := fill(content, buffer)
+		digest.Write(buffer[:filled])
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
 	}
 }

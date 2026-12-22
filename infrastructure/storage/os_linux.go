@@ -36,3 +36,16 @@ func reserve(file *os.File, size int64, keepSize bool) error {
 func dropFromCache(file *os.File) {
 	_ = unix.Fadvise(int(file.Fd()), 0, 0, unix.FADV_DONTNEED)
 }
+
+// readThrough tells the kernel file will be read from start to end, so it reads further ahead:
+// checks and hashes of large files then wait less on hard drives and network shares.
+func readThrough(file *os.File) {
+	_ = unix.Fadvise(int(file.Fd()), 0, 0, unix.FADV_SEQUENTIAL)
+}
+
+// cloneInto makes target share source's blocks (a reflink), which copies a file of any size at
+// once and takes no extra space. Only some filesystems can, such as btrfs and XFS, and only
+// within one filesystem; false means target is unchanged and the file must be copied.
+func cloneInto(target, source *os.File) bool {
+	return unix.IoctlFileClone(int(target.Fd()), int(source.Fd())) == nil
+}

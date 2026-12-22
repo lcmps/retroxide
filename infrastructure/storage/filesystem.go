@@ -262,6 +262,7 @@ func (filesystem *Filesystem) Open(ctx context.Context, storagePath string) (rom
 	}
 	var content io.ReadSeekCloser = file
 	if info.Size() >= uncachedSize {
+		readThrough(file)
 		content = uncachedFile{file}
 	}
 	return rom.StoredContent{ReadSeekCloser: content, Size: info.Size(), ModifiedAt: info.ModTime()}, nil

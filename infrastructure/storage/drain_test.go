@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	storagedomain "github.com/lcmps/retroxide/domain/storage"
@@ -77,6 +78,19 @@ func TestMoveSurvivesCrashAtEachStep(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// A file larger than one copy block is moved whole, whether it is copied or its blocks shared.
+func TestMoveCopiesEveryBlock(t *testing.T) {
+	content := strings.Repeat("0123456789abcdef", (3*writeBufferSize+12345)/16)
+	fixture, keys := drainFixture(t, content)
+	ctx := context.Background()
+	if size, err := fixture.pool.MoveKey(ctx, keys[0], "vol_disk"); err != nil || size != int64(len(content)) {
+		t.Fatalf("MoveKey() = %d, %v", size, err)
+	}
+	if got, err := fixture.pool.Read(ctx, keys[0]); err != nil || string(got) != content || !storedAt(fixture.mainRoot, keys[0]) {
+		t.Fatalf("after the move: %d bytes, %v", len(got), err)
 	}
 }
 
