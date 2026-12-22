@@ -17,7 +17,7 @@ func (publisher *recordingPublisher) Publish(topics ...string) {
 }
 
 func TestAnnouncingQueueNamesWhatEachJobIsAbout(t *testing.T) {
-	inner := &workerTestQueue{job: &jobsdomain.Job{ID: "7", Payload: jobsdomain.Payload{Kind: jobsdomain.KindRepairCHD, ROMFileID: "rf_1", UploadID: "upl_1"}}}
+	inner := &workerTestQueue{job: &jobsdomain.Job{ID: "7", Payload: jobsdomain.Payload{Kind: jobsdomain.KindRepairCHD, ROMID: "rom_1", ROMFileID: "rf_1", UploadID: "upl_1"}}}
 	publisher := &recordingPublisher{}
 	queue := NewAnnouncingQueue(NewNotifyingQueue(inner), publisher)
 	ctx := context.Background()
@@ -30,8 +30,9 @@ func TestAnnouncingQueueNamesWhatEachJobIsAbout(t *testing.T) {
 	_ = queue.Enqueue(ctx, jobsdomain.Payload{Kind: jobsdomain.KindScrapeROM})
 	queue.Notify()
 
-	about := []string{live.TopicJobs, live.File("rf_1"), live.Upload("upl_1")}
-	want := [][]string{about, about, {live.TopicJobs}, {live.TopicJobs}}
+	about := []string{live.TopicJobs, live.ROM("rom_1"), live.File("rf_1"), live.Upload("upl_1")}
+	finished := []string{live.TopicJobs, live.TopicROMs, live.ROM("rom_1"), live.File("rf_1"), live.Upload("upl_1")}
+	want := [][]string{about, finished, {live.TopicJobs}, {live.TopicJobs}}
 	if !slices.EqualFunc(publisher.calls, want, slices.Equal) {
 		t.Fatalf("published %v, want %v", publisher.calls, want)
 	}

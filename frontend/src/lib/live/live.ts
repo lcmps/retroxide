@@ -12,6 +12,10 @@ export const topics = {
 	jobs: 'jobs',
 	storage: 'storage',
 	dats: 'dats',
+	/** The library: a ROM was added from an upload, got its metadata, was checked or compressed. */
+	roms: 'roms',
+	/** One ROM: its metadata and its files. */
+	rom: (romId: string) => `rom:${romId}`,
 	/** One ROM file: its compression, its CHD correction and its checks. */
 	file: (romFileId: string) => `file:${romFileId}`,
 	/** One upload being processed. */
@@ -19,8 +23,11 @@ export const topics = {
 } as const;
 
 export type WatchOptions = {
-	/** While the stream is down, onchange is called this often instead (only while the page is visible). */
-	fallbackMs: number;
+	/**
+	 * While the stream is down, onchange is called this often instead (only while the page is
+	 * visible). Without it, onchange waits for the stream to be back.
+	 */
+	fallbackMs?: number;
 	/** The least time between two calls of onchange; changes in between make one call after it. */
 	gapMs?: number;
 };
@@ -34,7 +41,7 @@ const RETRY_MAX_MS = 30_000;
 type Watcher = {
 	topics: ReadonlySet<string>;
 	call: () => void;
-	fallbackMs: number;
+	fallbackMs: number | undefined;
 	/** Whether this watcher was watching when the stream (re)opened, so it heard everything since. */
 	current: boolean;
 	stopFallback: (() => void) | null;
@@ -103,7 +110,7 @@ export function everyWhileVisible(tick: () => void, interval: number): () => voi
 
 function startFallback(watcher: Watcher): void {
 	watcher.current = false;
-	watcher.stopFallback ??= everyWhileVisible(watcher.call, watcher.fallbackMs);
+	if (watcher.fallbackMs) watcher.stopFallback ??= everyWhileVisible(watcher.call, watcher.fallbackMs);
 }
 
 function stopFallback(watcher: Watcher): void {

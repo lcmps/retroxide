@@ -25,10 +25,13 @@
 	import { logger } from '#lib/utils/logger.js';
 	import { coverMark, filterLabel, isVerificationFilter, VERIFICATION_FILTERS } from '#lib/dat/labels.js';
 	import { display } from '#lib/display.svelte.js';
+	import { topics, watch } from '#lib/live/live.js';
 	import { onMount, untrack } from 'svelte';
 
 	/** Wait for typing to pause before searching the server. */
 	const SEARCH_DEBOUNCE_MS = 250;
+	/** A batch of uploads finishes many jobs: the grid is read again at most this often. */
+	const LIBRARY_GAP_MS = 3_000;
 
 	const pager = new RomPager();
 	let ready = $state(false);
@@ -95,6 +98,12 @@
 		const timer = setTimeout(() => void pager.reset(filters), loadedOnce ? SEARCH_DEBOUNCE_MS : 0);
 		loadedOnce = true;
 		return () => clearTimeout(timer);
+	});
+
+	// ROMs added from uploads, or given their metadata, show up without reloading the page.
+	$effect(() => {
+		if (!ready) return;
+		return watch([topics.roms], () => void pager.refresh(), { gapMs: LIBRARY_GAP_MS });
 	});
 
 

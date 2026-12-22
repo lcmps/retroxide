@@ -10,7 +10,8 @@ import (
 )
 
 // AnnouncingQueue tells open pages when a job is queued, starts, finishes, is retried or is
-// given up on: the jobs page, and the ROM file and upload the job is about.
+// given up on: the jobs page, and the ROM, ROM file and upload the job is about. A job that
+// finishes may also have changed the library: added a ROM, named it or checked it.
 type AnnouncingQueue struct {
 	*NotifyingQueue
 	publisher live.Publisher
@@ -24,11 +25,14 @@ func NewAnnouncingQueue(queue *NotifyingQueue, publisher live.Publisher) *Announ
 	return &AnnouncingQueue{NotifyingQueue: queue, publisher: publisher, claimed: map[string]jobsdomain.Payload{}}
 }
 
-func (queue *AnnouncingQueue) announce(payload jobsdomain.Payload) {
+func (queue *AnnouncingQueue) announce(payload jobsdomain.Payload, extra ...string) {
 	if queue.publisher == nil {
 		return
 	}
-	topics := []string{live.TopicJobs}
+	topics := append([]string{live.TopicJobs}, extra...)
+	if payload.ROMID != "" {
+		topics = append(topics, live.ROM(payload.ROMID))
+	}
 	if payload.ROMFileID != "" {
 		topics = append(topics, live.File(payload.ROMFileID))
 	}
@@ -38,13 +42,13 @@ func (queue *AnnouncingQueue) announce(payload jobsdomain.Payload) {
 	queue.publisher.Publish(topics...)
 }
 
-// finished forgets the claimed job and announces it.
-func (queue *AnnouncingQueue) finished(jobID string) {
+// finished forgets the claimed job and announces it, with extra topics.
+func (queue *AnnouncingQueue) finished(jobID string, extra ...string) {
 	queue.mu.Lock()
 	payload := queue.claimed[jobID]
 	delete(queue.claimed, jobID)
 	queue.mu.Unlock()
-	queue.announce(payload)
+	queue.announce(payload, extra...)
 }
 
 // Notify wakes the workers for jobs enqueued within a transaction, and announces them.
@@ -74,7 +78,7 @@ func (queue *AnnouncingQueue) Claim(ctx context.Context, now time.Time, claimTim
 
 func (queue *AnnouncingQueue) Complete(ctx context.Context, jobID string) error {
 	err := queue.NotifyingQueue.Complete(ctx, jobID)
-	queue.finished(jobID)
+	queue.finished(jobID, live.TopicROMs)
 	return err
 }
 
@@ -86,7 +90,7 @@ func (queue *AnnouncingQueue) Reschedule(ctx context.Context, jobID string, atte
 
 func (queue *AnnouncingQueue) DeadLetter(ctx context.Context, job jobsdomain.Job, attempt uint8, reason string) error {
 	err := queue.NotifyingQueue.DeadLetter(ctx, job, attempt, reason)
-	queue.announce(job.Payload)
+	queue.announce(job.Payload, live.TopicROMs)
 	return err
 }
 

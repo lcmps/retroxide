@@ -52,8 +52,8 @@ func TestHubCloseEndsSubscriptions(t *testing.T) {
 func TestParseTopic(t *testing.T) {
 	for topic, want := range map[string][2]bool{
 		TopicJobs: {true, true}, TopicStorage: {true, true}, TopicDATs: {true, true},
-		File("rf_1"): {false, true}, Upload("upl_1"): {false, true},
-		"file:": {false, false}, "file:a,b": {false, false}, "rom:1": {false, false}, "": {false, false},
+		TopicROMs: {false, true}, ROM("rom_1"): {false, true}, File("rf_1"): {false, true}, Upload("upl_1"): {false, true},
+		"file:": {false, false}, "file:a,b": {false, false}, "game:1": {false, false}, "": {false, false},
 	} {
 		adminOnly, ok := ParseTopic(topic)
 		if adminOnly != want[0] || ok != want[1] {

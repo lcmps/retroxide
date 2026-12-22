@@ -18,12 +18,19 @@ const (
 	TopicStorage = "storage"
 	// TopicDATs changes when a DAT starts or finishes importing.
 	TopicDATs = "dats"
+	// TopicROMs changes when background work on ROMs finishes: one is added from an upload, gets
+	// its metadata, is checked or is compressed.
+	TopicROMs = "roms"
 )
 
 const (
+	romPrefix    = "rom:"
 	filePrefix   = "file:"
 	uploadPrefix = "upload:"
 )
+
+// ROM is the topic of one ROM: its metadata and its files.
+func ROM(romID string) string { return romPrefix + romID }
 
 // File is the topic of one ROM file: its compression, its CHD correction and its checks.
 func File(romFileID string) string { return filePrefix + romFileID }
@@ -39,8 +46,10 @@ func ParseTopic(topic string) (adminOnly, ok bool) {
 	switch topic {
 	case TopicJobs, TopicStorage, TopicDATs:
 		return true, true
+	case TopicROMs:
+		return false, true
 	}
-	for _, prefix := range []string{filePrefix, uploadPrefix} {
+	for _, prefix := range []string{romPrefix, filePrefix, uploadPrefix} {
 		if id, found := strings.CutPrefix(topic, prefix); found {
 			return false, id != "" && len(id) <= maxIDBytes && !strings.ContainsAny(id, ",\r\n")
 		}

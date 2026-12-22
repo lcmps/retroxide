@@ -164,9 +164,9 @@ func (service *Service) WithLive(publisher live.Publisher) *Service {
 	return service
 }
 
-func (service *Service) announce(romFileID string) {
+func (service *Service) announce(romFileID string, extra ...string) {
 	if service.publisher != nil && romFileID != "" {
-		service.publisher.Publish(live.TopicJobs, live.File(romFileID))
+		service.publisher.Publish(append([]string{live.TopicJobs, live.File(romFileID)}, extra...)...)
 	}
 }
 

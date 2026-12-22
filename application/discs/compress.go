@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/lcmps/retroxide/application/live"
 	"io"
 	"log/slog"
 	"os"
@@ -460,8 +461,8 @@ func (service *Service) CompressPending(ctx context.Context) (int, error) {
 			}
 			service.recordCompression(ctx, files[0], err)
 		}
-		// The outcome is saved: the disc's page can show it.
-		service.announce(id)
+		// The outcome is saved: the disc's page, and the library, can show it.
+		service.announce(id, live.TopicROMs)
 	}
 	return compressed, ctx.Err()
 }

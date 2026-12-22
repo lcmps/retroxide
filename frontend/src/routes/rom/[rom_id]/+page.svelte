@@ -148,7 +148,7 @@
   let roundRequested: string[] = [];
   /** While the server cannot say how a disc's work moves along, the ROM is read again this often. */
   const DISC_REFRESH_MS = 2_000;
-  /** Compression reports every percent: the ROM is read again at most this often. */
+  /** Compression reports every percent, and a batch of checks many files: the ROM is read again at most this often. */
   const DISC_GAP_MS = 500;
 
   // Start on the first format whenever the ROM, and so its formats, change.
@@ -168,35 +168,6 @@
         return t('rom.download.file', 'Original ({extension})', { extension: option.extension });
     }
   }
-
-  /** The discs waiting to be compressed or being compressed, by file id. */
-  const requestedKey = $derived(discs.filter((entry) => entry.disc?.compression_requested).map((entry) => entry.rom_file_id).join(','));
-
-  /** Reads the ROM again as a disc's compression moves along, so the page shows its progress and result. */
-  async function checkCompression(): Promise<void> {
-    if (!rom) return;
-    try {
-      roundRequested = rememberRequested(roundRequested, discs);
-      const polled = rom.rom_id;
-      const updated = await getRom(polled);
-      if (rom?.rom_id !== polled) return;
-      const outcome = compressionOutcome(roundRequested, discEntries(updated));
-      rom = updated;
-      if (outcome !== 'running') {
-        roundRequested = [];
-        message = outcome === 'compressed'
-          ? t('rom.messages.compressed', 'Compressed to CHD.')
-          : t('rom.messages.compressFailed', 'The disc could not be compressed; it is kept as it was.');
-      }
-    } catch {
-      // Tried again on the next change.
-    }
-  }
-
-  $effect(() => {
-    if (!requestedKey) return;
-    return watch(requestedKey.split(',').map(topics.file), () => void checkCompression(), { fallbackMs: DISC_REFRESH_MS, gapMs: DISC_GAP_MS });
-  });
 
   async function compressCurrentRom(): Promise<void> {
     if (!rom) return;
@@ -236,27 +207,47 @@
     }
   }
 
-  // While a CHD is being corrected, read the ROM again when that changes, so the page shows the result.
-  const repairingKey = $derived(repairing.join(','));
-  $effect(() => {
-    if (!repairingKey) return;
-    const romId = data.romId;
-    const waiting = repairingKey.split(',');
-    return watch(waiting.map(topics.file), async () => {
-      try {
-        const updated = await getRom(romId);
-        if (romId !== data.romId) return;
-        const finished = discEntries(updated).filter((entry) => waiting.includes(entry.rom_file_id) && entry.chd_check !== 'repairing');
-        rom = updated;
-        if (finished.length) {
-          message = finished.every((entry) => entry.chd_check === 'ok')
-            ? t('rom.messages.repaired', 'The hash stored in the CHD was corrected.')
-            : t('rom.messages.repairFailed', 'The CHD could not be corrected; it is kept as it was. The jobs page says why.');
+  /**
+   * Reads the ROM again when the server says it or one of its files changed: its metadata
+   * arrived, a file was checked, or a compression or CHD correction moved along. Says how the
+   * discs' work ended once it has.
+   */
+  async function refreshRom(): Promise<void> {
+    if (!rom) return;
+    const romId = rom.rom_id;
+    roundRequested = rememberRequested(roundRequested, discs);
+    const waitingRepair = repairing;
+    try {
+      const updated = await getRom(romId);
+      if (rom?.rom_id !== romId) return;
+      const entries = discEntries(updated);
+      rom = updated;
+      if (roundRequested.length) {
+        const outcome = compressionOutcome(roundRequested, entries);
+        if (outcome !== 'running') {
+          roundRequested = [];
+          message = outcome === 'compressed'
+            ? t('rom.messages.compressed', 'Compressed to CHD.')
+            : t('rom.messages.compressFailed', 'The disc could not be compressed; it is kept as it was.');
         }
-      } catch {
-        // Tried again on the next change.
       }
-    }, { fallbackMs: DISC_REFRESH_MS });
+      const repaired = entries.filter((entry) => waitingRepair.includes(entry.rom_file_id) && entry.chd_check !== 'repairing');
+      if (repaired.length) {
+        message = repaired.every((entry) => entry.chd_check === 'ok')
+          ? t('rom.messages.repaired', 'The hash stored in the CHD was corrected.')
+          : t('rom.messages.repairFailed', 'The CHD could not be corrected; it is kept as it was. The jobs page says why.');
+      }
+    } catch {
+      // Tried again on the next change.
+    }
+  }
+
+  const watched = $derived(rom ? [topics.rom(rom.rom_id), ...discs.map((entry) => topics.file(entry.rom_file_id))].join(',') : '');
+  /** Whether a disc is being compressed or corrected: then, with the server unreachable, the page asks on its own. */
+  const discWorking = $derived(anyRequested || repairing.length > 0);
+  $effect(() => {
+    if (!watched) return;
+    return watch(watched.split(','), () => void refreshRom(), { fallbackMs: discWorking ? DISC_REFRESH_MS : undefined, gapMs: DISC_GAP_MS });
   });
 
   async function downloadCurrentRom(format?: DownloadFormat, disc?: number): Promise<void> {

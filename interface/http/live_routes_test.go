@@ -104,7 +104,8 @@ func TestEventsStreamChecksTopicsAndAccess(t *testing.T) {
 		{"member", "jobs", http.StatusForbidden},
 		{"member", "storage", http.StatusForbidden},
 		{"member", "file:rf_1,upload:upl_1", http.StatusOK},
-		{"admin", "rom:1", http.StatusBadRequest},
+		{"admin", "game:1", http.StatusBadRequest},
+		{"member", "roms,rom:rom_1", http.StatusOK},
 		{"admin", "", http.StatusBadRequest},
 		{"nobody", "jobs", http.StatusUnauthorized},
 	} {
