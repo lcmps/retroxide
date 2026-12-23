@@ -225,6 +225,9 @@ UPDATE rom SET added_at = (SELECT MIN(a.at) FROM audit_event a WHERE a.target_ty
 	// DAT knew them, are checked again, as Xbox discs' serials were not read before.
 	{38, "add_disc_xiso", `ALTER TABLE rom_file ADD COLUMN disc_xiso INTEGER NULL;
 UPDATE rom_file SET disc_serial = NULL, disc_serial_platform = NULL, dat_status = NULL WHERE disc_serial = '' AND dat_status IN ('unknown', 'no_dat');`},
+	// 39: MySQL compares a DAT's game names exactly, as SQLite does, so names that differ only in
+	// case, such as "Army Of Two" and "Army of Two", are two games rather than a clash.
+	{39, "exact_dat_game_names", `SELECT 1;`},
 }
 
 var mysqlMigrations = []migration{
@@ -365,6 +368,7 @@ ALTER TABLE rom_file ADD COLUMN disc_serial VARCHAR(32) NULL, ADD COLUMN disc_se
 UPDATE rom SET added_at = (SELECT MIN(a.at) FROM audit_event a WHERE a.target_type = 'rom' AND a.target_id = rom.id);`},
 	{38, "add_disc_xiso", `ALTER TABLE rom_file ADD COLUMN disc_xiso TINYINT(1) NULL;
 UPDATE rom_file SET disc_serial = NULL, disc_serial_platform = NULL, dat_status = NULL WHERE disc_serial = '' AND dat_status IN ('unknown', 'no_dat');`},
+	{39, "exact_dat_game_names", `ALTER TABLE dat_game MODIFY name VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL, MODIFY title_key VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL, MODIFY parent_name VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL;`},
 }
 
 func RunMigrations(ctx context.Context, db *gorm.DB) error {
