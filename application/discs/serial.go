@@ -54,15 +54,32 @@ func (service *Service) DiscSerial(ctx context.Context, romFileID string) (romdo
 		return romdomain.DiscSerial{}, err
 	}
 	var sectors SectorReader
-	if romFile.Format == romdomain.FormatCHD || romFile.Format == romdomain.FormatDVD {
+	// dvd tells a disc of 2048-byte sectors that may be an Xbox one, which has no ISO 9660 file
+	// system to find its layout by.
+	dvd := romFile.Format == romdomain.FormatDVD
+	if romFile.Format == romdomain.FormatCHD || dvd {
 		var ok bool
 		if sectors, ok, err = service.images.Sectors(random, content.Size); err != nil || !ok {
 			return romdomain.DiscSerial{}, err
 		}
-	} else if sectors, err = findSectors(random, start, sectorBytes); err != nil || sectors == nil {
-		return romdomain.DiscSerial{}, err
+	} else {
+		if sectors, err = findSectors(random, start, sectorBytes); err != nil {
+			return romdomain.DiscSerial{}, err
+		}
+		layout, found := sectors.(imageSectors)
+		dvd = romFile.Format != romdomain.FormatTracks && (!found || layout.sectorBytes == romdomain.ISOSectorBytes && layout.dataOffset == 0)
+		if sectors == nil {
+			if !dvd {
+				return romdomain.DiscSerial{}, nil
+			}
+			sectors = imageSectors{image: random, start: start, sectorBytes: romdomain.ISOSectorBytes}
+		}
 	}
-	return readSerial(sectors)
+	serial, err := readSerial(sectors)
+	if err != nil || serial.Serial != "" || !dvd {
+		return serial, err
+	}
+	return readXboxSerial(sectors)
 }
 
 // imageSectors reads the sectors of an image kept as one file.
