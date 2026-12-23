@@ -236,6 +236,9 @@ func (repositories *Repositories) SplitROMDisc(ctx context.Context, romID, romFi
 		}
 		split := roms[romID]
 		split.ID, split.ROMFileID, split.DiscGroup = newROMID, romFileID, nil
+		// The disc was added with the title. Rewritten, as MySQL reads times back in a form it
+		// does not take in.
+		split.AddedAt = timestampOrNil(timeOrNil(split.AddedAt))
 		if err := tx.Create(&split).Error; err != nil {
 			return err
 		}

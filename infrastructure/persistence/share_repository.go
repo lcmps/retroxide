@@ -89,6 +89,8 @@ func (repositories *Repositories) RedeemShareLink(ctx context.Context, tokenHash
 		}
 		copied := original
 		copied.ID, copied.UploaderID = newROMID, userID
+		// The copy is added to the recipient's library now.
+		copied.AddedAt = timestampOrNil(new(time.Now()))
 		if copied.DiscGroup != nil {
 			// A disc group is unique per uploader; a clashing one is dropped.
 			var clashes int64
