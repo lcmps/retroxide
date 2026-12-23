@@ -716,4 +716,5 @@ func TestMySQLDATRepository(t *testing.T) {
 	defer sqlDB.Close()
 	exerciseDATRepository(t, ctx, NewRepositories(db), fmt.Sprintf("d%d", time.Now().UnixNano()%1_000_000_000))
 	exerciseDiscDetails(t, ctx, NewRepositories(db), fmt.Sprintf("dd%d", time.Now().UnixNano()%1_000_000_000))
+	exerciseDATNamesDifferingInCase(t, ctx, NewRepositories(db), fmt.Sprintf("dc%d", time.Now().UnixNano()%1_000_000_000))
 }

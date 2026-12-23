@@ -338,3 +338,51 @@ func BenchmarkImport(b *testing.B) {
 		sqlDB.Close()
 	}
 }
+
+func TestDATGameNamesDifferingOnlyInCase(t *testing.T) {
+	repositories, ctx := openTestRepositories(t)
+	exerciseDATNamesDifferingInCase(t, ctx, repositories, "case")
+}
+
+// exerciseDATNamesDifferingInCase imports a DAT whose game names differ only in case, as
+// libretro's PlayStation 3 one has, and checks they stay two games that a verified file owns
+// one of, on a platform named by prefix so it can run against a shared MySQL database too.
+func exerciseDATNamesDifferingInCase(t *testing.T, ctx context.Context, repositories *Repositories, prefix string) {
+	t.Helper()
+	platform := strings.ToLower(prefix) + "ps3"
+	file, err := repositories.CreateDATFile(ctx, appdat.File{Platform: platform, Source: datdomain.SourceLibretro, Kind: datdomain.KindRedump, SHA256: strings.Repeat("c", 64), Tracks: datdomain.TracksFirst})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := repositories.StartDATImport(ctx, file.ID); err != nil {
+		t.Fatal(err)
+	}
+	var batch []appdat.ImportGame
+	for index, name := range []string{"Army Of Two (Asia)", "Army of Two (Asia)"} {
+		entries := []datdomain.Entry{{Name: name + ".iso", Size: int64(10 + index), CRC32: datCRC(9000 + index), SHA1: datSHA(9000 + index)}}
+		batch = append(batch, appdat.ImportGame{Game: datdomain.NewGame(name, "", "", entries), Entries: entries})
+	}
+	if err := repositories.AppendDATGames(ctx, file.ID, batch); err != nil {
+		t.Fatalf("names differing only in case: %v", err)
+	}
+	file.Name, file.Version, file.Games, file.Entries = "PS3", "1", 2, 2
+	if err := repositories.ActivateDATFile(ctx, file); err != nil {
+		t.Fatal(err)
+	}
+
+	owned := seedDiscFile(t, repositories, ctx, prefix+"-army", 10)
+	if err := repositories.SaveROM(ctx, romdomain.ROM{ID: prefix + "-army-rom", ROMFileID: owned.ID, UploaderID: "u", Identity: romdomain.ROMIdentity{Title: "Army of Two", Platform: platform, IdentifiedBy: "dat", Confidence: 95}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := repositories.DB.Exec("UPDATE rom_file SET dat_status = 'verified', dat_game = ? WHERE id = ?", "Army of Two (Asia)", owned.ID).Error; err != nil {
+		t.Fatal(err)
+	}
+	owns, total, err := repositories.Completeness(ctx, file.ID, platform, nil, appdat.GameFilter{})
+	if err != nil || owns != 1 || total != 2 {
+		t.Fatalf("completeness = %d of %d titles, %v; want 1 of 2", owns, total, err)
+	}
+	titles, err := repositories.MissingTitles(ctx, file.ID, platform, nil, appdat.GameFilter{}, "", 10)
+	if err != nil || len(titles) != 1 {
+		t.Fatalf("missing = %+v, %v", titles, err)
+	}
+}
