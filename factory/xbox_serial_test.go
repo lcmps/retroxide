@@ -99,12 +99,13 @@ func TestIdentifyXboxDiscsBySerial(t *testing.T) {
 		content  []byte
 		platform string
 		title    string
+		xiso     bool
 	}{
-		{"xiso", xboxImage(0, "xiso", phantom), "xbox", "Phantom Dust"},
-		{"xiso in a dvd chd", compressed(t, xboxImage(0, "chd", phantom), ""), "xbox", "Phantom Dust"},
-		{"full dump", xboxImage(xgd3, "full", phantom), "xbox", "Phantom Dust"},
+		{"xiso", xboxImage(0, "xiso", phantom), "xbox", "Phantom Dust", true},
+		{"xiso in a dvd chd", compressed(t, xboxImage(0, "chd", phantom), ""), "xbox", "Phantom Dust", true},
+		{"full dump", xboxImage(xgd3, "full", phantom), "xbox", "Phantom Dust", false},
 		// An Xbox 360 disc may carry an XBE as well, which only says the disc is for an Xbox 360.
-		{"xbox 360", xboxImage(0, "360", map[string][]byte{"default.xbe": xbeProgram(0x4D530001), "default.xex": xexProgram(0x4D5307E6)}), "xbox360", "Halo 3"},
+		{"xbox 360", xboxImage(0, "360", map[string][]byte{"default.xbe": xbeProgram(0x4D530001), "default.xex": xexProgram(0x4D5307E6)}), "xbox360", "Halo 3", true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			service, repositories, files := compressionFixture(t, nil)
@@ -113,8 +114,13 @@ func TestIdentifyXboxDiscsBySerial(t *testing.T) {
 			verifier := appdat.NewVerifier(repositories, files, nil).WithSerials(service)
 			fileID, romID := storeNamedDisc(t, service, repositories, files, test.content, "game.iso")
 			got := verification(t, repositories, verifier, fileID)
-			if got.Platform != test.platform || got.Status != datdomain.StatusUnknown || got.Serial == nil || got.Serial.Platform != test.platform {
+			if got.Platform != test.platform || got.Status != datdomain.StatusUnknown || got.Serial == nil || got.Serial.Platform != test.platform || got.Serial.XISO != test.xiso {
 				t.Fatalf("file = %+v, serial %+v", got, got.Serial)
+			}
+			// The ROM's page reads it with the check, to label the badge.
+			checks, err := repositories.FileVerifications(context.Background(), []string{fileID})
+			if err != nil || checks[fileID].XISO != test.xiso {
+				t.Fatalf("verification = %+v, %v", checks[fileID], err)
 			}
 			if identity := findROM(t, repositories, romID); identity.Title != test.title || identity.IdentifiedBy != romdomain.IdentifiedByDAT {
 				t.Fatalf("rom = %+v", identity)

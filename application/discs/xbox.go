@@ -56,6 +56,8 @@ func readXboxSerial(sectors SectorReader) (romdomain.DiscSerial, error) {
 			}
 			serial, err := readXboxProgram(sectors, partition, program)
 			if err != nil || serial.Serial != "" {
+				// Only an XISO has its game partition at the start.
+				serial.XISO = serial.Serial != "" && partition == 0
 				return serial, ignoreEnd(err)
 			}
 		}

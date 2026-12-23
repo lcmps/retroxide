@@ -36,7 +36,7 @@ func TestSerialFromSystemCNF(t *testing.T) {
 }
 
 func TestSerialFromOtherDiscs(t *testing.T) {
-	if got, ok := SerialFromUMDData([]byte("ULUS-10351|0123456789ABCDEF|0001|G")); !ok || got != (DiscSerial{"psp", "ULUS-10351"}) {
+	if got, ok := SerialFromUMDData([]byte("ULUS-10351|0123456789ABCDEF|0001|G")); !ok || got != (DiscSerial{Platform: "psp", Serial: "ULUS-10351"}) {
 		t.Errorf("UMD = %+v, %t", got, ok)
 	}
 	if _, ok := SerialFromUMDData([]byte("garbage")); ok {
@@ -61,7 +61,7 @@ func TestSerialFromOtherDiscs(t *testing.T) {
 		{nil, "", ""},
 	} {
 		got, ok := SerialFromSegaHeader(test.sector)
-		if ok != (test.serial != "") || ok && got != (DiscSerial{test.platform, test.serial}) {
+		if ok != (test.serial != "") || ok && got != (DiscSerial{Platform: test.platform, Serial: test.serial}) {
 			t.Errorf("%q = %+v, %t", test.serial, got, ok)
 		}
 	}

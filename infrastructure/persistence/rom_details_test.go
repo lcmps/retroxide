@@ -93,3 +93,43 @@ func exerciseROMDetails(t *testing.T, ctx context.Context, repositories *Reposit
 		t.Fatalf("shelves = %v", names)
 	}
 }
+
+func TestMigrationReadsSerialsOfUnmatchedFilesAgain(t *testing.T) {
+	repositories, ctx := openTestRepositories(t)
+	db := repositories.DB
+	// Each file: the serial found, its status, and whether it is to be checked again.
+	files := map[string]struct {
+		serial, status string
+		again          bool
+	}{
+		"none-unknown":  {"", "unknown", true},
+		"none-no-dat":   {"", "no_dat", true},
+		"none-verified": {"", "verified", false},
+		"has-serial":    {"SLUS-20312", "unknown", false},
+	}
+	for id, file := range files {
+		seedDiscFile(t, repositories, ctx, id, 1)
+		if err := db.Exec("UPDATE rom_file SET disc_serial = ?, disc_serial_platform = 'ps2', dat_status = ? WHERE id = ?", file.serial, file.status, id).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	// The files are stored first: the model writes every column, the new one included.
+	if err := db.Exec("ALTER TABLE rom_file DROP COLUMN disc_xiso").Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Exec("DELETE FROM schema_migration WHERE version = 38").Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := RunMigrations(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	for id, file := range files {
+		var row ROMFileModel
+		if err := db.Where("id = ?", id).Take(&row).Error; err != nil {
+			t.Fatal(err)
+		}
+		if again := row.DiscSerial == nil && row.DATStatus == nil; again != file.again || (!again && *row.DATStatus != file.status) {
+			t.Errorf("%s: serial %v, status %v; checked again %v, want %v", id, row.DiscSerial, row.DATStatus, again, file.again)
+		}
+	}
+}

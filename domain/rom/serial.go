@@ -10,6 +10,8 @@ import (
 type DiscSerial struct {
 	Platform string
 	Serial   string
+	// XISO tells an Xbox disc image rebuilt from its game partition alone, which no DAT lists.
+	XISO bool
 }
 
 var (

@@ -955,5 +955,6 @@
   "rom.links.label": "More about this game",
   "rom.links.manual": "Manual",
   "rom.shelves.label": "On your shelves",
-  "rom.verification.xiso": "Xbox images rebuilt as XISO never match: the DAT lists whole discs. Such a disc is named from its serial instead."
+  "dat.status.xiso": "XISO, not verifiable",
+  "dat.hint.xiso": "An XISO: an Xbox disc rebuilt from its game files, which no DAT lists, so it cannot be verified. It is named from its serial instead."
 }

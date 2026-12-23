@@ -221,6 +221,10 @@ ALTER TABLE rom_file ADD COLUMN disc_serial_platform TEXT NULL;`},
 ALTER TABLE rom ADD COLUMN links TEXT NULL;
 ALTER TABLE rom ADD COLUMN added_at TEXT NULL;
 UPDATE rom SET added_at = (SELECT MIN(a.at) FROM audit_event a WHERE a.target_type = 'rom' AND a.target_id = rom.id);`},
+	// 38: whether a disc is an XISO, read with its serial. Files where no serial was found, and no
+	// DAT knew them, are checked again, as Xbox discs' serials were not read before.
+	{38, "add_disc_xiso", `ALTER TABLE rom_file ADD COLUMN disc_xiso INTEGER NULL;
+UPDATE rom_file SET disc_serial = NULL, disc_serial_platform = NULL, dat_status = NULL WHERE disc_serial = '' AND dat_status IN ('unknown', 'no_dat');`},
 }
 
 var mysqlMigrations = []migration{
@@ -359,6 +363,8 @@ ALTER TABLE rom_file ADD COLUMN disc_serial VARCHAR(32) NULL, ADD COLUMN disc_se
 	{36, "add_chd_check", `ALTER TABLE rom_file ADD COLUMN chd_check VARCHAR(16) NULL;`},
 	{37, "add_rom_details", `ALTER TABLE rom ADD COLUMN languages TEXT NULL, ADD COLUMN links TEXT NULL, ADD COLUMN added_at DATETIME NULL;
 UPDATE rom SET added_at = (SELECT MIN(a.at) FROM audit_event a WHERE a.target_type = 'rom' AND a.target_id = rom.id);`},
+	{38, "add_disc_xiso", `ALTER TABLE rom_file ADD COLUMN disc_xiso TINYINT(1) NULL;
+UPDATE rom_file SET disc_serial = NULL, disc_serial_platform = NULL, dat_status = NULL WHERE disc_serial = '' AND dat_status IN ('unknown', 'no_dat');`},
 }
 
 func RunMigrations(ctx context.Context, db *gorm.DB) error {

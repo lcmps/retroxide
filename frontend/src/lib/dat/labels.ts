@@ -58,6 +58,9 @@ export function flagLabel(flag: DatFlag, t: TranslateFunction): string {
 
 /** Why a file has its status, for the badge's tooltip. */
 export function statusHint(verification: FileVerification | RomVerification, t: TranslateFunction): string {
+	if (verification.xiso && verification.status === 'unknown') {
+		return t('dat.hint.xiso', 'An XISO: an Xbox disc rebuilt from its game files, which no DAT lists, so it cannot be verified. It is named from its serial instead.');
+	}
 	if (verification.status === 'verified' && verification.dat?.tracks === 'first') {
 		return t('dat.hint.firstTrack', "Its data track matches a known good dump; this platform's DAT lists only first tracks.");
 	}
@@ -66,6 +69,9 @@ export function statusHint(verification: FileVerification | RomVerification, t: 
 
 /** The badge's text: "Data track verified" when only the first track was compared. */
 export function badgeLabel(verification: FileVerification | RomVerification, t: TranslateFunction): string {
+	if (verification.xiso && verification.status === 'unknown') {
+		return t('dat.status.xiso', 'XISO, not verifiable');
+	}
 	if (verification.status === 'verified' && verification.dat?.tracks === 'first') {
 		return t('dat.status.verifiedFirstTrack', 'Data track verified');
 	}

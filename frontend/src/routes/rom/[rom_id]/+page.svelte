@@ -532,11 +532,6 @@
                 {/each}
               {/if}
             </dl>
-            {#if check.status === 'unknown' && (rom.platform === 'xbox' || rom.platform === 'xbox360')}
-              <p class="rom-verification__note">
-                {t('rom.verification.xiso', 'Xbox images rebuilt as XISO never match: the DAT lists whole discs. Such a disc is named from its serial instead.')}
-              </p>
-            {/if}
             {#if check.status === 'verified' && datName && datName !== rom.title}
               <div class="rom-verification__actions">
                 <ActionButton
@@ -843,7 +838,6 @@
   .rom-field dt { color: var(--pixel-muted); }
   .rom-field dd { margin: 0; overflow-wrap: anywhere; }
 
-  .rom-verification__note { margin: 0; color: var(--pixel-muted); font-size: 0.55rem; line-height: 1.7; }
   .rom-shelves { align-items: baseline; }
   .rom-shelves__label { color: var(--pixel-muted); }
   .rom-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0; padding: 0; list-style: none; }

@@ -438,7 +438,7 @@ func (repositories *Repositories) VerifiableFile(ctx context.Context, romFileID 
 		file.HeaderlessCRC32 = *model.HeaderlessCRC32
 	}
 	if model.DiscSerial != nil {
-		file.Serial = &romdomain.DiscSerial{Platform: textOrEmpty(model.DiscSerialPlatform), Serial: *model.DiscSerial}
+		file.Serial = &romdomain.DiscSerial{Platform: textOrEmpty(model.DiscSerialPlatform), Serial: *model.DiscSerial, XISO: model.DiscXISO != nil && *model.DiscXISO}
 	}
 	if model.DATStatus != nil {
 		file.Status = datdomain.Status(*model.DATStatus)
@@ -531,6 +531,7 @@ func (repositories *Repositories) SaveVerification(ctx context.Context, verifica
 	}
 	if verification.Serial != nil {
 		updates["disc_serial"], updates["disc_serial_platform"] = verification.Serial.Serial, verification.Serial.Platform
+		updates["disc_xiso"] = verification.Serial.XISO
 	}
 	if err := repositories.DB.WithContext(ctx).Model(&ROMFileModel{}).Where("id = ?", verification.ROMFileID).Updates(updates).Error; err != nil {
 		return databaseError("saving a verification", err)

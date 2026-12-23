@@ -510,6 +510,11 @@ export type FileVerification = {
 	flags: DatFlag[];
 	dat?: VerificationDat | null;
 	verified_at?: string | null;
+	/**
+	 * XISO tells an Xbox disc image rebuilt from its game partition alone: no DAT lists one, so
+	 * it is never verified, and is named from its serial instead.
+	 */
+	xiso?: boolean;
 };
 
 /** VerificationDTO is a ROM's check against its platform's DAT. */
@@ -519,6 +524,11 @@ export type RomVerification = {
 	flags: DatFlag[];
 	dat?: VerificationDat | null;
 	verified_at?: string | null;
+	/**
+	 * XISO tells an Xbox disc image rebuilt from its game partition alone: no DAT lists one, so
+	 * it is never verified, and is named from its serial instead.
+	 */
+	xiso?: boolean;
 	/** Tracks repeats the DAT's, for the badge to say "data track verified". */
 	tracks?: string;
 };
