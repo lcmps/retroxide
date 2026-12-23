@@ -139,6 +139,7 @@ type fileVerificationRow struct {
 	DATVersion *string `gorm:"column:dat_version"`
 	DATSource  *string `gorm:"column:dat_source"`
 	DATTracks  *string `gorm:"column:dat_tracks"`
+	DiscXISO   *bool   `gorm:"column:disc_xiso"`
 }
 
 // FileVerifications returns the last check of each of the files given that was checked.
@@ -149,13 +150,13 @@ func (repositories *Repositories) FileVerifications(ctx context.Context, romFile
 	}
 	var rows []fileVerificationRow
 	if err := repositories.DB.WithContext(ctx).Table("rom_file AS f").
-		Select("f.id, f.dat_status, f.dat_game, f.dat_flags, f.verified_at, df.name AS dat_name, df.version AS dat_version, df.source AS dat_source, df.tracks AS dat_tracks").
+		Select("f.id, f.dat_status, f.dat_game, f.dat_flags, f.verified_at, f.disc_xiso, df.name AS dat_name, df.version AS dat_version, df.source AS dat_source, df.tracks AS dat_tracks").
 		Joins("LEFT JOIN dat_file AS df ON df.id = f.dat_file_id").
 		Where("f.id IN ? AND f.dat_status IS NOT NULL", romFileIDs).Scan(&rows).Error; err != nil {
 		return nil, databaseError("reading verifications", err)
 	}
 	for _, row := range rows {
-		result := rom.FileVerification{Status: *row.Status, Flags: []string{}}
+		result := rom.FileVerification{Status: *row.Status, Flags: []string{}, XISO: row.DiscXISO != nil && *row.DiscXISO}
 		if row.Game != nil {
 			result.Game = *row.Game
 		}

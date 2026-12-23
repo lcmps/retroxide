@@ -13,6 +13,12 @@ describe('DAT labels', () => {
 		expect(badgeLabel({ status: 'unsupported', flags: [] }, english)).toBe('Cannot be checked');
 	});
 
+	it('says an XISO cannot be verified', () => {
+		expect(badgeLabel({ status: 'unknown', flags: [], xiso: true }, english)).toBe('XISO, not verifiable');
+		expect(statusHint({ status: 'unknown', flags: [], xiso: true }, english)).toMatch(/no DAT lists/);
+		expect(badgeLabel({ status: 'unknown', flags: [] }, english)).toBe('Unknown dump');
+	});
+
 	it('takes the tags off a DAT name', () => {
 		expect(plainTitle('Tetris (World) (Rev 1)')).toBe('Tetris');
 		expect(plainTitle('Final Fantasy VII (USA) (Disc 1) [b]')).toBe('Final Fantasy VII');

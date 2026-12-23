@@ -954,5 +954,7 @@
   "rom.identifiedBy.manual": "Edited by hand",
   "rom.links.label": "More about this game",
   "rom.links.manual": "Manual",
-  "rom.shelves.label": "On your shelves"
+  "rom.shelves.label": "On your shelves",
+  "dat.status.xiso": "XISO, not verifiable",
+  "dat.hint.xiso": "An XISO: an Xbox disc rebuilt from its game files, which no DAT lists, so it cannot be verified. It is named from its serial instead."
 }

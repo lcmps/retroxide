@@ -1017,5 +1017,7 @@
   "rom.identifiedBy.manual": "Editado à mão",
   "rom.links.label": "Mais sobre este jogo",
   "rom.links.manual": "Manual",
-  "rom.shelves.label": "Nas suas estantes"
+  "rom.shelves.label": "Nas suas estantes",
+  "dat.status.xiso": "XISO, não verificável",
+  "dat.hint.xiso": "Um XISO: um disco de Xbox recriado a partir dos arquivos do jogo, que nenhum DAT lista, então não pode ser verificado. Ele é identificado pelo seu serial."
 }

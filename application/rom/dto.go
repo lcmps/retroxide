@@ -124,6 +124,9 @@ type FileVerification struct {
 	Flags      []string            `json:"flags" ts:"DatFlag"`
 	DAT        *VerificationDATDTO `json:"dat,omitempty"`
 	VerifiedAt *time.Time          `json:"verified_at,omitempty"`
+	// XISO tells an Xbox disc image rebuilt from its game partition alone: no DAT lists one, so
+	// it is never verified, and is named from its serial instead.
+	XISO bool `json:"xiso,omitempty"`
 }
 
 // VerificationDTO is a ROM's check against its platform's DAT.
